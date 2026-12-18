@@ -1,0 +1,106 @@
+import asyncio
+import time
+from collections.abc import Mapping
+from uuid import uuid4
+
+from app.api.schemas import ChatRequest, Completion, Model, ModelList
+from app.coordination.limiter import RateLimiter
+from app.core.config import Settings
+from app.core.errors import GatewayError, deadline_exceeded, forbidden
+from app.db.identity import Authenticator
+from app.providers.base import Provider, ProviderRejected, ProviderUnavailable
+from app.telemetry import Metrics
+
+
+def remaining(deadline: float) -> float:
+    # Awaiting a ready result may never run the timeout callback. Use the
+    # high-resolution monotonic clock and pass relative durations to asyncio.
+    seconds = deadline - time.perf_counter()
+    if seconds <= 0:
+        raise TimeoutError
+    return seconds
+
+
+class Gateway:
+    def __init__(
+        self,
+        settings: Settings,
+        auth: Authenticator,
+        limiter: RateLimiter,
+        providers: Mapping[str, Provider],
+        metrics: Metrics,
+    ) -> None:
+        self.settings = settings
+        self.auth = auth
+        self.limiter = limiter
+        self.providers = providers
+        self.metrics = metrics
+        self.created = int(time.time())
+        self.requests = asyncio.Semaphore(settings.max_inflight_requests)
+        self.slots = {
+            provider.name: asyncio.Semaphore(settings.provider_concurrency)
+            for provider in providers.values()
+        }
+
+    async def list_models(self, token: str, deadline: float) -> ModelList:
+        remaining(deadline)
+        identity = await self.auth.authenticate(token)
+        remaining(deadline)
+        await self.limiter.admit(identity)
+        aliases = identity.allowed_models.intersection(self.providers)
+        return ModelList(data=[Model(id=alias, created=self.created) for alias in sorted(aliases)])
+
+    async def chat(
+        self, token: str, request: ChatRequest, deadline: float
+    ) -> tuple[Completion, str]:
+        remaining(deadline)
+        identity = await self.auth.authenticate(token)
+        remaining(deadline)
+        provider = self.providers.get(request.model)
+        if provider is None or request.model not in identity.allowed_models:
+            raise forbidden()
+        await self.limiter.admit(identity)
+        remaining(deadline)
+
+        # Never queue behind a slow upstream. Checking and acquiring a free
+        # asyncio semaphore does not yield control on this event loop.
+        slots = self.slots[provider.name]
+        if slots.locked():
+            raise GatewayError(503, "provider_busy", "Provider capacity exhausted.")
+        async with slots:
+            start = time.perf_counter()
+            provider_deadline = min(deadline, start + self.settings.provider_timeout_seconds)
+            budget = remaining(provider_deadline)
+            self.metrics.attempts.labels(provider.name).inc()
+            outcome = "unavailable"
+            try:
+                async with asyncio.timeout(budget):
+                    result = await provider.complete(request)
+                    remaining(provider_deadline)
+                outcome = "success"
+            except asyncio.CancelledError:
+                outcome = "timeout" if time.perf_counter() >= deadline else "cancelled"
+                raise
+            except TimeoutError:
+                outcome = "timeout"
+                raise deadline_exceeded() from None
+            except ProviderRejected:
+                outcome = "rejected"
+                raise GatewayError(
+                    400, "provider_rejected", "Provider rejected the request."
+                ) from None
+            except ProviderUnavailable:
+                raise GatewayError(503, "provider_unavailable", "Provider unavailable.") from None
+            finally:
+                self.metrics.provider_duration.labels(provider.name, outcome).observe(
+                    time.perf_counter() - start
+                )
+
+        completion = Completion(
+            id=f"chatcmpl-{uuid4().hex}",
+            created=int(time.time()),
+            model=result.model,
+            choices=result.choices,
+            usage=result.usage,
+        )
+        return completion, provider.name

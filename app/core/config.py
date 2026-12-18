@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, ValidationInfo, field_validator
@@ -22,6 +22,26 @@ class Settings(BaseSettings):
     db_max_overflow: int = Field(default=2, ge=0, le=64)
     db_pool_timeout_seconds: Timeout = 3
     health_check_timeout_seconds: Timeout = 3
+    request_timeout_seconds: Timeout = 30
+    provider_timeout_seconds: Timeout = 25
+    provider_concurrency: PoolSize = 8
+    max_inflight_requests: PoolSize = 64
+    fake_latency_ms: int = Field(default=0, ge=0, le=60000)
+    fake_failure: Literal["none", "unavailable", "timeout", "rejected"] = "none"
+    cacherelay_openai_api_key: SecretStr | None = None
+    openai_model: str = Field(default="gpt-4o-mini", pattern=r"^[A-Za-z0-9._-]{1,128}$")
+    metrics_token: SecretStr | None = None
+
+    @field_validator("cacherelay_openai_api_key", "metrics_token")
+    @classmethod
+    def check_secret(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None:
+            raw = value.get_secret_value()
+            if not (
+                16 <= len(raw) <= 512 and raw.isascii() and raw.isprintable() and " " not in raw
+            ):
+                raise ValueError("Expected a secret of 16 to 512 printable non-space ASCII bytes")
+        return value
 
     @field_validator("redis_url", "database_url")
     @classmethod

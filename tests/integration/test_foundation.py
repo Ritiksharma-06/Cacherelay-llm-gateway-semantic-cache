@@ -9,7 +9,6 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
-from pydantic import SecretStr
 from redis.commands.search.field import VectorField
 from redis.commands.search.index_definition import IndexDefinition, IndexType
 from redis.commands.search.query import Query
@@ -20,18 +19,16 @@ from app.core.lifespan import open_resources
 from app.main import create_app
 
 pytestmark = pytest.mark.integration
-TEST_DB = "postgresql+asyncpg://cacherelay:local-only@127.0.0.1:15432/cacherelay_test"
-TEST_REDIS = "redis://127.0.0.1:16379/0"
 
 
 @pytest.fixture
-def settings() -> Settings:
-    return Settings(database_url=SecretStr(TEST_DB), redis_url=SecretStr(TEST_REDIS))
+def settings(migrated: Settings) -> Settings:
+    return migrated
 
 
 def test_migrations_are_repeatable(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", TEST_DB)
-    monkeypatch.setenv("REDIS_URL", TEST_REDIS)
+    monkeypatch.setenv("DATABASE_URL", settings.database_url.get_secret_value())
+    monkeypatch.setenv("REDIS_URL", settings.redis_url.get_secret_value())
     config = Config("alembic.ini")
     command.upgrade(config, "head")
     command.upgrade(config, "head")
@@ -39,7 +36,7 @@ def test_migrations_are_repeatable(settings: Settings, monkeypatch: pytest.Monke
     async def verify() -> None:
         async with open_resources(settings) as resources, resources.sessions() as session:
             assert await session.scalar(text("SELECT current_database()")) == "cacherelay_test"
-            assert await session.scalar(text("SELECT version_num FROM alembic_version")) == "0001"
+            assert await session.scalar(text("SELECT version_num FROM alembic_version")) == "0002"
 
     asyncio.run(verify())
 

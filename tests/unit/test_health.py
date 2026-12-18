@@ -28,7 +28,6 @@ def clients(monkeypatch: pytest.MonkeyPatch) -> tuple[AsyncMock, MagicMock]:
     redis.ping.return_value = True
     engine = MagicMock()
     engine.dispose = AsyncMock()
-    engine.connect.return_value.__aenter__.return_value.scalar.return_value = 1
     monkeypatch.setattr(lifespan, "create_redis", lambda _: redis)
     monkeypatch.setattr(lifespan, "create_engine", lambda _: engine)
     return redis, engine
@@ -101,7 +100,7 @@ async def test_concurrent_timeout(settings: Settings, clients: tuple[AsyncMock, 
             return 1
 
         redis.ping.side_effect = hang
-        engine.connect.return_value.__aenter__.return_value.scalar.side_effect = wait_for_redis
+        engine.connect.return_value.__aenter__.return_value.execute.side_effect = wait_for_redis
         fast = replace(resources, health_timeout=0.1)
         assert await asyncio.wait_for(fast.checks(), 2) == {"redis": "down", "postgres": "up"}
 

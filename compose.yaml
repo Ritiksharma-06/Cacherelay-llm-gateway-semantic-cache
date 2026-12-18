@@ -1,6 +1,6 @@
 x-app: &app
   build: .
-  environment:
+  environment: &common-env
     DATABASE_URL: postgresql+asyncpg://cacherelay:local-only@postgres:5432/cacherelay
     REDIS_URL: redis://redis:6379/0
     REDIS_MAX_CONNECTIONS:
@@ -48,6 +48,17 @@ services:
 
   gateway:
     <<: *app
+    environment:
+      <<: *common-env
+      REQUEST_TIMEOUT_SECONDS:
+      PROVIDER_TIMEOUT_SECONDS:
+      PROVIDER_CONCURRENCY:
+      MAX_INFLIGHT_REQUESTS:
+      FAKE_LATENCY_MS:
+      FAKE_FAILURE:
+      CACHERELAY_OPENAI_API_KEY:
+      OPENAI_MODEL:
+      METRICS_TOKEN:
     ports:
       - "127.0.0.1:8000:8000"
     stop_grace_period: 20s
