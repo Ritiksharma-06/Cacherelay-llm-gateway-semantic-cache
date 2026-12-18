@@ -47,6 +47,7 @@ class TenantPolicy(Base):
         CheckConstraint("tenant_burst BETWEEN 1 AND 10000"),
         CheckConstraint("key_burst BETWEEN 1 AND 10000"),
         CheckConstraint("cardinality(allowed_models) <= 64"),
+        CheckConstraint("exact_ttl_seconds BETWEEN 0 AND 86400", name="exact_ttl_bounds"),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -58,3 +59,4 @@ class TenantPolicy(Base):
     tenant_burst: Mapped[int] = mapped_column(server_default="100")
     key_rpm: Mapped[int] = mapped_column(server_default="120")
     key_burst: Mapped[int] = mapped_column(server_default="20")
+    exact_ttl_seconds: Mapped[int] = mapped_column(server_default="0")

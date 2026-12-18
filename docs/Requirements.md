@@ -23,6 +23,17 @@ Design revision 2 | 18 December 2026 | See [Development Status](DEVELOPMENT_STAT
 
 API endpoints (see Architecture.md): chat completions, model list, liveness/readiness, metrics (internal), authenticated invalidation and tenant-admin usage. No management UI required. Responses include gateway request ID and cache outcome header. Cache mode off/exact/semantic defaults off unless trusted policy enables caching; caller can opt out, enable only with permission and cannot loosen server policy.
 
+### Phase 2 acceptance fixtures
+
+| Requirement | Executable evidence |
+| --- | --- |
+| FR-04, FR-02, FR-03 | `tests/unit/test_cache_identity.py` fixes the v1 digest and distinguishes history, text, parameters and trust boundaries. `tests/e2e/test_gateway_e2e.py` verifies policy opt-in, fresh envelopes, independent keys and tenants, revocation and admission on hits. |
+| FR-05 | `tests/integration/test_exact.py` exercises real expiry, malformed values, generation loss, invalidation during lookup and stale writers. The gateway suite verifies independent model rotations, tenant rotation, denial, malformed provider responses and unavailable Redis. |
+| FR-06 | `test_burst_100` repeats three times at the default cache timeout. `tests/e2e/compose_smoke.py` compares counters across two processes. Tests cover lost acquisition replies, owner replacement, orphan takeover, HTTP disconnect, cancellation, deadlines, concurrent read timeouts and persistent outages. |
+
+See [Development Status](DEVELOPMENT_STATUS.md) for the observed results.
+These functional tests do not measure sustained throughput or latency percentiles.
+
 ## 2. Non-functional requirements (acceptance, not reported results)
 
 | ID | Requirement | Target / method |

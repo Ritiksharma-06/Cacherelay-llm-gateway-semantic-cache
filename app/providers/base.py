@@ -15,6 +15,9 @@ class Provider(Protocol):
     @property
     def name(self) -> str: ...
 
+    @property
+    def model(self) -> str: ...
+
     async def complete(self, request: ChatRequest) -> Generation: ...
 
 

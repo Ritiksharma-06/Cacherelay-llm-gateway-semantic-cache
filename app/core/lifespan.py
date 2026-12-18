@@ -7,7 +7,9 @@ import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.cache.exact import ExactCache
 from app.coordination.limiter import RateLimiter
+from app.coordination.singleflight import SingleFlight
 from app.core.config import Settings
 from app.db.identity import IDENTITY_QUERY, Authenticator
 from app.db.postgres import create_engine
@@ -83,10 +85,14 @@ async def open_gateway(settings: Settings, resources: Resources) -> AsyncIterato
             providers["openai-chat"] = OpenAIProvider(
                 client, settings.cacherelay_openai_api_key, settings.openai_model
             )
+        metrics = Metrics()
         yield Gateway(
             settings,
             Authenticator(resources.sessions),
             RateLimiter(resources.redis),
             providers,
-            Metrics(),
+            metrics,
+            SingleFlight(
+                ExactCache(resources.redis, settings, metrics), settings.cache_route_version
+            ),
         )

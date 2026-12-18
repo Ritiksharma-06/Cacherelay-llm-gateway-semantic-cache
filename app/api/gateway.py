@@ -1,12 +1,11 @@
 import asyncio
-import json
 import time
 from collections.abc import Callable, Coroutine
 from secrets import compare_digest
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -15,9 +14,20 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from starlette.exceptions import HTTPException
 from starlette.types import Message
 
-from app.api.schemas import ChatRequest, Completion, ErrorDetail, ErrorResponse, ModelList
+from app.api.schemas import (
+    ChatRequest,
+    Completion,
+    ErrorDetail,
+    ErrorResponse,
+    InvalidateModel,
+    InvalidateTenant,
+    ModelList,
+)
+from app.core.deadline import remaining
 from app.core.errors import GatewayError, deadline_exceeded, unauthorized
-from app.gateway.service import Gateway, remaining
+from app.core.json import decode_json
+from app.gateway.service import Gateway
+from app.telemetry import CacheObservation
 
 MAX_BODY_BYTES = 64 * 1024
 ERROR_TYPES = {
@@ -25,6 +35,7 @@ ERROR_TYPES = {
     401: "authentication_error",
     403: "permission_error",
     429: "rate_limit_error",
+    499: "client_disconnected",
     500: "server_error",
     503: "server_error",
     504: "timeout_error",
@@ -55,17 +66,12 @@ def error_response(error: GatewayError) -> JSONResponse:
     return response
 
 
-def unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    fields = dict(pairs)
-    if len(fields) != len(pairs):
-        raise HTTPException(400)
-    return fields
-
-
 class GatewayRequest(Request):
     async def json(self) -> object:
-        # Reject ambiguous fields at every level before Pydantic sees the body.
-        return json.loads(await self.body(), object_pairs_hook=unique_fields)
+        try:
+            return decode_json(await self.body())
+        except ValueError:
+            raise HTTPException(400) from None
 
 
 def bounded_request(request: Request) -> Request:
@@ -96,6 +102,8 @@ class GatewayRoute(APIRoute):
             start = time.perf_counter()
             deadline = start + gateway.settings.request_timeout_seconds
             request.state.deadline = deadline
+            observation = CacheObservation()
+            request.state.cache_observation = observation
             request_id = uuid4().hex
             try:
                 if gateway.requests.locked():
@@ -106,9 +114,12 @@ class GatewayRoute(APIRoute):
                             raise GatewayError(
                                 400, "unsupported_query", "Query settings are unsupported."
                             )
-                        if request.headers.getlist("x-cache-mode") not in ([], ["off"]):
+                        modes = request.headers.getlist("x-cache-mode")
+                        if modes not in ([], ["off"]) and not (
+                            self.name == "chat" and modes == ["exact"]
+                        ):
                             raise GatewayError(
-                                400, "cache_disabled", "Only X-Cache-Mode off is supported."
+                                400, "invalid_cache_mode", "Unsupported or duplicate X-Cache-Mode."
                             )
                         response = await handler(bounded_request(request))
                         remaining(deadline)
@@ -121,6 +132,8 @@ class GatewayRoute(APIRoute):
                     "Expected JSON with only model, text messages, max_tokens, "
                     "temperature, top_p and stream=false.",
                 )
+                if self.name == "invalidate":
+                    message = 'Supply {"scope":"tenant"} or a single model alias in "model".'
                 response = error_response(GatewayError(400, "invalid_request", message))
             except HTTPException as exc:
                 message = "Body exceeds 64 KiB." if exc.status_code == 413 else "Invalid JSON body."
@@ -130,16 +143,16 @@ class GatewayRoute(APIRoute):
             except TimeoutError:
                 response = error_response(deadline_exceeded())
             except asyncio.CancelledError:
-                gateway.metrics.record(request_id, self.name, 499, start)
+                gateway.metrics.record(request_id, self.name, 499, start, observation.status)
                 raise
             except Exception:
                 response = error_response(
                     GatewayError(500, "internal_error", "Internal gateway error.")
                 )
             response.headers["X-Request-ID"] = request_id
-            response.headers["X-Cache-Status"] = "BYPASS"
+            cache = response.headers.setdefault("X-Cache-Status", observation.status)
             response.headers["Cache-Control"] = "no-store"
-            gateway.metrics.record(request_id, self.name, response.status_code, start)
+            gateway.metrics.record(request_id, self.name, response.status_code, start, cache)
             return response
 
         return dispatch
@@ -170,17 +183,71 @@ async def models(request: Request, credentials: Bearer) -> ModelList:
     return await gateway.list_models(token(request, credentials), request.state.deadline)
 
 
+async def _while_connected[T](request: Request, work: Coroutine[Any, Any, T]) -> T:
+    # FastAPI has consumed the complete body. Uvicorn reports peer closure
+    # through receive(), without cancelling the handler itself.
+    task = asyncio.create_task(work)
+    disconnected = False
+
+    async def watch() -> None:
+        nonlocal disconnected
+        try:
+            message = await request.receive()
+            if message["type"] != "http.disconnect":
+                return
+        except OSError:
+            pass
+        disconnected = True
+        if not task.cancelling():
+            task.cancel()
+
+    watcher = asyncio.create_task(watch(), name="chat-disconnect")
+    try:
+        return await task
+    except asyncio.CancelledError:
+        parent = asyncio.current_task()
+        if parent is None or parent.cancelling() or not disconnected:
+            raise
+        raise GatewayError(499, "client_disconnected", "Client disconnected.") from None
+    finally:
+        watcher.cancel()
+        await asyncio.gather(watcher, return_exceptions=True)
+
+
 @router.post("/chat/completions")
 async def chat(
-    request: Request, response: Response, body: ChatRequest, credentials: Bearer
+    request: Request,
+    response: Response,
+    body: ChatRequest,
+    credentials: Bearer,
+    x_cache_mode: Annotated[Literal["off", "exact"], Header()] = "off",
 ) -> Completion:
     gateway: Gateway = request.app.state.gateway
-    completion, provider = await gateway.chat(
-        token(request, credentials), body, request.state.deadline
+    work = gateway.chat(
+        token(request, credentials),
+        body,
+        request.state.deadline,
+        x_cache_mode,
+        request.state.cache_observation,
     )
+    if x_cache_mode == "exact" and body.temperature == 0:
+        completion, provider, status = await _while_connected(request, work)
+    else:
+        completion, provider, status = await work
+    response.headers["X-Cache-Status"] = status
     response.headers["X-Model-Alias"] = body.model
     response.headers["X-Provider"] = provider
     return completion
+
+
+@router.post("/cache/invalidate", status_code=204)
+async def invalidate(
+    request: Request, body: InvalidateTenant | InvalidateModel, credentials: Bearer
+) -> Response:
+    gateway: Gateway = request.app.state.gateway
+    alias = body.model if isinstance(body, InvalidateModel) else None
+    await gateway.invalidate(token(request, credentials), alias, request.state.deadline)
+    return Response(status_code=204)
 
 
 @internal.get("/metrics", include_in_schema=False)

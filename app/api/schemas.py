@@ -1,8 +1,10 @@
 """Public text-only API. Never coerce unsupported generation settings."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+type Alias = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
 
 
 class Input(BaseModel):
@@ -15,7 +17,7 @@ class Message(Input):
 
 
 class ChatRequest(Input):
-    model: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+    model: Alias
     messages: list[Message] = Field(min_length=1, max_length=64)
     max_tokens: int = Field(default=256, ge=1, le=4096)
     temperature: float = Field(default=1.0, ge=0, le=2)
@@ -28,6 +30,14 @@ class ChatRequest(Input):
         if value:
             raise ValueError("Streaming is unsupported")
         return value
+
+
+class InvalidateTenant(Input):
+    scope: Literal["tenant"]
+
+
+class InvalidateModel(Input):
+    model: Alias
 
 
 class Usage(BaseModel):
@@ -46,6 +56,14 @@ class Choice(BaseModel):
     index: Literal[0]
     message: AssistantMessage
     finish_reason: Literal["stop", "length", "content_filter"]
+
+    @field_validator("index", mode="before")
+    @classmethod
+    def require_integer_index(cls, value: object) -> int:
+        # Literal[0] alone also accepts false and 0.0 by equality.
+        if type(value) is not int:
+            raise ValueError("Choice index must be an integer")
+        return value
 
 
 class Completion(BaseModel):

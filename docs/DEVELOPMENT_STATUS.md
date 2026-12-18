@@ -4,8 +4,9 @@ Updated: 18 December 2026 | Design revision 2
 
 ## Current phase
 
-Phase 1 — Baseline Gateway & Admission completed locally on 18 December 2026.
-The gateway runs with caching disabled. Phase 2 has not started.
+Phase 2 — Exact Cache & Distributed Coordination completed locally on
+18 December 2026. Exact caching requires both tenant approval and request
+opt-in. Phase 3 has not started.
 
 Starting point on `feat/project-foundation` at `9a786f8` was a tracked README and .gitignore, with AGENTS.md and docs untracked. The Python 3.12.10 environment contained only pip 26.3.1. Both app/ and tests/ were empty. No manifest, routes, migrations, container configuration or workflows existed.
 
@@ -38,10 +39,11 @@ Exit: documented clean startup and health, green tests, no credentials required.
 The local exit gate passed. See the verification record below for limits of the tests.
 
 ### Phase 2 — Exact cache & distributed coordination
-- [ ] Versioned canonical key from full request and trusted scope/policy/route.
-- [ ] Exact hit/miss, TTL, scoped generation invalidation, eligibility controls.
-- [ ] Redis lease single-flight with owner token, double-check, conditional write/release and bounded follower polling.
-- [ ] Test 100-request cold burst with two replicas; lost lease/canceled owner/race, Redis timeout, invalidation and cross-tenant isolation.
+- [x] Versioned canonical key from full request and trusted scope/policy/route.
+- [x] Exact hit/miss, TTL, scoped generation invalidation, eligibility controls.
+- [x] Redis lease single-flight with owner token, double-check, conditional write/release and bounded follower polling.
+- [x] Test 100-request cold burst with two replicas; lost lease/canceled owner/race, Redis timeout, invalidation and cross-tenant isolation.
+- [x] Harden acquisition recovery, concurrent Redis failures, disconnects, owner checks and response validation. Repeat cold bursts with the default 100 ms command timeout.
 Exit: one healthy burst generation and verified correctness; record actual measurements and failures.
 
 ### Phase 3 — Semantic cache & quality gate
@@ -78,10 +80,133 @@ Exit: another developer can clone, run, reproduce and discuss the trade-offs.
 
 ## Current blockers / bugs
 
-No known local Phase 1 blockers. The OpenAI adapter has no live vendor verification.
+No known local Phase 2 blockers. The OpenAI adapter has no live vendor verification.
 Hosted GitHub Actions has not run. Compose uses loopback ports and local-only
 database credentials. Redis state loss resets request quotas. Provider concurrency
 is bounded independently per process.
+
+## Phase 2 correctness review and hardening — 18 December 2026
+
+The hardening pass kept the v1 fingerprint, generation key layout, Redis
+publication and release scripts, wire format, policy and timeouts. The
+original verification record below predates these fixes.
+
+| Review finding | Root cause and verified change |
+| --- | --- |
+| H1 · Ambiguous acquisition | Cleanup previously started only after Redis acknowledged SET NX. Cleanup now covers an unknown outcome and uses the original owner token. Up to 100 ms of the original deadline is reserved for release. Tests drop replies after success and rejection, cancel the caller, replace its token and exhaust the leader budget. |
+| H2 · Concurrent Redis failure | Simultaneous polls and rechecks contended for connections. Immediate fallback multiplied upstream work. Limit concurrent cache reads, elect one local poller per fingerprint and wake waiters to validate in Redis. One bounded restart covers a read or acquisition timeout or changed generation. Persistent cache faults permit one concurrent bypass per scope per replica. Other overlapping bypass attempts return 503. Admission still fails closed. |
+| M1 · HTTP disconnect | Uvicorn signaled a disconnect without cancelling the handler. Exact requests at temperature zero monitor the ASGI receive channel after body validation. Tests check real socket closure, external cancellation, watcher completion, release and recovery. |
+| M2 · Ownership before generation | Lease TTL could belong to a successor. The double-check now compares the live token and positive TTL alongside the generations and entry. A displaced leader resumes bounded waiting without calling the provider. |
+| M3 · Ambiguous responses | A JSON decoder could discard an earlier duplicate field and literal equality admitted false or 0.0 as index zero. Request, cache and upstream decoders now reject duplicate fields. Choice validation requires integer zero. Corrupt records miss and malformed upstream JSON returns 503. |
+| L1 · Failure metrics | Errors discarded the lookup decision. Request-local state preserves MISS for failed generation and disconnect metrics. A follower that finds the winner after a retry is COALESCED. First valid lookup counters are separate from final request outcomes. |
+| L2 · Default settings | A 1 s test override hid contention. Each suite run now exercises three 100-request bursts at 100 ms. The two-process smoke checks provider counter deltas and distinct completion IDs. |
+
+The gateway tests also verify model-only invalidation across two authorized
+aliases and tenant-wide invalidation of both. Upstream tests use a mock HTTP
+transport. No dependencies, provider credentials or schema changes were
+needed for hardening.
+
+### Local checks after hardening
+
+Windows Python 3.12.10 passed `pip check`, `ruff check .`, `ruff format --check .`
+(52 files) and strict `mypy` (47 files). Separate pytest runs passed 111 unit,
+67 integration and 20 end-to-end tests. All three 800 ms fake provider bursts
+in that end-to-end run produced 1 MISS and 99 COALESCED responses each.
+The combined rerun with
+`python -m pytest -q -m "integration or not integration" --cov=app --cov-report=term-missing --tb=short`
+passed all 198 tests in 53.70 s with 96% combined statement and branch
+coverage. Both runs included the three cold bursts at the default
+100 ms cache command timeout.
+
+Four final runs of `tests/e2e/compose_smoke.py` used Linux Python 3.12.16,
+the current code mounted read-only, the dedicated test database and one
+Uvicorn process plus a separate ASGI process. Compose config passed.
+Alembic reported revision `0003` at head with no schema drift. Every burst
+had one provider counter increment and one MISS at the default cache timeout.
+
+| Fake latency | Run 1 | Run 2 |
+| --- | --- | --- |
+| 0 ms | 99 EXACT_HIT | 99 EXACT_HIT |
+| 500 ms | 99 COALESCED | 30 COALESCED and 69 EXACT_HIT |
+
+An additional HTTP probe used three fresh pairs of Linux Uvicorn processes.
+Each pair ran three cold bursts of 100 requests with 50 per replica, the
+500 ms fake, a 100 ms Redis command timeout, a 30 s request deadline and
+16 Redis connections per process. All nine bursts returned 100 HTTP 200s,
+one provider counter increment, one MISS, 99 hits or coalesced responses,
+100 distinct request IDs, 100 distinct completion IDs and one answer.
+Two bursts each recorded a recovered Redis lookup error. All three pairs
+cleared the lease without publishing after a client disconnect during
+generation. The next call on the other process was a MISS.
+
+An earlier HTTP probe observed one BYPASS alongside a MISS before
+acquisition-timeout recovery was added. That run stopped before recording
+the failing operation. The lost NX rejection test independently reproduced
+duplicate generation when the competing owner had already published.
+It now passes. Repeated functional runs cannot exclude all future bypasses
+or establish exactly-once execution. Cleanup is best effort if Redis is
+unreachable or the deadline expires. Lease TTL is the last recovery path.
+An already dispatched publish or provider call cannot be recalled.
+
+The local Phase 2 gate passed. The next step is review of the uncommitted
+changes and hosted CI before merge. No Phase 3 work has started.
+
+## Initial Phase 2 verification — 18 December 2026
+
+The clean `feat/exact-cache-singleflight` branch started at Phase 0
+(`e6aa3a9`). Verified local `main` and fast-forwarded to `2f8bdff` with
+approval. All 102 Phase 1 tests passed before implementation. No dependency
+changes were needed.
+
+- `app/db`, `app/core`, Compose and Alembic `0003` add a zero-default tenant
+  TTL ceiling, admin provisioning, bounded Redis pool waiting, cache settings
+  and shared deadline checks. `app/providers` exposes the configured model.
+- `app/cache` builds versioned identities and validates stored generations,
+  route and response metadata, bytes and freshness. Redis scripts guard
+  reads and publication against concurrent invalidation. `app/coordination`
+  adds token leases, double-check, jitter, bounded retries and owner cleanup.
+- `app/gateway`, `app/api` and `app/telemetry.py` apply policy and admission
+  before reuse, return fresh completion envelopes, enforce tenant-admin
+  invalidation and record outcomes, latency and coordination events.
+- Tests cover unauthorized opt-in, rate rejection before lookup,
+  admitted hits, key and tenant boundaries, TTL, corrupt entries, incomplete
+  results, invalidation races, expired or replaced leases, cancellation,
+  takeover, timeout, Redis command faults, outages and recovery. The smoke
+  test runs through the existing CI step. README and design docs describe
+  the API, controls and consistency limits.
+
+| Local validation on Windows Python 3.12.10 | Result |
+| --- | --- |
+| `python -m pip check`, `python -m ruff check .`, `python -m ruff format --check .`, `python -m mypy` | Passed, 51 files formatted and 46 type-checked |
+| `python -m pytest -q` | 106 passed |
+| `python -m pytest -q tests/integration -m integration` | 50 passed |
+| `python -m pytest -s -q tests/e2e -m integration` | 12 passed |
+| `python -m pytest -q -m "integration or not integration" --cov=app --cov-report=term-missing` | 168 passed, 96% combined statement and branch coverage |
+| Compose config, gateway build, Alembic current and check | Passed in temporary Linux Python 3.12.16 container against `cacherelay_test`, head `0003`, no schema drift |
+
+### Controlled cold bursts
+
+All runs used 100 synchronized, identical, eligible requests from one key,
+50 per replica, with burst capacity 150 per tenant and key. The two gateways
+shared local PostgreSQL and Redis 8.12.2. All returned HTTP 200 with identical
+answers and distinct request IDs.
+
+| Fixture | Fake latency | Observations |
+| --- | --- | --- |
+| `tests/e2e/test_gateway_e2e.py::test_burst_100`, independent ASGI apps and pools, 1 s cache command timeout | 800 ms | 1 fake call, 1 MISS, 99 COALESCED, 100 distinct completion IDs |
+| `tests/e2e/compose_smoke.py`, Uvicorn HTTP and a separate Python process, default 100 ms cache timeout | 500 ms | Provider counters increased by 1, 1 MISS, 99 COALESCED |
+| Same two-process smoke with the default fake | 0 ms | Provider counters increased by 1, 1 MISS, 99 EXACT_HIT |
+
+These are functional results. They establish no throughput, latency percentile
+or exactly-once guarantee. A partition, an expired lease or a failed write
+can cause duplicate calls. Redis rollback can undo an invalidation. Old
+records expire by TTL and generations persist. Cancellation cannot undo a
+Redis write already dispatched for a completed result. The temporary smoke
+stack used the test database. The existing development gateway and its
+application database were left on Phase 1.
+
+Next recommended task after a separate assignment is the Phase 3 labeled
+FAQ evaluation set and hard-negative fixtures.
 
 ## Phase 1 final review — 18 December 2026
 

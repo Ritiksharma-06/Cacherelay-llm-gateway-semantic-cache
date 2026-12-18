@@ -1,9 +1,10 @@
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 
 import httpx
-from pydantic import SecretStr, ValidationError
+from pydantic import SecretStr
 
 from app.api.schemas import ChatRequest
+from app.core.json import decode_json
 from app.providers.base import Generation, ProviderRejected, ProviderUnavailable
 
 MAX_RESPONSE_BYTES = 512 * 1024
@@ -49,11 +50,11 @@ class OpenAIProvider:
                     if len(body) + len(chunk) > MAX_RESPONSE_BYTES:
                         raise ProviderUnavailable
                     body.extend(chunk)
-            result = Generation.model_validate_json(body, strict=True)
+            result = Generation.model_validate(decode_json(body), strict=True)
             if result.usage and result.usage.completion_tokens > request.max_tokens:
                 raise ProviderUnavailable
             return result
         except httpx.TimeoutException:
             raise TimeoutError from None
-        except (httpx.HTTPError, ValidationError):
+        except (httpx.HTTPError, ValueError):
             raise ProviderUnavailable from None

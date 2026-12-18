@@ -3,6 +3,72 @@
 Design revision 2 | 18 December 2026 | Target design, not a claim of existing code.
 Follow MASTER_CONTEX.md decisions and Requirements.md acceptance criteria.
 
+## Phase 2 implementation boundary
+
+The [runbook](../README.MD) covers policy, headers, provisioning and
+invalidation. Phase 2 extends the Phase 1 path below. Semantic lookup,
+embeddings, provider failover and durable accounting remain future work.
+
+- Alembic `0003` adds `tenant_policies.exact_ttl_seconds`. Zero denies
+  opt-in. Positive values approve a tenant's stable workloads for reuse
+  within one API key. Authentication loads the current role and policy for every request.
+  Only explicit exact mode with temperature zero proceeds to caching.
+  Quota admission precedes every lookup and rotation. A hit skips provider
+  capacity acquisition and returns the stored generation in a new envelope.
+- `app/cache/identity.py` hashes sorted, compact UTF-8 JSON with SHA-256.
+  Format 1 covers all validated request fields with resolved defaults, tenant
+  and key UUIDs, role, policy version and TTL, provider, configured model,
+  route version and both random generations. System messages are part of
+  the ordered request. Bump policy version when approved data or workload
+  changes. Bump route version for changes to upstream settings or injected
+  prompts. No client namespace or cross-key sharing exists.
+- `app/cache/exact.py` initializes missing tenant and alias generations in
+  one Lua script with independent random 128-bit values and SET NX. Their
+  snapshot feeds both `cache:exact:v1:<digest>` and `lease:v1:<digest>`.
+  Each read atomically checks the live generations, Redis TTL, type and
+  byte size before fetching data. A positive hit takes effect at that read.
+  The application validates the strict schema, digest, route, epochs, Redis
+  timestamps, finish reason, content and usage. The actual model must match
+  the configured model or an OpenAI dated snapshot of it. Invalid records
+  count as misses. Request, provider and cache decoders reject duplicate
+  JSON keys. Choice indexes must be integers. Writes use Redis time and
+  90–100% TTL jitter.
+- `app/coordination/singleflight.py` uses a fresh 256-bit owner token and a
+  lease five seconds longer than the configured request timeout. Each leader
+  rechecks ownership, lease expiry, generations and the entry in one Lua
+  read before generation. Followers poll with 40–100 ms jitter, shortening
+  waits near lease expiry. Both the original deadline and per-process request
+  cap apply. Per snapshot there are at most 1,200 checks and three acquisition
+  attempts. Generation changes, read timeouts and ambiguous acquisition
+  timeouts share a budget of one fresh snapshot before bypass. Only one
+  local caller per fingerprint polls Redis after a miss. Others wait on
+  its completion signal, then jitter and revalidate in Redis. No result
+  is shared in process.
+  A semaphore limits concurrent snapshots and lookups to half the pool,
+  with a minimum of one and maximum of four. Queue time consumes the
+  request budget. The cache command timeout applies after the permit.
+- Publication checks both generations and ownership in the same Lua script
+  as SET PX. Cleanup uses a separate token-checked deletion in a finally
+  block, including when SET NX may have succeeded without delivering a reply.
+  Leaders reserve the smaller of 100 ms and 20% of the remaining deadline
+  for cleanup. For exact requests at temperature zero, an ASGI disconnect
+  cancels the work and the handler joins its watcher. Cancellation before
+  dispatch prevents publication. A Redis command
+  already sent for a complete generation may commit even if its reply is
+  lost. A crash or exhausted cleanup budget leaves expiry as recovery.
+  Admission outage returns 503. After admission a cache-only failure can
+  fall back to the bounded provider path. Each replica permits one such
+  concurrent call per identity and request, independent of epochs.
+  Overlapping bypass attempts return 503. A failed write never triggers
+  another call by that request.
+- Admin-only invalidation rotates either the caller's tenant generation or
+  a configured, authorized alias generation. The audit log records internal
+  actor and tenant UUIDs, alias and acknowledgement. Redis SET must confirm
+  before HTTP 204. Timeout can leave the mutation outcome uncertain.
+  Generation checks fence stale publishers without scanning keys. Old data
+  remains until expiry. Non-expiring generation keys require cleanup when
+  decommissioning tenants. The Lua scripts target one Redis instance.
+
 ## Phase 1 implementation boundary
 
 The runnable [gateway contract and setup](../README.MD) cover admission and

@@ -3,18 +3,37 @@
 import asyncio
 import subprocess
 import sys
+from collections import Counter
 from dataclasses import replace
 from uuid import uuid4
 
 import httpx
+from prometheus_client.parser import text_string_to_metric_families
 from sqlalchemy import delete, update
 
+from app.cache.identity import epoch_keys
 from app.coordination.limiter import bucket_keys
 from app.core.config import Settings
 from app.core.lifespan import open_resources
 from app.db.identity import Authenticator
 from app.db.models import Tenant, TenantPolicy
 from app.main import create_app
+
+
+async def counters(client: httpx.AsyncClient, headers: dict[str, str]) -> Counter[str]:
+    response = await client.get("/metrics", headers=headers)
+    response.raise_for_status()
+    values: Counter[str] = Counter()
+    for family in text_string_to_metric_families(response.text):
+        for sample in family.samples:
+            if (
+                sample.name == "cacherelay_provider_calls_total"
+                and sample.labels["provider"] == "fake"
+            ):
+                values["calls"] += int(sample.value)
+            if sample.name == "cacherelay_cache_errors_total":
+                values["error_" + sample.labels["operation"]] += int(sample.value)
+    return values
 
 
 async def smoke(token: str, name: str) -> None:
@@ -74,7 +93,7 @@ async def smoke(token: str, name: str) -> None:
                     httpx.AsyncClient(
                         transport=httpx.ASGITransport(app=replica), base_url="http://test"
                     ) as local,
-                    asyncio.timeout(10),
+                    asyncio.timeout(20),
                 ):
                     results = await asyncio.gather(
                         *(
@@ -84,6 +103,49 @@ async def smoke(token: str, name: str) -> None:
                         )
                     )
                     assert sorted(r.status_code for r in results) == [200] * 2 + [429] * 10
+
+                    async with db.sessions.begin() as session:
+                        await session.execute(
+                            update(TenantPolicy)
+                            .where(TenantPolicy.tenant_id == identity.tenant_id)
+                            .values(
+                                version=3, tenant_burst=150, key_burst=150, exact_ttl_seconds=30
+                            )
+                        )
+                    before = await counters(client, metrics_headers) + await counters(
+                        local, metrics_headers
+                    )
+                    barrier = asyncio.Barrier(100)
+
+                    async def chat(endpoint: httpx.AsyncClient) -> httpx.Response:
+                        await barrier.wait()
+                        return await endpoint.post(
+                            path,
+                            headers=headers | {"X-Cache-Mode": "exact"},
+                            json=body | {"temperature": 0},
+                        )
+
+                    burst = await asyncio.gather(
+                        *(chat(endpoint) for _ in range(50) for endpoint in [client, local])
+                    )
+                    statuses = Counter(r.headers.get("x-cache-status") for r in burst)
+                    after = await counters(client, metrics_headers) + await counters(
+                        local, metrics_headers
+                    )
+                    delta = after - before
+                    print(f"Two-process burst {dict(statuses)}, counter changes {dict(delta)}")
+                    assert all(r.status_code == 200 for r in burst), Counter(
+                        r.status_code for r in burst
+                    )
+                    assert len({r.headers["x-request-id"] for r in burst}) == 100
+                    assert len({r.json()["id"] for r in burst}) == 100
+                    assert all(r.json()["choices"] == burst[0].json()["choices"] for r in burst)
+                    assert delta["calls"] == statuses["MISS"] == 1
+                    assert statuses["EXACT_HIT"] + statuses["COALESCED"] == 99
+                    invalidated = await client.post(
+                        "/v1/cache/invalidate", headers=headers, json={"scope": "tenant"}
+                    )
+                    assert invalidated.status_code == 204
         finally:
             async with db.sessions.begin() as session:
                 await session.execute(
@@ -91,12 +153,16 @@ async def smoke(token: str, name: str) -> None:
                 )
             await db.redis.delete(*bucket_keys(identity))
             await db.redis.delete(*bucket_keys(replace(identity, version=2)))
+            await db.redis.delete(*bucket_keys(replace(identity, version=3)))
+            await db.redis.delete(*epoch_keys(identity.tenant_id, "fake-chat"))
 
 
 if __name__ == "__main__":
     tenant_name = f"smoke-{uuid4().hex}"
     credential = subprocess.check_output(
-        [sys.executable, "-m", "app.db.provision", "--name", tenant_name], timeout=15, text=True
+        [sys.executable, "-m", "app.db.provision", "--name", tenant_name, "--admin"],
+        timeout=15,
+        text=True,
     ).strip()
     asyncio.run(smoke(credential, tenant_name))
     print("Compose gateway HTTP smoke passed.")

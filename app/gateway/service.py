@@ -1,24 +1,20 @@
 import asyncio
+import json
 import time
 from collections.abc import Mapping
 from uuid import uuid4
 
 from app.api.schemas import ChatRequest, Completion, Model, ModelList
+from app.cache.exact import CacheUnavailable
+from app.cache.identity import eligible
 from app.coordination.limiter import RateLimiter
+from app.coordination.singleflight import SingleFlight
 from app.core.config import Settings
+from app.core.deadline import remaining
 from app.core.errors import GatewayError, deadline_exceeded, forbidden
 from app.db.identity import Authenticator
-from app.providers.base import Provider, ProviderRejected, ProviderUnavailable
-from app.telemetry import Metrics
-
-
-def remaining(deadline: float) -> float:
-    # Awaiting a ready result may never run the timeout callback. Use the
-    # high-resolution monotonic clock and pass relative durations to asyncio.
-    seconds = deadline - time.perf_counter()
-    if seconds <= 0:
-        raise TimeoutError
-    return seconds
+from app.providers.base import Generation, Provider, ProviderRejected, ProviderUnavailable
+from app.telemetry import CacheObservation, Metrics, logger
 
 
 class Gateway:
@@ -29,12 +25,14 @@ class Gateway:
         limiter: RateLimiter,
         providers: Mapping[str, Provider],
         metrics: Metrics,
+        flight: SingleFlight,
     ) -> None:
         self.settings = settings
         self.auth = auth
         self.limiter = limiter
         self.providers = providers
         self.metrics = metrics
+        self.flight = flight
         self.created = int(time.time())
         self.requests = asyncio.Semaphore(settings.max_inflight_requests)
         self.slots = {
@@ -50,18 +48,79 @@ class Gateway:
         aliases = identity.allowed_models.intersection(self.providers)
         return ModelList(data=[Model(id=alias, created=self.created) for alias in sorted(aliases)])
 
+    async def invalidate(self, token: str, alias: str | None, deadline: float) -> None:
+        remaining(deadline)
+        identity = await self.auth.authenticate(token)
+        if identity.role != "admin" or (
+            alias is not None
+            and (alias not in identity.allowed_models or alias not in self.providers)
+        ):
+            raise forbidden()
+        remaining(deadline)
+        await self.limiter.admit(identity)
+        remaining(deadline)
+        acknowledged = False
+        try:
+            await self.flight.cache.invalidate(identity.tenant_id, alias, deadline)
+            acknowledged = True
+        except CacheUnavailable:
+            raise GatewayError(503, "cache_unavailable", "Invalidation unavailable.") from None
+        finally:
+            logger.info(
+                json.dumps(
+                    {
+                        "event": "cache_invalidation",
+                        "tenant_id": identity.tenant_id.hex,
+                        "actor_id": identity.key_id.hex,
+                        "model": alias,
+                        "acknowledged": acknowledged,
+                    }
+                )
+            )
+
     async def chat(
-        self, token: str, request: ChatRequest, deadline: float
-    ) -> tuple[Completion, str]:
+        self,
+        token: str,
+        request: ChatRequest,
+        deadline: float,
+        mode: str = "off",
+        observation: CacheObservation | None = None,
+    ) -> tuple[Completion, str, str]:
         remaining(deadline)
         identity = await self.auth.authenticate(token)
         remaining(deadline)
         provider = self.providers.get(request.model)
         if provider is None or request.model not in identity.allowed_models:
             raise forbidden()
+        reuse = eligible(identity, request, mode)
         await self.limiter.admit(identity)
         remaining(deadline)
 
+        if reuse:
+            result, status = await self.flight.run(
+                identity,
+                request,
+                provider,
+                deadline,
+                lambda: self._generate(provider, request, deadline),
+                observation,
+            )
+        else:
+            self.metrics.cache_events.labels("off" if mode == "off" else "ineligible").inc()
+            result, status = await self._generate(provider, request, deadline), "BYPASS"
+        completion = Completion(
+            id=f"chatcmpl-{uuid4().hex}",
+            created=int(time.time()),
+            model=result.model,
+            choices=result.choices,
+            usage=result.usage,
+        )
+        return completion, provider.name, status
+
+    async def _generate(
+        self, provider: Provider, request: ChatRequest, deadline: float
+    ) -> Generation:
+        remaining(deadline)
         # Never queue behind a slow upstream. Checking and acquiring a free
         # asyncio semaphore does not yield control on this event loop.
         slots = self.slots[provider.name]
@@ -96,11 +155,4 @@ class Gateway:
                     time.perf_counter() - start
                 )
 
-        completion = Completion(
-            id=f"chatcmpl-{uuid4().hex}",
-            created=int(time.time()),
-            model=result.model,
-            choices=result.choices,
-            usage=result.usage,
-        )
-        return completion, provider.name
+        return result

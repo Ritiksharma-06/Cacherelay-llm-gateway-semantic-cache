@@ -19,11 +19,14 @@ Build an independent, production-oriented LLM gateway that reduces redundant mod
 
 ## 3. Current state
 
-**Phase 1 — Baseline Gateway & Admission passed final local review on 18 December 2026.** Caching stays disabled and Phase 2 has not started.
+**Phase 2 — Exact Cache & Distributed Coordination passed local validation on 18 December 2026.** Caching remains off by default. Semantic caching has not started.
 
-- The authenticated non-streaming chat and model-list routes enforce PostgreSQL identity and versioned policy, shared Redis quotas, per-process concurrency limits and a monotonic deadline. Alembic is at `0002`. The gateway rejects duplicate JSON fields and checks time remaining before admission and generation, including when an await completes immediately.
+- The authenticated chat, model-list and admin invalidation routes enforce PostgreSQL identity and versioned policy, shared Redis quotas, bounded concurrency and monotonic deadlines. Alembic revision `0003` adds the tenant TTL ceiling.
+- Exact reuse requires a positive policy TTL, explicit caller opt-in and temperature zero. SHA-256 fingerprints isolate tenants, API keys, roles, routes, policies, request content and random tenant/model generations. Redis Lua checks generations on reads and checks generations plus lease ownership on publication.
+- Hardening covers ambiguous acquisition replies, HTTP disconnects, lease ownership before generation, strict JSON and bounded local polling. A read or acquisition timeout and an epoch change share a single restart budget. Cache-only outages allow one concurrent bypass per request scope per replica after admission. Other overlapping attempts to bypass return 503.
+- Local validation passed 198 tests (111 unit, 67 integration, 20 end-to-end) with 96% combined statement and branch coverage and four final two-process Compose smoke runs. Nine additional cold HTTP bursts across three pairs of Uvicorn processes each produced one upstream call for 100 requests with a 500 ms fake provider and the default 100 ms cache command timeout. Two lookup errors recovered during these runs. See [Development Status](DEVELOPMENT_STATUS.md) for evidence and limits. Lease expiry, connection failures or process loss can still duplicate work.
 - The deterministic fake runs without external credentials. The OpenAI adapter uses the async HTTPX option in section 5 for bounded response reads and rejects upstream cookies on its shared connection pool. The official OpenAI SDK is the compatibility test client. Upstream tests use a controlled HTTP transport.
-- Local verification passed 102 tests, Ruff, strict mypy, the Compose HTTP smoke test and a two-process admission check. The gateway emits baseline Prometheus metrics and sanitized request logs. A live OpenAI call and hosted GitHub Actions run remain unverified.
+- The gateway emits Prometheus metrics for admission, provider calls, cache outcomes, Redis operations and coordination. A live OpenAI call and hosted GitHub Actions run remain unverified.
 
 Repository inspection on `feat/project-foundation` confirmed an existing Python 3.12.10 virtual environment, empty `app/` and `tests/` directories, and no dependency manifest, Compose setup or CI at the start of Phase 0. See DEVELOPMENT_STATUS.md for verification results.
 No benchmark has run. See [Development Status](DEVELOPMENT_STATUS.md) for executed checks and [README](../README.MD) for the runnable API.

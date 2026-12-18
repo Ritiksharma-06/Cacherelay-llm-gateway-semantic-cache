@@ -32,6 +32,28 @@ RESPONSE = {
 }
 
 
+@pytest.mark.parametrize(
+    ("original", "malformed"),
+    [
+        ('"finish_reason":"stop"', '"finish_reason":"length","finish_reason":"stop"'),
+        ('"content":', '"content":"private","content":'),
+        ('"index":0', '"index":false'),
+        ('"index":0', '"index":0.0'),
+        ('"annotations":[]', '"annotations":[NaN]'),
+    ],
+)
+async def test_reject_ambiguous_provider_json(original: str, malformed: str) -> None:
+    raw = json.dumps(RESPONSE, separators=(",", ":"))
+    assert original in raw
+    transport = httpx.MockTransport(
+        lambda _: httpx.Response(200, content=raw.replace(original, malformed))
+    )
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(ProviderUnavailable) as exc:
+            await OpenAIProvider(client, KEY, "configured-model").complete(REQUEST)
+        assert "private" not in str(exc.value)
+
+
 async def test_fake_determinism_and_latency() -> None:
     fake = FakeProvider(latency_ms=10000)
     task = asyncio.create_task(fake.complete(REQUEST))
