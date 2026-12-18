@@ -4,7 +4,7 @@ A distributed LLM gateway and semantic caching platform
 focused on reliability, scalability, concurrency,
 and inference cost optimization.
 
-## Run the Phase 0 foundation
+## Run the Phase 1 gateway
 
 Use Docker with Linux containers and a Compose plugin supporting
 `--wait`. From the repository root, run
@@ -19,18 +19,106 @@ curl -fsS http://127.0.0.1:8000/health/ready
 The first build downloads the pinned images and Python dependencies.
 Compose works without an `.env` file or provider credentials. The one-shot
 `migrate` service should exit with code 0. The gateway, Redis and PostgreSQL
-should be healthy. This phase provides health probes and an empty Alembic
-baseline. Chat requests and caching are future work.
+should be healthy. Alembic revision `0002` creates the identity and policy
+tables. The default provider is deterministic and runs locally. Caching is
+disabled. Each admitted chat that reaches the provider makes a fresh call.
 
 | Endpoint | Expected behavior |
 | --- | --- |
 | `GET /health/live` | HTTP 200 with `{"status":"alive"}` while the process responds |
 | `GET /health/ready` | HTTP 200 with `{"status":"ready","checks":{"redis":"up","postgres":"up"}}` when both probes pass |
+| `GET /v1/models` | Authorized and configured aliases for the bearer key |
+| `POST /v1/chat/completions` | One non-streaming text completion |
+| `GET /metrics` | Internal Prometheus scrape, loopback or separate bearer token |
 
 At startup the gateway requires both services. During an outage readiness
 returns HTTP 503 with `not_ready` and the failed check marked `down`. Both
 checks run concurrently under a shared three-second default deadline.
-Readiness recovers when the services respond again.
+Readiness checks Redis and read access to the PostgreSQL identity schema.
+It recovers when the services respond again.
+
+### Make a request
+
+Provision one tenant and capture its member key privately. Each run creates
+a **new** tenant. Save the key securely if you want to reuse the tenant.
+The CLI prints it once. Keep it out of logs, shell history and Git.
+
+In PowerShell, run
+
+```powershell
+$key = docker compose exec -T gateway python -m app.db.provision --name demo
+$headers = @{Authorization = "Bearer $key"}
+$base = "http://127.0.0.1:8000/v1"
+Invoke-RestMethod "$base/models" -Headers $headers
+$body = '{"model":"fake-chat","messages":[{"role":"user","content":"Hello"}]}'
+Invoke-RestMethod "$base/chat/completions" -Method Post -Headers $headers -ContentType application/json -Body $body
+```
+
+In Bash, run
+
+```sh
+key=$(docker compose exec -T gateway python -m app.db.provision --name demo)
+curl -fsS http://127.0.0.1:8000/v1/models -H "Authorization: Bearer $key"
+curl -fsS http://127.0.0.1:8000/v1/chat/completions \
+  -H "Authorization: Bearer $key" -H 'Content-Type: application/json' \
+  -d '{"model":"fake-chat","messages":[{"role":"user","content":"Hello"}]}'
+```
+
+For the [OpenAI Python SDK](https://github.com/openai/openai-python), pass
+the gateway key as `api_key`, set `base_url="http://127.0.0.1:8000/v1"`
+and set `max_retries=0` when testing rejection or timeout behavior.
+See `/docs` for the generated schema.
+
+### Request contract and limits
+
+- Send JSON up to 64 KiB. Use a listed alias and 1–64 ordered messages
+  with role `system`, `user` or `assistant` and 1–16,384 characters of text.
+- Optional fields are `temperature` (0–2, default 1), `top_p` (above 0
+  through 1, default 1), `max_tokens` (1–4096, default 256) and
+  `stream` (false only). Omit `X-Cache-Mode` or set it to `off`.
+  Unsupported fields, tools, multimodal content and query settings return 400.
+- The response includes `id`, `object`, `created`, the actual `model`,
+  one assistant choice and `usage` (null if unknown). Successful chat
+  responses include `X-Model-Alias` and `X-Provider`. Both API routes return
+  a generated `X-Request-ID`, `X-Cache-Status: BYPASS` and `Cache-Control: no-store`.
+- Errors use `{"error":{"message":"...","type":"...","code":"...","param":null}}`.
+  Missing, invalid or revoked keys return 401. Tenant policy denial returns
+  403. Quota exhaustion returns 429 with integer `Retry-After` seconds.
+  Authentication, Redis, capacity and upstream availability failures return
+  503. Deadline expiry returns 504. Gateway failures return a generic 500.
+- Both routes share the tenant and key quotas. A new tenant starts at
+  600 requests/minute with burst 100, each key at 120/minute with burst 20.
+  Change the policy and increment its version together. New versions start
+  with full buckets. Revocation takes effect on the next authentication.
+- Each process accepts up to 64 API requests and 8 concurrent calls per
+  provider by default. Saturation fails immediately. A provider slot
+  rejection after Redis admission still consumes quota. The 30-second
+  request deadline includes body parsing, authentication and admission.
+  Each provider gets at most 25 seconds within that deadline.
+
+### Providers and metrics
+
+`fake-chat` returns a deterministic one-word digest and synthetic
+whitespace-token counts. Set `FAKE_LATENCY_MS` (0–60000) or `FAKE_FAILURE`
+(`none`, `timeout`, `unavailable`, `rejected`) to exercise failure handling.
+
+To enable the optional [OpenAI Chat Completions adapter](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create),
+set `CACHERELAY_OPENAI_API_KEY` privately and select a compatible
+`OPENAI_MODEL` (default `gpt-4o-mini`). Recreate the gateway with
+`docker compose up -d --wait gateway`. Add `--allow-openai` to the provisioning
+command to grant the new tenant access to `openai-chat`. Requests to that
+alias send text to OpenAI and can incur charges. The gateway uses one
+attempt, a fixed HTTPS destination and a bounded response. Cancellation
+cannot guarantee that provider processing or billing stopped.
+
+By default, scrape metrics inside the gateway container with
+`docker compose exec -T gateway python -c "import httpx; print(httpx.get('http://127.0.0.1:8000/metrics').text)"`.
+For an external scraper, set a separate random `METRICS_TOKEN` (16–512
+printable non-space ASCII characters) and send it as a bearer token.
+Keep this path private, especially behind a loopback reverse proxy.
+Use the rate of `cacherelay_requests_total` for throughput, the
+`cacherelay_request_duration_seconds` and `cacherelay_provider_duration_seconds`
+histograms for latency, and `cacherelay_provider_calls_total` for attempts.
 
 ## Local development
 
@@ -57,14 +145,26 @@ python -m pytest -q
 
 The default pytest run excludes integration tests. With Compose running,
 use `python -m pytest -m integration -q` to exercise real dependencies.
-Tests use the dedicated test database and a unique, temporary Redis index.
+Integration and end-to-end tests use the dedicated test database, temporary
+Redis keys, two independent ASGI applications and the official SDK. The
+OpenAI upstream is mocked. To test the running container over HTTP with
+default settings, run the following in Bash. The smoke test creates and
+removes its own temporary tenant in the local application database.
+
+```sh
+docker compose exec -T gateway python -m alembic check
+docker compose exec -T gateway python - < tests/e2e/compose_smoke.py
+```
+
+PowerShell users can pipe `Get-Content -Raw tests/e2e/compose_smoke.py`
+to `docker compose exec -T gateway python -`.
 Regenerate locks using the commands in their headers, runtime first.
 
 To run the gateway on the host instead, start the data services with
 `docker compose up -d --wait postgres redis`. Copy `.env.example` to
 `.env` if you do not already have one. Environment variables take priority
 over the file on the host. Compose supplies its own internal service URLs
-and forwards only the listed pool and timeout settings from the environment.
+and forwards only settings listed in `compose.yaml` from the environment.
 Percent-encode reserved characters in connection credentials, including
 `@` in passwords. URL query options are rejected to keep limits explicit.
 The container and the command below disable Uvicorn access logs because

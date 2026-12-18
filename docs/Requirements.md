@@ -1,6 +1,6 @@
 # Requirements — LLM Gateway & Semantic Caching Platform
 
-Design revision 2 | 18 December 2026 | All features below are planned until verified.
+Design revision 2 | 18 December 2026 | See [Development Status](DEVELOPMENT_STATUS.md) for verified features and limitations.
 
 ## 1. Functional requirements and acceptance
 

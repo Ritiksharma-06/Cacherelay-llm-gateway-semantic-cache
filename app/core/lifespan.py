@@ -3,13 +3,20 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 
+import httpx
 from redis.asyncio import Redis
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.coordination.limiter import RateLimiter
 from app.core.config import Settings
+from app.db.identity import IDENTITY_QUERY, Authenticator
 from app.db.postgres import create_engine
 from app.db.redis import create_redis
+from app.gateway.service import Gateway
+from app.providers.base import Provider
+from app.providers.fake import FakeProvider
+from app.providers.openai import OpenAIProvider
+from app.telemetry import Metrics
 
 
 @dataclass(frozen=True)
@@ -21,7 +28,9 @@ class Resources:
 
     async def _postgres_ok(self) -> bool:
         async with self.engine.connect() as connection:
-            return bool(await connection.scalar(text("SELECT 1")) == 1)
+            # Verify the admission schema and read privileges without loading keys.
+            await connection.execute(IDENTITY_QUERY.limit(0))
+            return True
 
     async def checks(self) -> dict[str, str]:
         deadline = asyncio.get_running_loop().time() + self.health_timeout
@@ -55,3 +64,29 @@ async def open_resources(settings: Settings) -> AsyncIterator[Resources]:
         if failed:
             raise RuntimeError("Unavailable at startup: " + ", ".join(failed))
         yield resources
+
+
+@asynccontextmanager
+async def open_gateway(settings: Settings, resources: Resources) -> AsyncIterator[Gateway]:
+    async with AsyncExitStack() as stack:
+        providers: dict[str, Provider] = {
+            "fake-chat": FakeProvider(settings.fake_latency_ms, settings.fake_failure)
+        }
+        if settings.cacherelay_openai_api_key is not None:
+            client = await stack.enter_async_context(
+                httpx.AsyncClient(
+                    limits=httpx.Limits(max_connections=settings.provider_concurrency),
+                    timeout=settings.provider_timeout_seconds,
+                    trust_env=False,
+                )
+            )
+            providers["openai-chat"] = OpenAIProvider(
+                client, settings.cacherelay_openai_api_key, settings.openai_model
+            )
+        yield Gateway(
+            settings,
+            Authenticator(resources.sessions),
+            RateLimiter(resources.redis),
+            providers,
+            Metrics(),
+        )

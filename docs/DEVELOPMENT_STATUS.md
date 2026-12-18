@@ -4,7 +4,8 @@ Updated: 18 December 2026 | Design revision 2
 
 ## Current phase
 
-Phase 0 — Foundation completed locally on 18 December 2026. Phase 1 is pending.
+Phase 1 — Baseline Gateway & Admission completed locally on 18 December 2026.
+The gateway runs with caching disabled. Phase 2 has not started.
 
 Starting point on `feat/project-foundation` at `9a786f8` was a tracked README and .gitignore, with AGENTS.md and docs untracked. The Python 3.12.10 environment contained only pip 26.3.1. Both app/ and tests/ were empty. No manifest, routes, migrations, container configuration or workflows existed.
 
@@ -27,12 +28,14 @@ Starting point on `feat/project-foundation` at `9a786f8` was a tracked README an
 Exit: documented clean startup and health, green tests, no credentials required.
 
 ### Phase 1 — Baseline & admission
-- [ ] Typed OpenAI-style subset API, request ID/error mapping, deadline and bounds.
-- [ ] PostgreSQL tenant/API-key/policy model and scoped authentication.
-- [ ] Atomic Redis token bucket tenant + key; test cross-replica limits and dependency outage.
-- [ ] Async provider contract, configurable fake and one working real provider (local Ollama or OpenAI).
-- [ ] Baseline latency/throughput and provider-call metrics.
-Exit: passing end-to-end request, rejection, timeout and fake-provider tests; runnable baseline with cache off.
+- [x] Typed OpenAI-style API, generated request IDs, stable errors, deadlines and bounds.
+- [x] PostgreSQL tenants, revocable keys, versioned policies and scoped authorization.
+- [x] Atomic Redis tenant and key buckets, cross-process limits and dependency failures.
+- [x] Async provider contract, deterministic configurable fake and OpenAI adapter tested with mock HTTP.
+- [x] Baseline request counts, latency histograms, provider calls, rate rejections and inflight metrics.
+- [x] SDK, integration, end-to-end and Compose HTTP validation with caching off.
+
+The local exit gate passed. See the verification record below for limits of the tests.
 
 ### Phase 2 — Exact cache & distributed coordination
 - [ ] Versioned canonical key from full request and trusted scope/policy/route.
@@ -75,7 +78,109 @@ Exit: another developer can clone, run, reproduce and discuss the trade-offs.
 
 ## Current blockers / bugs
 
-No local Phase 0 blockers remain. Docker Desktop was started for verification. Hosted GitHub Actions has not run. Compose uses loopback ports and local-only credentials. No provider, admission or cache behavior has been implemented.
+No known local Phase 1 blockers. The OpenAI adapter has no live vendor verification.
+Hosted GitHub Actions has not run. Compose uses loopback ports and local-only
+database credentials. Redis state loss resets request quotas. Provider concurrency
+is bounded independently per process.
+
+## Phase 1 final review — 18 December 2026
+
+Reviewed the implementation on `feat/baseline-gateway` against AGENTS.md,
+the master context, architecture, requirements and this milestone checklist.
+The local Phase 1 exit gate passed with caching disabled. The earlier
+verification record below describes the initial implementation.
+
+### Findings and fixes
+
+- **Tenant isolation and provider integration (FR-02, FR-09).** A mock upstream
+  set a cookie on the first tenant's response. The shared HTTP client sent it
+  on a second authorized tenant's request. `app/providers/openai.py` now
+  disables cookie storage while retaining connection pooling. The two-tenant
+  test verifies that both upstream requests omit cookies.
+- **Redis admission (FR-03).** A malformed timestamp could make expiry fail
+  after a debit. Redis Lua prevents interleaving but does not roll back
+  earlier writes on script errors. `app/coordination/limiter.py` now validates
+  integer format, size and capacity before either write. Bad timestamps,
+  fractional credits, missing fields and wrong types returned 503 with the
+  original keys unchanged.
+- **API contract (FR-01).** The JSON decoder previously accepted the last
+  of two conflicting fields. `app/api/gateway.py` rejects duplicates at every
+  level with a sanitized 400. Tests include conflicting stream flags and roles.
+- **Deadline and concurrency (NFR-02, NFR-05).** Awaiting ready results could
+  bypass an asyncio timeout callback. The API and `app/gateway/service.py`
+  now check the remaining request and provider budgets explicitly.
+  `app/telemetry.py` and the deadline checks use the high-resolution
+  monotonic performance counter. A Windows probe with a one-microsecond
+  budget returned 504 before generation. A test holding the only database
+  connection timed out without touching Redis or the provider. The next
+  request succeeded after release.
+
+### Final validation
+
+| Local check on Python 3.12.10 | Result |
+| --- | --- |
+| `python -m pip check`, Ruff lint and formatting, strict mypy | Passed, 38 files type-checked |
+| `python -m pytest tests/unit -q` | 86 passed |
+| `python -m pytest tests/integration -q -m integration` | 9 passed with Redis and PostgreSQL |
+| `python -m pytest tests/e2e -q -m integration` | 7 passed including OpenAI SDK compatibility |
+| `python -m pytest -q -m 'integration or not integration' --cov=app --cov-report=term-missing` | 102 passed, 97% combined statement and branch coverage |
+| Compose rebuild, health probes, Alembic current and check | Healthy, revision `0002` at head, no schema drift |
+| Compose HTTP smoke, two processes and log checks | 2 admitted and 10 rate-limited under a burst of 2. No prompt marker or gateway key in logs |
+
+The suite also verified revocation, disabled tenants, missing policy,
+credential and alias rejection, shared quotas across keys, token refill,
+Retry-After, overload, cancellation, dependency failures and recovery.
+These are functional checks. A live paid provider call, hosted CI and
+performance benchmarking remain unverified. No local Phase 1 blocker
+remains. Phase 2 requires a separate assignment.
+
+## Initial Phase 1 verification — 18 December 2026
+
+- Rechecked Phase 0 before editing on `feat/baseline-gateway`. The tree was
+  clean. Python 3.12.10 passed dependency checks, Ruff lint and formatting,
+  strict mypy, 27 unit and 4 integration tests. Compose showed three healthy
+  services and a successful migration. Liveness and readiness both returned 200.
+- Added the API contract and error mapping in `app/api`, settings, lifespan
+  and error types in `app/core`, and wired them in `app/main.py`. PostgreSQL
+  models, one-time key provisioning and authentication live in `app/db`.
+  Alembic revision `0002` creates the three tables. Readiness exercises the
+  identity query with a zero-row limit.
+- Added two-bucket admission in `app/coordination`, orchestration and
+  concurrency limits in `app/gateway`, fake and OpenAI adapters in
+  `app/providers` and sanitized metrics and logs in `app/telemetry.py`.
+  Updated Compose settings, example environment, dependency locks, CI,
+  the runbook and architecture notes. Existing dependency pins were preserved.
+- Windows Python 3.12.10 passed `python -m pip check`, `python -m ruff check .`,
+  `python -m ruff format --check .` and strict `python -m mypy` on 38 files.
+  `python -m pytest -q` passed 81 tests. `python -m pytest -q -m integration`
+  passed 13 more, including the official OpenAI Python SDK 2.54.0 client.
+  The combined run with `-m 'integration or not integration' --cov=app --cov-report=term-missing`
+  passed 94 tests and reported 97% statement and branch coverage combined.
+- With real PostgreSQL and Redis, two independent ASGI instances admitted
+  five of 32 concurrent requests under a tenant burst of five and per-key
+  burst of three. The split was three and two. Verified refill, clock
+  rollback, expiry horizons, policy version changes and denial without partial
+  debit. Closed loopback ports simulated unavailable Redis and PostgreSQL.
+  Both returned 503 with no provider call and recovered when clients were restored.
+- Verified rejection of revoked keys, disabled tenants, missing policy,
+  spoofed scope, unsupported settings, oversized bodies and streaming.
+  Exercised stalled uploads, both deadline limits, capacity exhaustion,
+  cancellation and permit recovery. The OpenAI transport tests covered
+  authorization, request translation, actual model, unknown usage, invalid
+  responses, redaction, timeouts, upstream 429 and server failures. No paid
+  requests were made.
+- Ran `docker compose config --quiet`, rebuilt with
+  `docker compose up --build -d --wait --wait-timeout 120` and passed
+  `docker compose exec -T gateway python -m alembic check`. The HTTP smoke
+  in `tests/e2e/compose_smoke.py` provisioned and removed a temporary tenant,
+  verified two fresh completions with identical content and distinct IDs,
+  scraped metrics and checked error responses. The running Uvicorn process
+  and a second Python process shared a burst of two across 12 concurrent
+  requests, yielding two 200s and ten 429s. Gateway logs contained neither
+  the test prompt marker nor a gateway credential.
+- These are functional tests. No throughput or latency benchmark was run.
+  Next recommended task after approval is the Phase 2 exact-key contract and
+  isolation tests.
 
 ## Final Phase 0 review — 18 December 2026
 

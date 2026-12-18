@@ -3,6 +3,44 @@
 Design revision 2 | 18 December 2026 | Target design, not a claim of existing code.
 Follow MASTER_CONTEX.md decisions and Requirements.md acceptance criteria.
 
+## Phase 1 implementation boundary
+
+The runnable [gateway contract and setup](../README.MD) cover admission and
+one non-streaming generation attempt. The sections below also describe later
+phases. Cache reads, cache writes, coalescing, embeddings, failover, usage
+storage and admin endpoints are absent in Phase 1.
+
+- `app/api/gateway.py` caps the body before deserialization, starts a monotonic
+  timeout around the route, maps errors and generates fresh request IDs.
+  `app/gateway/service.py` applies policy and rate checks before generation.
+  Per-process semaphores reject overload without building a waiter queue.
+  Across replicas the upstream concurrency ceiling scales with process count.
+- `app/db/identity.py` loads the key, tenant and policy in one query per
+  request. A public random prefix indexes a SHA-256 digest checked in constant
+  time. The independent 256-bit private suffix comes exclusively from the
+  gateway generator. This design avoids a shared pepper for the local stack
+  and depends on uniformly random keys. Do not substitute user passwords.
+  Members and admins have the same two inference endpoints in this phase.
+  The SQL session closes before Redis and provider I/O.
+- `app/coordination/limiter.py` runs one Lua script per admission. Both
+  balances use Redis TIME and integer arithmetic. Each token is 60,000
+  units and each millisecond adds the configured requests-per-minute value.
+  Only successful admission debits both buckets. Denials leave balances
+  unchanged and return the slower refill delay rounded up to 1–60 seconds.
+  Keys share a tenant hash tag and include the policy version. Increment the
+  version in the same transaction as policy changes. New versions start full,
+  older buckets expire after their refill horizon plus a margin. An admitted
+  request keeps its policy snapshot. Redis state loss can reset quotas.
+- `app/providers` implements `fake-chat` and optional `openai-chat`.
+  A lifespan-owned HTTPX client allows a 512 KiB limit while reading the
+  provider response. Only a single validated assistant choice is returned.
+  The actual model comes from the response. Unknown usage stays null.
+  An upstream 429 maps to 503 so clients can distinguish provider rejection
+  from gateway quota exhaustion. No automatic retries occur.
+- `app/telemetry.py` uses a process-local Prometheus registry. The route,
+  HTTP status, constant cache outcome, provider and attempt outcome are
+  bounded labels. Request IDs appear only in logs and response headers.
+
 ## 1. High-level architecture
 
 ```text

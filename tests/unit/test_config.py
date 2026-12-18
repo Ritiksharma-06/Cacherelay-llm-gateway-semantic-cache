@@ -23,6 +23,15 @@ def test_environment_overrides_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "example-secret" not in settings.model_dump_json()
 
 
+def test_provider_and_scrape_secrets_redacted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CACHERELAY_OPENAI_API_KEY", "test-private-provider-token")
+    monkeypatch.setenv("METRICS_TOKEN", "test-private-scrape-token")
+    settings = Settings()
+    assert settings.cacherelay_openai_api_key is not None
+    assert settings.metrics_token is not None
+    assert "test-private" not in repr(settings) + settings.model_dump_json()
+
+
 @pytest.mark.parametrize("name", ["REDIS_URL", "DATABASE_URL"])
 def test_missing_endpoint(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     monkeypatch.delenv(name)
@@ -51,6 +60,15 @@ def test_missing_endpoint(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
         ("HEALTH_CHECK_TIMEOUT_SECONDS", "0"),
         ("DB_POOL_TIMEOUT_SECONDS", "inf"),
         ("REDIS_SOCKET_TIMEOUT_SECONDS", "-1"),
+        ("REQUEST_TIMEOUT_SECONDS", "nan"),
+        ("PROVIDER_TIMEOUT_SECONDS", "0"),
+        ("PROVIDER_CONCURRENCY", "-1"),
+        ("MAX_INFLIGHT_REQUESTS", "257"),
+        ("FAKE_LATENCY_MS", "-1"),
+        ("FAKE_FAILURE", "random"),
+        ("OPENAI_MODEL", "https://example-secret"),
+        ("CACHERELAY_OPENAI_API_KEY", "example-secret"),
+        ("METRICS_TOKEN", "example-secret"),
     ],
 )
 def test_invalid_settings(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:
