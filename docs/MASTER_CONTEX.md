@@ -1,0 +1,98 @@
+# LLM Gateway & Semantic Caching Platform — Master Context
+
+Updated: 18 December 2026 | Design revision 2
+
+## 1. Mission and positioning
+
+Build an independent, production-oriented LLM gateway that reduces redundant model calls while preserving response correctness, tenant isolation and service reliability. This is a backend/distributed-systems portfolio project, not a chatbot, RAG application, proxy wrapper or foundation model training project.
+
+**Resume audience:** product-company SDE-1/SDE-2 backend/infrastructure interviews. The strongest evidence will be working code, multi-instance concurrency tests, latency/cost benchmarks, semantic accuracy measurements, failure experiments and documented trade-offs. LLMs are a workload. Implement the cache, request orchestration, rate limiter, coordination and provider abstraction ourselves; use SDKs for provider HTTP calls, not an existing gateway as the core.
+
+**Demo workload:** a versioned, non-sensitive product-documentation/FAQ corpus with exact duplicates, paraphrases and deceptively similar non-equivalent questions. The gateway is generic, but semantic reuse is restricted to explicitly approved workloads.
+
+## 2. Source of truth and working agreement
+
+- This file owns scope, decisions and current verified implementation state. Requirements.md owns acceptance criteria. Architecture.md expands the design. DEVELOPMENT_STATUS.md tracks tasks and evidence.
+- If a conversation, scaffold, or other document conflicts with this file, identify the conflict; inspect the actual repository before coding and update these documents when a decision or status changes. Never invent existing modules or claim tests ran without evidence.
+- Before changing code: inspect the repo/README/pyproject/tests; explain the smallest intended change, exact affected modules and why. Keep existing conventions where appropriate. Provide typed, idiomatic async Python, explicit dependencies, bounded I/O, tests and failure handling. Avoid rewriting working code or introducing tools without evidence.
+- Record changes, trade-offs, remaining issues, validation commands/results and benchmark environment after each milestone. Targets here are not achievements.
+
+## 3. Current state
+
+**Phase 0 — foundation completed locally on 18 December 2026.** FastAPI owns bounded async Redis and PostgreSQL pools through lifespan. Compose runs the migration baseline before gateway startup. Both health endpoints, dependency failure and recovery, and Redis vector support were verified. GitHub Actions is configured and awaits a hosted run. Phase 1 has not started.
+Repository inspection on `feat/project-foundation` confirmed an existing Python 3.12.10 virtual environment, empty `app/` and `tests/` directories, and no dependency manifest, Compose setup or CI at the start of Phase 0. See DEVELOPMENT_STATUS.md for verification results.
+Measured performance: none. Completion roadmap is proposed, not implementation status.
+
+## 4. Product contract and scope
+
+Core v1:
+- OpenAI-style text chat completions subset, non-streaming first; explicit model aliases and stable errors.
+- API-key authentication, tenant scope, payload/output bounds, distributed per-tenant/per-key request rate limiter.
+- Opt-in exact caching and opt-in semantic caching with versioned request identity, TTL, scoped invalidation, conservative eligibility and tested similarity accuracy.
+- Exact-request single-flight across replicas, safe Redis lease handling, bounded waiters/deadlines.
+- Provider interface, one working generation provider first (Ollama for local development or OpenAI via configuration); deterministic fake for tests; second real provider with explicit routing/failover. Anthropic remains supported roadmap scope.
+- PostgreSQL-backed identity/config and usage accounting; Redis transient cache and coordination.
+- Structured logs, metrics/dashboards, tracing, fault tests, Docker Compose, CI, reproducible load tests and benchmark report.
+
+After core passes: third provider, SSE streaming with completed-response caching, HNSW comparison if justified, optional token/budget controls and richer routing. No microservices, Kafka, Kubernetes, separate vector database, agent framework, frontend dashboard or automatic LLM-based routing in v1. Prometheus/Grafana serve operational dashboards. No multi-region HA claim.
+
+## 5. Chosen technology
+
+Python 3.12 (or existing supported pinned Python version), FastAPI, Pydantic, asyncio, httpx or async provider SDKs, redis-py async, PostgreSQL, SQLAlchemy async + Alembic (unless repo already has a sound equivalent), pytest/pytest-asyncio, Docker Compose, GitHub Actions, Prometheus, Grafana, OpenTelemetry, k6 (one load testing tool). Pin dependencies and images; run services locally without paid credentials via fake provider and local embeddings in semantic evaluation.
+
+Redis with Search/vector functionality: choose a pinned compatible Redis 8 release or Redis Stack if the existing environment requires it; confirm search capability in integration tests. Use one Redis instance locally with noeviction and explicit TTL/memory bounds; isolate cache and critical coordination into different Redis deployments for a larger deployment. PostgreSQL is durable storage, not the hot cache.
+
+## 6. Decisions (planned architecture; revisit only with evidence)
+
+| ID | Decision | Why / trade-off |
+|---|---|---|
+| ADR-01 | Modular monolith, stateless gateway replicas | Easy to test/deploy; shared Redis/DB enable cross-instance behavior. Split only on demonstrated scaling or isolation needs. |
+| ADR-02 | Cache-aside: exact hash first, then semantic search on eligible misses | Exact hits avoid embedding/model calls; semantic adds latency, memory and correctness risk. |
+| ADR-03 | Redis Search vectors + metadata, FLAT first; consider HNSW after benchmark | One data system, exhaustive baseline; HNSW trades memory and approximate recall for search speed. Avoid Qdrant/FAISS service by default. |
+| ADR-04 | Explicit opt-in cache mode (off/exact/semantic); versioned scope and output parameters | Privacy and correctness over hit rate. Exact uses full validated request; semantic initially only approved single-turn, static FAQ workloads. |
+| ADR-05 | Semantic cosine similarity threshold calibrated on labeled, held-out examples; disabled until quality gate passes | Scores are model/data dependent, not proof of equivalent meaning. Reject mismatched entities, numbers/units, negation and versions where detectable; use exact/off for ambiguous or high-risk tasks. |
+| ADR-06 | Distributed best-effort single-flight via Redis tokenized lease, conditional publication/release, deadline and jittered rechecks | Reduces stampedes across processes. Lease expiry, Redis restart or partitions can still duplicate work; no exactly-once claims. |
+| ADR-07 | Redis atomic token bucket for request limits, prior to caching, per tenant and API key | Supports bursts, shared state, predictable admission; limit service unavailable => reject safely (503), not unlimited traffic. |
+| ADR-08 | Rule-based explicit provider route with capability allow-list, bounded timeout/retry/failover | Deterministic and defensible. Never switch to unapproved model; no retry of ambiguous provider delivery in v1. Do not cache fallback responses under primary route. |
+| ADR-09 | PostgreSQL source for identities, policies and usage events; Redis transient state | Durable records without putting responses in DB; clearly report accounting uncertainty on crashes/outages. |
+| ADR-10 | Non-streaming first; streaming milestone separate | SSE introduces partial output, disconnect and retry hazards. Cache only complete successful eligible responses; never splice provider streams. |
+| ADR-11 | Cache invalidation by random-generation namespaces (tenant and model scopes) with TTL cleanup | No expensive wildcard deletion on request path; old-version writes are unreachable. Cache reads must validate current generations; in-flight requests may finish with their prior snapshot. |
+| ADR-12 | Security and observability designed from first milestone | No secrets/prompts in telemetry, metrics labels bounded, bounded payloads/concurrency/deadline. |
+
+For API contracts, Redis key layout, request flow, failure behavior and storage schema, see Architecture.md. For pass/fail criteria and performance targets, see Requirements.md.
+
+## 7. Delivery order and exit gates
+
+1. Phase 0: verify existing repo; pin tools; runnable Compose, health, CI, tests.
+2. Phase 1: authenticated baseline gateway, typed contract, fake + one real provider, deadline and admission/rate limiting.
+3. Phase 2: exact cache with invalidation + single-flight; two-replica concurrency and failure tests.
+4. Phase 3: semantic cache on top of exact; labeled hard-negative evaluation and threshold gate.
+5. Phase 4: explicit routing, second provider, failure taxonomy/retries, circuit breaker and failover tests.
+6. Phase 5: durable usage records, observability, security and operational hardening.
+7. Phase 6: benchmark and failure experiments, design docs, README, demo and resume proof.
+8. Phase 7 (optional): streaming, third provider and justified optimizations.
+
+Prefer a polished, measurable end-to-end vertical slice over adding ten incomplete features. Tests and observability are incremental, not deferred entirely to Phase 5.
+
+## 8. Resume evidence and demo
+
+Show no-cache vs exact-only vs exact+semantic vs coalescing-enabled runs under identical request traces. Include cold/warm, paraphrase-heavy and unique-heavy traffic; p50/p95/p99, throughput, errors, provider calls, costs/assumptions, false hits and resource usage. Demonstrate 100 simultaneous identical requests across two replicas leading to one upstream generation in healthy exact-cache conditions; test lost lease, cancellation and provider/Redis failure. Show isolated tenants and no false hits on mandatory safety fixtures. Document real-model cost separately from simulated load tests.
+
+Resume bullets to fill only after measuring:
+- Built an async, multi-provider LLM gateway using FastAPI, Redis and PostgreSQL with versioned, tenant-scoped exact/semantic response caching.
+- Reduced provider invocations by [measured %] on [stated workload] at [measured semantic precision], compared with no-cache baseline.
+- Implemented cross-replica request coalescing and distributed rate limiting; handled [measured RPS] with [measured p95] in [stated environment].
+- Implemented bounded retries, policy-controlled failover and observability, verified with [specific fault injection and outcome].
+No invented numbers or production usage. Use production-oriented or production-grade design; do not claim deployed production reliability without evidence.
+
+## 9. Market validation and reading
+
+- Debby Mckinney, “Best AI Gateways for Semantic Caching to Cut LLM Costs” (7 April 2026): https://medium.com/@hi.debmckinney/best-ai-gateways-for-semantic-caching-to-cut-llm-costs-7d31c880bef6 — motivates layered cache and control over caching policy, not a performance benchmark for this project.
+- Bifrost semantic caching: https://docs.getbifrost.ai/features/semantic-caching — design reference for opt-in and model-aware caching, not code to copy.
+- LiteLLM caching: https://docs.litellm.ai/docs/proxy/caching — exact/semantic support; do not understate competitors.
+- Kong AI Semantic Cache: https://developer.konghq.com/plugins/ai-semantic-cache/ — enterprise semantic response caching exists, contrary to the article's mostly exact-only characterization.
+- GPTCache configuration/evaluation: https://github.com/zilliztech/GPTCache/blob/main/docs/usage.md
+- Redis vector search: https://redis.io/docs/latest/develop/ai/search-and-query/vectors/
+- Redis locks and lease caveats: https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/
+
+Use these for architectural reference only. Do not inherit vendor performance or cost claims. Semantic reuse carries quality risk and embedding/infra cost; exact hits avoid generation, not all system cost.

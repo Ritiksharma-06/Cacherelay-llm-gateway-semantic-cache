@@ -1,0 +1,60 @@
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from app.core.config import Settings
+
+
+@pytest.fixture(autouse=True)
+def local_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("REDIS_URL", "redis://:example-secret@localhost:6379/0")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://user:example-secret@localhost/test")
+
+
+def test_environment_overrides_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
+    Path(".env").write_text("DB_POOL_SIZE=7\n", encoding="utf-8")
+    assert Settings().db_pool_size == 7
+    monkeypatch.setenv("DB_POOL_SIZE", "9")
+    settings = Settings()
+    assert settings.db_pool_size == 9
+    assert "example-secret" not in repr(settings)
+    assert "example-secret" not in settings.model_dump_json()
+
+
+@pytest.mark.parametrize("name", ["REDIS_URL", "DATABASE_URL"])
+def test_missing_endpoint(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    monkeypatch.delenv(name)
+    with pytest.raises(ValidationError) as exc:
+        Settings()
+    assert "example-secret" not in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("REDIS_URL", "https://example-secret@host"),
+        ("REDIS_URL", "redis://host:65536/0"),
+        ("REDIS_URL", "redis://host/0?max_connections=999999"),
+        ("REDIS_URL", "redis:///0"),
+        ("REDIS_URL", "redis://host/-1"),
+        ("REDIS_URL", "redis://bad host/0"),
+        ("DATABASE_URL", "postgresql://host/db"),
+        ("DATABASE_URL", "postgresql+asyncpg://host/"),
+        ("DATABASE_URL", " postgresql+asyncpg://host/db"),
+        ("DATABASE_URL", "postgresql+asyncpg://user:example-secret@extra@host/db"),
+        ("DATABASE_URL", "postgresql+asyncpg://host:/db"),
+        ("DB_POOL_SIZE", "0"),
+        ("DB_MAX_OVERFLOW", "-1"),
+        ("REDIS_MAX_CONNECTIONS", "0"),
+        ("HEALTH_CHECK_TIMEOUT_SECONDS", "0"),
+        ("DB_POOL_TIMEOUT_SECONDS", "inf"),
+        ("REDIS_SOCKET_TIMEOUT_SECONDS", "-1"),
+    ],
+)
+def test_invalid_settings(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValidationError) as exc:
+        Settings()
+    assert "example-secret" not in str(exc.value)
