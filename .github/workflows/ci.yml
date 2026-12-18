@@ -1,0 +1,61 @@
+name: Foundation
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - run: python -m pip install -r requirements-dev.lock
+      - run: python -m pip check
+      - run: python -m ruff check .
+      - run: python -m ruff format --check .
+      - run: python -m mypy
+      - run: python -m pytest tests/unit -q
+
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - run: python -m pip install -r requirements-dev.lock
+      - run: docker compose config --quiet
+      - run: docker compose up --build -d --wait --wait-timeout 120
+      - run: python -m pytest -m integration -q
+      - name: Verify liveness, readiness and recovery
+        run: |
+          base=http://127.0.0.1:8000/health
+          curl -fsS --max-time 5 "$base/ready"
+          curl -fsS --max-time 5 "$base/live?example=phase0-review-marker"
+          logs=$(docker compose logs gateway)
+          if grep -q 'phase0-review-marker' <<< "$logs"; then
+            echo "Gateway logged the request query string"
+            exit 1
+          fi
+          for service in redis postgres; do
+            docker compose stop "$service"
+            curl -fsS --max-time 5 "$base/live"
+            status=$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "$base/ready")
+            test "$status" = 503
+            docker compose start "$service"
+            curl -fsS --retry 10 --retry-delay 2 --max-time 5 "$base/ready"
+          done
+      - if: failure()
+        run: docker compose ps -a
+      - if: always()
+        run: docker compose down

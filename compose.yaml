@@ -1,0 +1,66 @@
+x-app: &app
+  build: .
+  environment:
+    DATABASE_URL: postgresql+asyncpg://cacherelay:local-only@postgres:5432/cacherelay
+    REDIS_URL: redis://redis:6379/0
+    REDIS_MAX_CONNECTIONS:
+    REDIS_CONNECT_TIMEOUT_SECONDS:
+    REDIS_SOCKET_TIMEOUT_SECONDS:
+    DB_POOL_SIZE:
+    DB_MAX_OVERFLOW:
+    DB_POOL_TIMEOUT_SECONDS:
+    HEALTH_CHECK_TIMEOUT_SECONDS:
+
+services:
+  postgres:
+    image: postgres:17-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85
+    environment:
+      POSTGRES_PASSWORD: local-admin-only
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "cacherelay", "-d", "cacherelay"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  redis:
+    image: redis:8@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    mem_limit: 384m
+    ports:
+      - "127.0.0.1:16379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG && redis-cli -e FT._LIST >/dev/null"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gateway:
+    <<: *app
+    ports:
+      - "127.0.0.1:8000:8000"
+    stop_grace_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=4).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
