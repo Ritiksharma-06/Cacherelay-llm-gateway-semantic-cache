@@ -11,9 +11,18 @@ from app.db.models import Tenant, TenantPolicy
 from app.db.postgres import create_engine
 
 
-async def provision(settings: Settings, name: str, allow_openai: bool) -> str:
+async def provision(
+    settings: Settings,
+    name: str,
+    allow_openai: bool,
+    *,
+    exact_ttl_seconds: int = 0,
+    admin: bool = False,
+) -> str:
     if not name.strip() or len(name) > 128:
         raise ValueError("Enter a tenant name of 1 to 128 characters.")
+    if not 0 <= exact_ttl_seconds <= 86400:
+        raise ValueError("Exact TTL must be between 0 and 86400 seconds.")
     aliases = ["fake-chat"]
     if allow_openai:
         if settings.cacherelay_openai_api_key is None:
@@ -26,7 +35,12 @@ async def provision(settings: Settings, name: str, allow_openai: bool) -> str:
             session.add(tenant)
             await session.flush()
             key, token = issue_key(tenant.id)
-            session.add_all([TenantPolicy(tenant_id=tenant.id, allowed_models=aliases), key])
+            if admin:
+                key.role = "admin"
+            policy = TenantPolicy(
+                tenant_id=tenant.id, allowed_models=aliases, exact_ttl_seconds=exact_ttl_seconds
+            )
+            session.add_all([policy, key])
         return token
     finally:
         await engine.dispose()
@@ -36,9 +50,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", required=True)
     parser.add_argument("--allow-openai", action="store_true")
+    parser.add_argument("--exact-ttl-seconds", type=int, default=0, help="0 disables reuse")
+    parser.add_argument("--admin", action="store_true", help="Allow tenant cache invalidation")
     args = parser.parse_args()
     try:
-        credential = asyncio.run(provision(Settings(), args.name, args.allow_openai))
+        credential = asyncio.run(
+            provision(
+                Settings(),
+                args.name,
+                args.allow_openai,
+                exact_ttl_seconds=args.exact_ttl_seconds,
+                admin=args.admin,
+            )
+        )
     except ValueError as error:
         parser.error(str(error))
     except Exception:

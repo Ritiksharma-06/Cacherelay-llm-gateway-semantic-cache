@@ -54,7 +54,7 @@ def gateway(fake: FakeProvider) -> Gateway:
         metrics_token=None,
         cacherelay_openai_api_key=None,
     )
-    return Gateway(settings, auth, AsyncMock(), {"fake-chat": fake}, Metrics())
+    return Gateway(settings, auth, AsyncMock(), {"fake-chat": fake}, Metrics(), AsyncMock())
 
 
 @pytest_asyncio.fixture
@@ -151,7 +151,9 @@ async def test_body_and_cache_bounds(client: AsyncClient, fake: FakeProvider) ->
             PATH, headers={"Content-Type": "application/json"}, content=content
         )
         assert result.status_code == 400
-    for mode in ("exact", "semantic", "custom"):
+    denied = await client.post(PATH, headers={"X-Cache-Mode": "exact"}, json=BODY)
+    assert denied.status_code == 403
+    for mode in ("semantic", "custom", "off, exact"):
         assert (
             await client.post(PATH, headers={"X-Cache-Mode": mode}, json=BODY)
         ).status_code == 400

@@ -1,0 +1,189 @@
+"""Best-effort duplicate suppression. The gateway bounds total waiters per process."""
+
+import asyncio
+import random
+from collections.abc import Awaitable, Callable
+from contextlib import suppress
+from secrets import token_hex
+from time import perf_counter
+
+from app.api.schemas import ChatRequest
+from app.cache.exact import (
+    CacheUnavailable,
+    CoordinationTimeout,
+    ExactCache,
+    GenerationChanged,
+    LeaseLost,
+)
+from app.cache.identity import CacheKey, cache_key
+from app.core.deadline import remaining
+from app.core.errors import GatewayError
+from app.db.identity import Identity
+from app.providers.base import Generation, Provider
+from app.telemetry import CacheObservation
+
+type Generate = Callable[[], Awaitable[Generation]]
+MAX_ACQUISITIONS = 3
+MAX_POLLS = 1200
+
+
+def _work_deadline(deadline: float) -> float:
+    # Reserve part of the original budget for compare-and-delete, even if
+    # acquisition or generation times out. Never extend the request deadline.
+    return deadline - min(0.1, remaining(deadline) / 5)
+
+
+class SingleFlight:
+    def __init__(self, cache: ExactCache, route_version: int) -> None:
+        self.cache = cache
+        self.route_version = route_version
+        self.metrics = cache.metrics
+        # Per-replica signals only. Never share responses or authorization.
+        self._pollers: dict[str, asyncio.Event] = {}
+        self._bypassing: set[str] = set()
+
+    async def run(
+        self,
+        identity: Identity,
+        request: ChatRequest,
+        provider: Provider,
+        deadline: float,
+        generate: Generate,
+        observation: CacheObservation | None = None,
+    ) -> tuple[Generation, str]:
+        observation = observation or CacheObservation()
+        # Only restart before upstream execution. A failed publication must
+        # never turn into a second provider call for this request.
+        for attempt in range(2):
+            try:
+                epochs = await self.cache.snapshot(identity.tenant_id, request.model, deadline)
+                key = cache_key(identity, request, provider, self.route_version, epochs)
+                return await self._elect(key, deadline, generate, observation)
+            except GenerationChanged:
+                self.metrics.coordination.labels("invalidated").inc()
+            except CoordinationTimeout as exc:
+                # A lost SET reply could also be an NX rejection. Token cleanup
+                # has already run. Recheck for the winner before bypassing.
+                if remaining(deadline) <= self.cache.timeout:
+                    raise TimeoutError from None
+                if attempt:
+                    break
+                retry = "acquire_recheck" if exc.operation == "acquire" else "read_retry"
+                self.metrics.coordination.labels(retry).inc()
+                await asyncio.sleep(min(random.uniform(0.005, 0.025), remaining(deadline)))
+            except CacheUnavailable:
+                break
+        remaining(deadline)
+        observation.status = "BYPASS"
+        self.metrics.cache_events.labels("degraded").inc()
+        # With Redis unavailable, bound duplicate work without serving an
+        # unvalidated response to another caller. The provider cap still applies.
+        scope = cache_key(identity, request, provider, self.route_version, ("", "")).fingerprint
+        if scope in self._bypassing:
+            self.metrics.coordination.labels("bypass_busy").inc()
+            raise GatewayError(503, "coordination_busy", "Cache coordination unavailable.")
+        self._bypassing.add(scope)
+        try:
+            return await generate(), "BYPASS"
+        finally:
+            self._bypassing.remove(scope)
+
+    async def _elect(
+        self,
+        key: CacheKey,
+        deadline: float,
+        generate: Generate,
+        observation: CacheObservation,
+    ) -> tuple[Generation, str]:
+        attempts = 0
+        waiting = None
+        signal = None
+        try:
+            for poll in range(MAX_POLLS):
+                remaining(deadline)
+                result, lease_ms = await self.cache.lookup(key, deadline)
+                if observation.status == "BYPASS":
+                    observation.status = "MISS" if result is None else "EXACT_HIT"
+                    self.metrics.cache_events.labels(
+                        "lookup_miss" if result is None else "lookup_hit"
+                    ).inc()
+                if result is not None:
+                    # A snapshot restart resets poll but preserves the first lookup.
+                    return result, "COALESCED" if observation.status == "MISS" else "EXACT_HIT"
+                if lease_ms == -1:  # A lease without expiry cannot recover.
+                    raise CacheUnavailable
+                if signal is None:
+                    current = self._pollers.get(key.fingerprint)
+                    if current is not None:
+                        if waiting is None:
+                            waiting = perf_counter()
+                            self.metrics.coordination.labels("local_follower").inc()
+                        async with asyncio.timeout(remaining(deadline)):
+                            await current.wait()
+                        # Spread rechecks across the bounded Redis pool. Always
+                        # validate epochs and TTL again after a local wakeup.
+                        await asyncio.sleep(min(random.uniform(0, 0.025), remaining(deadline)))
+                        continue
+                    signal = asyncio.Event()
+                    self._pollers[key.fingerprint] = signal
+                if lease_ms == -2:
+                    if attempts >= MAX_ACQUISITIONS:
+                        break
+                    attempts += 1
+                    token = token_hex(32)
+                    work = _work_deadline(deadline)
+                    # SET can reach Redis before its reply reaches us. Only a
+                    # definitive NX rejection proves we have nothing to release.
+                    may_own = True
+                    try:
+                        may_own = await self.cache.acquire(key, token, work)
+                        if may_own:
+                            if waiting is not None:
+                                self.metrics.wait.observe(perf_counter() - waiting)
+                                waiting = None
+                            event = "takeover" if poll else "leader"
+                            self.metrics.coordination.labels(event).inc()
+                            return await self._lead(key, token, work, generate)
+                    except LeaseLost:
+                        # Rejoin the bounded poll loop. A successor may already
+                        # be generating for this fingerprint.
+                        self.metrics.coordination.labels("lost_before_generation").inc()
+                    finally:
+                        if may_own:
+                            with suppress(CacheUnavailable):
+                                await self.cache.release(key, token, deadline)
+                if waiting is None:
+                    waiting = perf_counter()
+                    self.metrics.coordination.labels("follower").inc()
+                delay = random.uniform(0.04, 0.10)
+                if lease_ms > 0:
+                    delay = min(delay, lease_ms / 1000 + random.uniform(0.001, 0.01))
+                await asyncio.sleep(min(delay, remaining(deadline)))
+            raise GatewayError(503, "coordination_busy", "Cache coordination exhausted.")
+        finally:
+            if signal is not None:
+                del self._pollers[key.fingerprint]
+                signal.set()
+            if waiting is not None:
+                self.metrics.wait.observe(perf_counter() - waiting)
+
+    async def _lead(
+        self, key: CacheKey, token: str, deadline: float, generate: Generate
+    ) -> tuple[Generation, str]:
+        # A previous owner may have published and released between our
+        # miss and SET NX. Check again before consuming a provider slot.
+        hit, _ = await self.cache.lookup(key, deadline, owner=token)
+        if hit is not None:
+            self.metrics.coordination.labels("double_check_hit").inc()
+            return hit, "COALESCED"
+        async with asyncio.timeout(remaining(deadline)):
+            result = await generate()
+            # Deliver pending cancellation before dispatching an atomic write.
+            await asyncio.sleep(0)
+            task = asyncio.current_task()
+            if task is not None and task.cancelling():
+                raise asyncio.CancelledError
+            remaining(deadline)
+        with suppress(CacheUnavailable):
+            await self.cache.publish(key, token, result, deadline)
+        return result, "MISS"

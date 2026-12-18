@@ -7,6 +7,7 @@ from app.providers.base import Generation, ProviderRejected, ProviderUnavailable
 
 class FakeProvider:
     name = "fake"
+    model = "fake-v1"
 
     def __init__(self, latency_ms: int = 0, failure: str = "none") -> None:
         self.latency_ms = latency_ms
@@ -28,7 +29,7 @@ class FakeProvider:
         prompt = sum(len(m.content.split()) for m in request.messages)
         digest = hashlib.sha256(request.model_dump_json().encode()).hexdigest()[:16]
         return Generation(
-            model="fake-v1",
+            model=self.model,
             choices=[
                 Choice(
                     index=0,

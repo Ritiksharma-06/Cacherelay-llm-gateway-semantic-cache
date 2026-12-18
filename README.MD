@@ -4,7 +4,7 @@ A distributed LLM gateway and semantic caching platform
 focused on reliability, scalability, concurrency,
 and inference cost optimization.
 
-## Run the Phase 1 gateway
+## Run the Phase 2 gateway
 
 Use Docker with Linux containers and a Compose plugin supporting
 `--wait`. From the repository root, run
@@ -19,9 +19,9 @@ curl -fsS http://127.0.0.1:8000/health/ready
 The first build downloads the pinned images and Python dependencies.
 Compose works without an `.env` file or provider credentials. The one-shot
 `migrate` service should exit with code 0. The gateway, Redis and PostgreSQL
-should be healthy. Alembic revision `0002` creates the identity and policy
-tables. The default provider is deterministic and runs locally. Caching is
-disabled. Each admitted chat that reaches the provider makes a fresh call.
+should be healthy. Alembic revision `0003` adds opt-in exact caching to
+the tenant policies. The default provider is deterministic and runs locally.
+Existing and newly provisioned tenants default to caching off.
 
 | Endpoint | Expected behavior |
 | --- | --- |
@@ -29,6 +29,7 @@ disabled. Each admitted chat that reaches the provider makes a fresh call.
 | `GET /health/ready` | HTTP 200 with `{"status":"ready","checks":{"redis":"up","postgres":"up"}}` when both probes pass |
 | `GET /v1/models` | Authorized and configured aliases for the bearer key |
 | `POST /v1/chat/completions` | One non-streaming text completion |
+| `POST /v1/cache/invalidate` | Rotate the authenticated admin's tenant or model generation |
 | `GET /metrics` | Internal Prometheus scrape, loopback or separate bearer token |
 
 At startup the gateway requires both services. During an outage readiness
@@ -75,18 +76,20 @@ See `/docs` for the generated schema.
   with role `system`, `user` or `assistant` and 1–16,384 characters of text.
 - Optional fields are `temperature` (0–2, default 1), `top_p` (above 0
   through 1, default 1), `max_tokens` (1–4096, default 256) and
-  `stream` (false only). Omit `X-Cache-Mode` or set it to `off`.
+  `stream` (false only). Omit `X-Cache-Mode` or set it to `off` for fresh output.
+  See below for `exact`. Duplicate modes and semantic mode return 400.
   Unsupported fields, tools, multimodal content and query settings return 400.
 - The response includes `id`, `object`, `created`, the actual `model`,
   one assistant choice and `usage` (null if unknown). Successful chat
-  responses include `X-Model-Alias` and `X-Provider`. Both API routes return
-  a generated `X-Request-ID`, `X-Cache-Status: BYPASS` and `Cache-Control: no-store`.
+  responses include `X-Model-Alias` and `X-Provider`. All v1 routes return
+  a generated `X-Request-ID`, `X-Cache-Status` and `Cache-Control: no-store`.
 - Errors use `{"error":{"message":"...","type":"...","code":"...","param":null}}`.
   Missing, invalid or revoked keys return 401. Tenant policy denial returns
   403. Quota exhaustion returns 429 with integer `Retry-After` seconds.
-  Authentication, Redis, capacity and upstream availability failures return
-  503. Deadline expiry returns 504. Gateway failures return a generic 500.
-- Both routes share the tenant and key quotas. A new tenant starts at
+  Authentication store, rate limiter, capacity and upstream availability
+  failures return 503. A cache-only outage after admission permits a bounded
+  provider call. Deadline expiry returns 504. Gateway failures return a generic 500.
+- All v1 routes share tenant and key quotas, including hits. A new tenant starts at
   600 requests/minute with burst 100, each key at 120/minute with burst 20.
   Change the policy and increment its version together. New versions start
   with full buckets. Revocation takes effect on the next authentication.
@@ -95,6 +98,57 @@ See `/docs` for the generated schema.
   rejection after Redis admission still consumes quota. The 30-second
   request deadline includes body parsing, authentication and admission.
   Each provider gets at most 25 seconds within that deadline.
+
+### Try exact caching and invalidation
+
+Only approve tenants dedicated to stable, non-sensitive requests. The gateway
+cannot infer whether text is private or time-sensitive. A tenant policy permits
+reuse for its authorized models, isolated by API key and role. The caller must
+also send `X-Cache-Mode: exact` and set `temperature` to zero. An unauthorized
+opt-in returns 403. Other temperatures bypass caching, including the default 1.
+
+For a local demo in Bash, provision a new admin with a ten-minute TTL ceiling.
+Use member credentials for ordinary callers. Omit `--admin` for members.
+
+```sh
+key=$(docker compose exec -T gateway python -m app.db.provision --name faq --exact-ttl-seconds 600 --admin)
+base=http://127.0.0.1:8000/v1
+for i in 1 2; do
+  curl -isS "$base/chat/completions" -H "Authorization: Bearer $key" \
+    -H 'Content-Type: application/json' -H 'X-Cache-Mode: exact' \
+    -d '{"model":"fake-chat","messages":[{"role":"user","content":"Hello"}],"temperature":0}'
+done
+curl -isS "$base/cache/invalidate" -H "Authorization: Bearer $key" \
+  -H 'Content-Type: application/json' -d '{"model":"fake-chat"}'
+```
+
+Expect `MISS`, then `EXACT_HIT`, then 204. Repeat the chat to see a new miss.
+Send `{"scope":"tenant"}` to invalidate all aliases and keys of the admin's
+tenant. A model must be configured and authorized. There is no client-supplied
+tenant selector. Invalidation returns 503 if Redis cannot confirm the update.
+Old entries expire naturally. Requests already in progress can finish.
+
+| X-Cache-Status | Meaning |
+| --- | --- |
+| BYPASS | Caching off, ineligible, rejected before lookup, or cache coordination unavailable |
+| MISS | Lookup missed and no result was reused. Generation or storage may fail |
+| EXACT_HIT | Reused a validated result on the initial lookup |
+| COALESCED | Reused another request's result after waiting or rechecking |
+
+Each hit has fresh IDs and a new timestamp. Usage describes the original
+generation. Cache values contain model output, which may echo input.
+Keep Redis private. Set `tenant_policies.exact_ttl_seconds` to 0 to disable
+or 1–86400 to allow caching. Increment the policy version for policy or
+workload changes. Entries live for 90–100% of the ceiling, without renewal.
+Defaults are `CACHE_MAX_ENTRY_BYTES=131072`, `CACHE_TIMEOUT_SECONDS=0.1` per
+Redis operation and `CACHE_ROUTE_VERSION=1`. Increment the route version across
+replicas for upstream configuration changes that can affect answers.
+
+Rate limiting fails closed if Redis is unavailable. After admission, a slow
+cache read or lease acquisition allows one fresh election. Persistent cache
+failure permits one concurrent uncached generation per matching request
+scope on each replica. Overlapping duplicates on that replica receive 503
+(`coordination_busy`). A failed cache write never retries the provider.
 
 ### Providers and metrics
 
@@ -119,6 +173,14 @@ Keep this path private, especially behind a loopback reverse proxy.
 Use the rate of `cacherelay_requests_total` for throughput, the
 `cacherelay_request_duration_seconds` and `cacherelay_provider_duration_seconds`
 histograms for latency, and `cacherelay_provider_calls_total` for attempts.
+Group requests by `cache` for outcomes. Check `cacherelay_cache_duration_seconds`,
+`cacherelay_cache_errors_total`, `cacherelay_cache_events_total`,
+`cacherelay_singleflight_total` and `cacherelay_singleflight_wait_seconds`
+for operation latency, failures, write results, contention and follower waits.
+The `lookup_hit` and `lookup_miss` cache events count the first valid lookup
+per request. A follower can record a lookup miss and finish as `COALESCED`.
+`cacherelay_cache_read_queue_seconds` measures local waiting separately
+from the Redis operation.
 
 ## Local development
 
@@ -148,8 +210,11 @@ use `python -m pytest -m integration -q` to exercise real dependencies.
 Integration and end-to-end tests use the dedicated test database, temporary
 Redis keys, two independent ASGI applications and the official SDK. The
 OpenAI upstream is mocked. To test the running container over HTTP with
-default settings, run the following in Bash. The smoke test creates and
-removes its own temporary tenant in the local application database.
+default settings, run the following in Bash on an idle stack. The smoke test
+creates and removes its own temporary tenant in the local application database
+and compares aggregate provider counters across two processes. Run
+`python -m pytest -m integration -k burst_100 -q -s` for the synchronized
+100-request test with two independent ASGI apps and a slow fake provider.
 
 ```sh
 docker compose exec -T gateway python -m alembic check

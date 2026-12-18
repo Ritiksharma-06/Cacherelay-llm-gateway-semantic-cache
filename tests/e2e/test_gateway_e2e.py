@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import asyncio
+import socket
+from collections import Counter
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
 import pytest_asyncio
+import uvicorn
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from openai import AsyncOpenAI, AuthenticationError, BadRequestError
@@ -16,6 +20,8 @@ from pydantic import SecretStr
 from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.api.schemas import ChatRequest
+from app.cache.identity import CacheKey, epoch_keys
 from app.coordination.limiter import RateLimiter, bucket_keys
 from app.core.config import Settings
 from app.core.lifespan import Resources
@@ -26,6 +32,7 @@ from app.db.provision import provision
 from app.db.redis import create_redis
 from app.gateway.service import Gateway
 from app.main import create_app
+from app.providers.base import Generation
 from app.providers.fake import FakeProvider
 from app.providers.openai import OpenAIProvider
 
@@ -395,3 +402,427 @@ async def test_openai_alias_policy_and_transport(
         assert not provider.client.cookies
         assert "private" not in failure.text
     assert provider.client.is_closed
+
+
+INVALIDATE = "/v1/cache/invalidate"
+EXACT = {"X-Cache-Mode": "exact"}
+COLD = BODY | {"temperature": 0}
+
+
+@pytest_asyncio.fixture
+async def approved(
+    accounts: tuple[Account, Account, Account],
+    resources: Resources,
+) -> AsyncIterator[tuple[Account, Account, Account]]:
+    first, _, other = accounts
+    tenants = [a.identity.tenant_id for a in [first, other]]
+    async with resources.sessions.begin() as session:
+        await session.execute(
+            update(TenantPolicy)
+            .where(TenantPolicy.tenant_id.in_(tenants))
+            .values(version=2, exact_ttl_seconds=60, key_burst=150, tenant_burst=150)
+        )
+        await session.execute(
+            update(ApiKey).where(ApiKey.id == first.identity.key_id).values(role="admin")
+        )
+    try:
+        yield accounts
+    finally:
+        for tenant in tenants:
+            await resources.redis.delete(
+                *epoch_keys(tenant, "fake-chat"), epoch_keys(tenant, "openai-chat")[1]
+            )
+
+
+@pytest.mark.parametrize(
+    ("failure", "status"), [("rejected", 400), ("unavailable", 503), ("timeout", 504)]
+)
+async def test_failed_generation_retains_miss(
+    migrated: Settings, approved: tuple[Account, Account, Account], failure: str, status: int
+) -> None:
+    headers = approved[0].headers | EXACT
+    async with replica(migrated) as (app, client):
+        provider = app.state.gateway.providers["fake-chat"]
+        assert isinstance(provider, FakeProvider)
+        provider.failure = failure
+        failed = await client.post(PATH, headers=headers, json=COLD)
+        assert failed.status_code == status and failed.headers["x-cache-status"] == "MISS"
+        metrics = (await client.get("/metrics")).text
+        assert (
+            f'cacherelay_requests_total{{cache="MISS",route="chat",status="{status}"}} 1.0'
+            in metrics
+        )
+        assert 'cacherelay_cache_events_total{event="lookup_miss"} 1.0' in metrics
+        provider.failure = "none"
+        for expected in ("MISS", "EXACT_HIT"):
+            result = await client.post(PATH, headers=headers, json=COLD)
+            assert result.status_code == 200 and result.headers["x-cache-status"] == expected
+        assert calls(app) == 2
+
+
+async def test_malformed_upstream_and_independent_model_epochs(
+    migrated: Settings,
+    resources: Resources,
+    approved: tuple[Account, Account, Account],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    admin = approved[0]
+    configured = migrated.model_copy(
+        update={
+            "cacherelay_openai_api_key": SecretStr("test-upstream-credential"),
+            "openai_model": "configured",
+        }
+    )
+    attempts = 0
+
+    async def upstream(
+        transport: httpx.AsyncHTTPTransport, request: httpx.Request
+    ) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        raw = (
+            b'{"model":"configured-2026-01-01","choices":[{"index":0,'
+            b'"message":{"role":"assistant","content":"answer"},"finish_reason":"stop"}]}'
+        )
+        if attempts == 1:
+            raw = raw.replace(b'"stop"', b'"length","finish_reason":"stop"')
+        return httpx.Response(200, content=raw)
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", upstream)
+    async with resources.sessions.begin() as session:
+        await session.execute(
+            update(TenantPolicy)
+            .where(TenantPolicy.tenant_id == admin.identity.tenant_id)
+            .values(allowed_models=["fake-chat", "openai-chat"])
+        )
+    async with replica(configured) as (app, client):
+
+        async def chat(alias: str, expected: str, status: int = 200) -> None:
+            response = await client.post(
+                PATH, headers=admin.headers | EXACT, json=COLD | {"model": alias}
+            )
+            assert response.status_code == status and response.headers["x-cache-status"] == expected
+
+        await chat("openai-chat", "MISS", 503)
+        await chat("openai-chat", "MISS")
+        await chat("openai-chat", "EXACT_HIT")
+        await chat("fake-chat", "MISS")
+        for payload, expected in [
+            ({"model": "fake-chat"}, "EXACT_HIT"),
+            ({"scope": "tenant"}, "MISS"),
+        ]:
+            assert (
+                await client.post(INVALIDATE, headers=admin.headers, json=payload)
+            ).status_code == 204
+            await chat("fake-chat", "MISS")
+            await chat("openai-chat", expected)
+        assert calls(app) == attempts == 3
+
+
+@pytest.mark.parametrize("round_number", range(3))
+async def test_burst_100(
+    migrated: Settings,
+    approved: tuple[Account, Account, Account],
+    round_number: int,
+) -> None:
+    # Independent application lifespans, SQL and Redis pools, metrics and providers.
+    config = migrated.model_copy(update={"fake_latency_ms": 800})
+    assert config.cache_timeout_seconds == 0.1
+    async with replica(config) as (a, left), replica(config) as (b, right), asyncio.timeout(15):
+        barrier = asyncio.Barrier(100)
+
+        async def send(client: AsyncClient) -> httpx.Response:
+            await barrier.wait()
+            return await client.post(PATH, headers=approved[0].headers | EXACT, json=COLD)
+
+        responses = await asyncio.gather(
+            *(send(client) for _ in range(50) for client in (left, right))
+        )
+        outcomes = Counter(r.headers["x-cache-status"] for r in responses)
+        errors = Counter(r.json()["error"]["code"] for r in responses if r.status_code != 200)
+        for client in (left, right):
+            metrics = (await client.get("/metrics")).text
+            print(
+                [
+                    line
+                    for line in metrics.splitlines()
+                    if line.startswith(
+                        (
+                            "cacherelay_cache_errors_total",
+                            "cacherelay_singleflight_total",
+                            "cacherelay_cache_events_total",
+                            "cacherelay_provider_calls_total",
+                        )
+                    )
+                ]
+            )
+        assert all(r.status_code == 200 for r in responses), (errors, outcomes)
+        assert calls(a) + calls(b) == outcomes["MISS"] == 1
+        assert outcomes["COALESCED"] > 0
+        assert outcomes["COALESCED"] + outcomes["EXACT_HIT"] == 99
+        assert len({r.headers["x-request-id"] for r in responses}) == 100
+        assert len({r.json()["id"] for r in responses}) == 100
+        assert all(r.json()["choices"] == responses[0].json()["choices"] for r in responses)
+        print(f"Round {round_number + 1}, calls {(calls(a), calls(b))}, outcomes {dict(outcomes)}")
+
+
+async def test_exact_scope_and_admin(
+    migrated: Settings,
+    resources: Resources,
+    approved: tuple[Account, Account, Account],
+) -> None:
+    admin, member, other = approved
+    async with replica(migrated) as (app, client):
+
+        async def chat(account: Account, expected: str) -> httpx.Response:
+            headers = account.headers | EXACT | {"X-Tenant-ID": str(admin.identity.tenant_id)}
+            response = await client.post(PATH, headers=headers, json=COLD)
+            assert response.status_code == 200
+            assert response.headers["x-cache-status"] == expected
+            return response
+
+        for account in approved:
+            first = await chat(account, "MISS")
+            hit = await chat(account, "EXACT_HIT")
+            assert first.json()["usage"] == hit.json()["usage"]
+            assert first.json()["id"] != hit.json()["id"]
+            assert hit.headers["x-provider"] == "fake"
+        assert calls(app) == 3
+        for body, headers, expected in [
+            ({"scope": "tenant"}, {}, 401),
+            ({"scope": "tenant"}, member.headers, 403),
+            ({"model": "openai-chat"}, admin.headers, 403),
+            ({"model": None}, admin.headers, 400),
+            ({"scope": "tenant", "tenant_id": str(other.identity.tenant_id)}, admin.headers, 400),
+            ({}, admin.headers, 400),
+        ]:
+            assert (
+                await client.post(INVALIDATE, headers=headers, json=body)
+            ).status_code == expected
+        await chat(admin, "EXACT_HIT")
+        wide, model = epoch_keys(admin.identity.tenant_id, "fake-chat")
+        before = await resources.redis.mget(wide, model)
+        for payload in [{"model": "fake-chat"}, {"scope": "tenant"}]:
+            response = await client.post(INVALIDATE, headers=admin.headers, json=payload)
+            assert response.status_code == 204
+            await chat(admin, "MISS")
+            await chat(member, "MISS")
+            await chat(other, "EXACT_HIT")
+            after = await resources.redis.mget(wide, model)
+            assert (before[0] == after[0]) == ("model" in payload)
+            assert (before[1] == after[1]) == ("scope" in payload)
+            before = after
+        assert calls(app) == 7
+        metrics = (await client.get("/metrics")).text
+        assert 'cache="EXACT_HIT"' in metrics
+        assert 'cacherelay_cache_duration_seconds_count{operation="lookup"}' in metrics
+        assert "same prompt" not in metrics and admin.token not in metrics
+        assert str(admin.identity.tenant_id) not in metrics
+
+
+async def test_hits_require_admission(
+    migrated: Settings,
+    resources: Resources,
+    approved: tuple[Account, Account, Account],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    admin = approved[0]
+    async with resources.sessions.begin() as session:
+        await session.execute(
+            update(TenantPolicy)
+            .where(TenantPolicy.tenant_id == admin.identity.tenant_id)
+            .values(key_burst=2, key_rpm=1)
+        )
+    async with replica(migrated) as (app, client):
+        headers = admin.headers | EXACT
+        response = await client.post(PATH, headers=headers, json=COLD)
+        assert response.headers["x-cache-status"] == "MISS"
+        gateway: Gateway = app.state.gateway
+        provider = gateway.providers["fake-chat"]
+        assert isinstance(provider, FakeProvider)
+        provider.failure = "unavailable"
+        hit = await client.post(PATH, headers=headers, json=COLD)
+        assert hit.headers["x-cache-status"] == "EXACT_HIT"
+        snapshot = AsyncMock(side_effect=AssertionError)
+        monkeypatch.setattr(gateway.flight.cache, "snapshot", snapshot)
+        denied = await client.post(PATH, headers=headers, json=COLD)
+        assert denied.status_code == 429
+        assert (
+            await client.post(INVALIDATE, headers=admin.headers, json={"scope": "tenant"})
+        ).status_code == 429
+        async with resources.sessions.begin() as session:
+            await session.execute(
+                update(ApiKey).where(ApiKey.id == admin.identity.key_id).values(status="revoked")
+            )
+        assert (await client.post(PATH, headers=headers, json=COLD)).status_code == 401
+        snapshot.assert_not_awaited()
+        assert calls(app) == 1
+
+
+async def test_opt_out_and_policy_revocation(
+    migrated: Settings,
+    resources: Resources,
+    approved: tuple[Account, Account, Account],
+) -> None:
+    admin = approved[0]
+    async with replica(migrated) as (app, client):
+        for extra, body in [({}, COLD), ({"X-Cache-Mode": "off"}, COLD), (EXACT, BODY)]:
+            result = await client.post(PATH, headers=admin.headers | extra, json=body)
+            assert result.headers["x-cache-status"] == "BYPASS"
+        duplicate = [*admin.headers.items(), ("X-Cache-Mode", "exact"), ("X-Cache-Mode", "off")]
+        assert (await client.post(PATH, headers=duplicate, json=COLD)).status_code == 400
+        assert not await resources.redis.exists(*epoch_keys(admin.identity.tenant_id, "fake-chat"))
+        for expected in ["MISS", "EXACT_HIT"]:
+            response = await client.post(PATH, headers=admin.headers | EXACT, json=COLD)
+            assert response.headers["x-cache-status"] == expected
+        async with resources.sessions.begin() as session:
+            await session.execute(
+                update(TenantPolicy)
+                .where(TenantPolicy.tenant_id == admin.identity.tenant_id)
+                .values(exact_ttl_seconds=0)
+            )
+        assert (
+            await client.post(PATH, headers=admin.headers | EXACT, json=COLD)
+        ).status_code == 403
+        assert calls(app) == 4
+
+
+async def test_cache_outage_after_admission(
+    migrated: Settings,
+    approved: tuple[Account, Account, Account],
+) -> None:
+    admin = approved[0]
+    headers = admin.headers | EXACT
+    unavailable = migrated.model_copy(
+        update={
+            "redis_url": SecretStr("redis://127.0.0.1:1/0"),
+            "redis_connect_timeout_seconds": 0.15,
+        }
+    )
+    async with replica(migrated) as (app, client), create_redis(unavailable) as down:
+        gateway: Gateway = app.state.gateway
+        cache = gateway.flight.cache
+        first = await client.post(PATH, headers=headers, json=COLD)
+        assert first.headers["x-cache-status"] == "MISS"
+        healthy = cache.redis
+        cache.redis = down
+        response = await client.post(PATH, headers=headers, json=COLD)
+        assert response.status_code == 200 and response.headers["x-cache-status"] == "BYPASS"
+        assert (
+            'cacherelay_cache_events_total{event="degraded"} 1.0'
+            in (await client.get("/metrics")).text
+        )
+        rejected = await client.post(INVALIDATE, headers=admin.headers, json={"scope": "tenant"})
+        assert rejected.status_code == 503
+        assert rejected.json()["error"]["code"] == "cache_unavailable"
+        cache.redis = healthy
+        assert (await client.post(PATH, headers=headers, json=COLD)).headers[
+            "x-cache-status"
+        ] == "EXACT_HIT"
+        gateway.limiter = RateLimiter(down)
+        unavailable_hit = await client.post(PATH, headers=headers, json=COLD)
+        assert unavailable_hit.status_code == 503
+        assert unavailable_hit.json()["error"]["code"] == "limiter_unavailable"
+        assert calls(app) == 2
+
+
+async def test_parent_cancellation_joins_disconnect_watcher(
+    migrated: Settings, approved: tuple[Account, Account, Account], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    headers = approved[0].headers | EXACT
+    started = asyncio.Event()
+    async with replica(migrated) as (app, client), asyncio.timeout(5):
+        gateway: Gateway = app.state.gateway
+        provider = gateway.providers["fake-chat"]
+        work: asyncio.Task[object] | None = None
+
+        async def hang(body: ChatRequest) -> Generation:
+            nonlocal work
+            work = asyncio.current_task()
+            started.set()
+            await asyncio.Event().wait()
+            raise AssertionError
+
+        with monkeypatch.context() as patch:
+            patch.setattr(provider, "complete", hang)
+            parent = asyncio.create_task(client.post(PATH, headers=headers, json=COLD))
+            await started.wait()
+            watchers = [t for t in asyncio.all_tasks() if t.get_name() == "chat-disconnect"]
+            assert len(watchers) == 1
+            parent.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await parent
+            assert work is not None and work.cancelled()
+            assert not gateway.flight._pollers
+            assert watchers[0].done()
+        assert (await client.post(PATH, headers=headers, json=COLD)).headers[
+            "x-cache-status"
+        ] == "MISS"
+        assert calls(app) == 1
+
+
+async def test_http_disconnect_cancels_leader(
+    migrated: Settings, approved: tuple[Account, Account, Account], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    started, cancelled, released = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    headers = approved[0].headers | EXACT
+
+    async def hang(body: ChatRequest) -> Generation:
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        raise AssertionError
+
+    async with replica(migrated) as (app, local), asyncio.timeout(8):
+        gateway: Gateway = app.state.gateway
+        provider = gateway.providers["fake-chat"]
+        release = gateway.flight.cache.release
+
+        async def observe_release(key: CacheKey, token: str, deadline: float) -> None:
+            await release(key, token, deadline)
+            assert not await gateway.flight.cache.redis.exists(key.lease, key.entry)
+            released.set()
+
+        with socket.socket() as sock, monkeypatch.context() as patch:
+            patch.setattr(provider, "complete", hang)
+            patch.setattr(gateway.flight.cache, "release", observe_release)
+            sock.bind(("127.0.0.1", 0))
+            sock.listen()
+            port = sock.getsockname()[1]
+            server = uvicorn.Server(
+                uvicorn.Config(
+                    app,
+                    lifespan="off",
+                    log_config=None,
+                    access_log=False,
+                    timeout_graceful_shutdown=1,
+                )
+            )
+            serving = asyncio.create_task(server.serve(sockets=[sock]))
+            try:
+                async with AsyncClient(
+                    base_url=f"http://127.0.0.1:{port}", trust_env=False
+                ) as http:
+                    pending = asyncio.create_task(http.post(PATH, headers=headers, json=COLD))
+                    try:
+                        await started.wait()
+                    finally:
+                        pending.cancel()
+                        await asyncio.gather(pending, return_exceptions=True)
+                    await cancelled.wait()
+                    await released.wait()
+            finally:
+                server.should_exit = True
+                await serving
+
+        assert not gateway.flight._pollers
+        metrics = (await local.get("/metrics")).text
+        assert "cacherelay_inflight 0.0" in metrics
+        assert 'cacherelay_requests_total{cache="MISS",route="chat",status="499"} 1.0' in metrics
+        assert (await local.post(PATH, headers=headers, json=COLD)).headers[
+            "x-cache-status"
+        ] == "MISS"
+        assert calls(app) == 1
