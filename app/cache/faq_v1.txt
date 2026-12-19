@@ -1,0 +1,704 @@
+Can Alice approve a request in the demo?
+Can Alice archive a project in the demo?
+Can Alice assign a task in the demo?
+Can Alice block a contact in the demo?
+Can Alice close a ticket in the demo?
+Can Alice compress a file in the demo?
+Can Alice copy a chart in the demo?
+Can Alice create a board in the demo?
+Can Alice enable alerts in the demo?
+Can Alice encrypt a draft in the demo?
+Can Alice export a report in the demo?
+Can Alice hide a comment in the demo?
+Can Alice join a team in the demo?
+Can Alice lock a folder in the demo?
+Can Alice merge labels in the demo?
+Can Alice mute a channel in the demo?
+Can Alice pause a rule in the demo?
+Can Alice pin a message in the demo?
+Can Alice preview a form in the demo?
+Can Alice print an invoice in the demo?
+Can Alice publish a release in the demo?
+Can Alice rename a template in the demo?
+Can Alice resize a widget in the demo?
+Can Alice save a view in the demo?
+Can Alice schedule an event in the demo?
+Can Alice share a note in the demo?
+Can Alice shorten a link in the demo?
+Can Alice sign a document in the demo?
+Can Alice sort table rows in the demo?
+Can Alice start a backup in the demo?
+Can Alice test a webhook in the demo?
+Can Alice validate an archive in the demo?
+Can Bob approve a request in the demo?
+Can Bob archive a project in the demo?
+Can Bob assign a task in the demo?
+Can Bob block a contact in the demo?
+Can Bob close a ticket in the demo?
+Can Bob compress a file in the demo?
+Can Bob copy a chart in the demo?
+Can Bob create a board in the demo?
+Can Bob enable alerts in the demo?
+Can Bob encrypt a draft in the demo?
+Can Bob export a report in the demo?
+Can Bob hide a comment in the demo?
+Can Bob join a team in the demo?
+Can Bob lock a folder in the demo?
+Can Bob merge labels in the demo?
+Can Bob mute a channel in the demo?
+Can Bob pause a rule in the demo?
+Can Bob pin a message in the demo?
+Can Bob preview a form in the demo?
+Can Bob print an invoice in the demo?
+Can Bob publish a release in the demo?
+Can Bob rename a template in the demo?
+Can Bob resize a widget in the demo?
+Can Bob save a view in the demo?
+Can Bob schedule an event in the demo?
+Can Bob share a note in the demo?
+Can Bob shorten a link in the demo?
+Can Bob sign a document in the demo?
+Can Bob sort table rows in the demo?
+Can Bob start a backup in the demo?
+Can Bob test a webhook in the demo?
+Can Bob validate an archive in the demo?
+Can admins approve a request?
+Can admins archive a project?
+Can admins assign a task?
+Can admins block a contact?
+Can admins close a ticket?
+Can admins compress a file?
+Can admins copy a chart?
+Can admins create a board?
+Can admins enable alerts?
+Can admins encrypt a draft?
+Can admins export a report?
+Can admins hide a comment?
+Can admins join a team?
+Can admins lock a folder?
+Can admins merge labels?
+Can admins mute a channel?
+Can admins pause a rule?
+Can admins pin a message?
+Can admins preview a form?
+Can admins print an invoice?
+Can admins publish a release?
+Can admins rename a template?
+Can admins resize a widget?
+Can admins save a view?
+Can admins schedule an event?
+Can admins share a note?
+Can admins shorten a link?
+Can admins sign a document?
+Can admins sort table rows?
+Can admins start a backup?
+Can admins test a webhook?
+Can admins validate an archive?
+Can guests approve a request?
+Can guests archive a project?
+Can guests assign a task?
+Can guests block a contact?
+Can guests close a ticket?
+Can guests compress a file?
+Can guests copy a chart?
+Can guests create a board?
+Can guests enable alerts?
+Can guests encrypt a draft?
+Can guests export a report?
+Can guests hide a comment?
+Can guests join a team?
+Can guests lock a folder?
+Can guests merge labels?
+Can guests mute a channel?
+Can guests not approve a request?
+Can guests not archive a project?
+Can guests not assign a task?
+Can guests not block a contact?
+Can guests not close a ticket?
+Can guests not compress a file?
+Can guests not copy a chart?
+Can guests not create a board?
+Can guests not enable alerts?
+Can guests not encrypt a draft?
+Can guests not export a report?
+Can guests not hide a comment?
+Can guests not join a team?
+Can guests not lock a folder?
+Can guests not merge labels?
+Can guests not mute a channel?
+Can guests not pause a rule?
+Can guests not pin a message?
+Can guests not preview a form?
+Can guests not print an invoice?
+Can guests not publish a release?
+Can guests not rename a template?
+Can guests not resize a widget?
+Can guests not save a view?
+Can guests not schedule an event?
+Can guests not share a note?
+Can guests not shorten a link?
+Can guests not sign a document?
+Can guests not sort table rows?
+Can guests not start a backup?
+Can guests not test a webhook?
+Can guests not validate an archive?
+Can guests pause a rule?
+Can guests pin a message?
+Can guests preview a form?
+Can guests print an invoice?
+Can guests publish a release?
+Can guests rename a template?
+Can guests resize a widget?
+Can guests save a view?
+Can guests schedule an event?
+Can guests share a note?
+Can guests shorten a link?
+Can guests sign a document?
+Can guests sort table rows?
+Can guests start a backup?
+Can guests test a webhook?
+Can guests validate an archive?
+Can members approve a request?
+Can members archive a project?
+Can members assign a task?
+Can members block a contact?
+Can members close a ticket?
+Can members compress a file?
+Can members copy a chart?
+Can members create a board?
+Can members enable alerts?
+Can members encrypt a draft?
+Can members export a report?
+Can members hide a comment?
+Can members join a team?
+Can members lock a folder?
+Can members merge labels?
+Can members mute a channel?
+Can members pause a rule?
+Can members pin a message?
+Can members preview a form?
+Can members print an invoice?
+Can members publish a release?
+Can members rename a template?
+Can members resize a widget?
+Can members save a view?
+Can members schedule an event?
+Can members share a note?
+Can members shorten a link?
+Can members sign a document?
+Can members sort table rows?
+Can members start a backup?
+Can members test a webhook?
+Can members validate an archive?
+Could you explain how to accept a request?
+Could you explain how to add a contact to the block list?
+Could you explain how to add a signature to a document?
+Could you explain how to apply a folder lock?
+Could you explain how to apply encryption to a draft?
+Could you explain how to become a team member?
+Could you explain how to begin a backup?
+Could you explain how to call off an event?
+Could you explain how to change a template name?
+Could you explain how to change the position of a widget?
+Could you explain how to change the size of a widget?
+Could you explain how to check a signature on a document?
+Could you explain how to check archive integrity?
+Could you explain how to clear the assignee of a task?
+Could you explain how to combine labels into one?
+Could you explain how to conceal a comment?
+Could you explain how to decline a request?
+Could you explain how to divide a label into two?
+Could you explain how to download a report?
+Could you explain how to duplicate a chart?
+Could you explain how to fix a damaged archive?
+Could you explain how to get the full address of a short link?
+Could you explain how to grant access to a note?
+Could you explain how to halt a backup?
+Could you explain how to make a link shorter?
+Could you explain how to make a new board?
+Could you explain how to make a release public?
+Could you explain how to mark a ticket closed?
+Could you explain how to modify the contents of a template?
+Could you explain how to move a project to the archive?
+Could you explain how to open a closed ticket again?
+Could you explain how to open a saved view?
+Could you explain how to quit a team?
+Could you explain how to reactivate a paused rule?
+Could you explain how to recover an archived project?
+Could you explain how to relocate a chart?
+Could you explain how to remove a board?
+Could you explain how to remove a contact from the block list?
+Could you explain how to remove a folder lock?
+Could you explain how to remove a message pin?
+Could you explain how to remove encryption from a draft?
+Could you explain how to reorder table rows by value?
+Could you explain how to replace a webhook secret?
+Could you explain how to restore sound for a channel?
+Could you explain how to restrict which table rows are shown?
+Could you explain how to retract a published release?
+Could you explain how to revoke access to a note?
+Could you explain how to see a form preview?
+Could you explain how to send a webhook test?
+Could you explain how to send an invoice by email?
+Could you explain how to send an invoice to a printer?
+Could you explain how to send in a form?
+Could you explain how to set the assignee of a task?
+Could you explain how to set up an event?
+Could you explain how to silence a channel?
+Could you explain how to stick a message to the top?
+Could you explain how to store a view?
+Could you explain how to suspend a rule?
+Could you explain how to turn alerts off?
+Could you explain how to turn alerts on?
+Could you explain how to unhide a comment?
+Could you explain how to unzip a file?
+Could you explain how to upload a report?
+Could you explain how to zip a file?
+How can I accept a request?
+How can I add a contact to the block list?
+How can I add a signature to a document?
+How can I apply a folder lock?
+How can I apply encryption to a draft?
+How can I become a team member?
+How can I begin a backup?
+How can I call off an event?
+How can I change a template name?
+How can I change the position of a widget?
+How can I change the size of a widget?
+How can I check a signature on a document?
+How can I check archive integrity?
+How can I clear the assignee of a task?
+How can I combine labels into one?
+How can I conceal a comment?
+How can I decline a request?
+How can I divide a label into two?
+How can I download a report?
+How can I duplicate a chart?
+How can I fix a damaged archive?
+How can I get the full address of a short link?
+How can I grant access to a note?
+How can I halt a backup?
+How can I make a link shorter?
+How can I make a new board?
+How can I make a release public?
+How can I mark a ticket closed?
+How can I modify the contents of a template?
+How can I move a project to the archive?
+How can I open a closed ticket again?
+How can I open a saved view?
+How can I quit a team?
+How can I reactivate a paused rule?
+How can I recover an archived project?
+How can I relocate a chart?
+How can I remove a board?
+How can I remove a contact from the block list?
+How can I remove a folder lock?
+How can I remove a message pin?
+How can I remove encryption from a draft?
+How can I reorder table rows by value?
+How can I replace a webhook secret?
+How can I restore sound for a channel?
+How can I restrict which table rows are shown?
+How can I retract a published release?
+How can I revoke access to a note?
+How can I see a form preview?
+How can I send a webhook test?
+How can I send an invoice by email?
+How can I send an invoice to a printer?
+How can I send in a form?
+How can I set the assignee of a task?
+How can I set up an event?
+How can I silence a channel?
+How can I stick a message to the top?
+How can I store a view?
+How can I suspend a rule?
+How can I turn alerts off?
+How can I turn alerts on?
+How can I unhide a comment?
+How can I unzip a file?
+How can I upload a report?
+How can I zip a file?
+How do I approve a request in Atlas?
+How do I approve a request in Beacon?
+How do I approve a request in v1.2?
+How do I approve a request in v1.3?
+How do I approve a request?
+How do I archive a project in Atlas?
+How do I archive a project in Beacon?
+How do I archive a project in v1.2?
+How do I archive a project in v1.3?
+How do I archive a project?
+How do I assign a task in Atlas?
+How do I assign a task in Beacon?
+How do I assign a task in v1.2?
+How do I assign a task in v1.3?
+How do I assign a task?
+How do I block a contact in Atlas?
+How do I block a contact in Beacon?
+How do I block a contact in v1.2?
+How do I block a contact in v1.3?
+How do I block a contact?
+How do I cancel an event?
+How do I close a ticket in Atlas?
+How do I close a ticket in Beacon?
+How do I close a ticket in v1.2?
+How do I close a ticket in v1.3?
+How do I close a ticket?
+How do I compress a file in Atlas?
+How do I compress a file in Beacon?
+How do I compress a file in v1.2?
+How do I compress a file in v1.3?
+How do I compress a file?
+How do I copy a chart in Atlas?
+How do I copy a chart in Beacon?
+How do I copy a chart in v1.2?
+How do I copy a chart in v1.3?
+How do I copy a chart?
+How do I create a board in Atlas?
+How do I create a board in Beacon?
+How do I create a board in v1.2?
+How do I create a board in v1.3?
+How do I create a board?
+How do I decrypt a draft?
+How do I delete a board?
+How do I disable alerts?
+How do I edit template content?
+How do I email an invoice?
+How do I enable alerts in Atlas?
+How do I enable alerts in Beacon?
+How do I enable alerts in v1.2?
+How do I enable alerts in v1.3?
+How do I enable alerts?
+How do I encrypt a draft in Atlas?
+How do I encrypt a draft in Beacon?
+How do I encrypt a draft in v1.2?
+How do I encrypt a draft in v1.3?
+How do I encrypt a draft?
+How do I expand a short link?
+How do I export a report in Atlas?
+How do I export a report in Beacon?
+How do I export a report in v1.2?
+How do I export a report in v1.3?
+How do I export a report?
+How do I extract a file?
+How do I filter table rows?
+How do I hide a comment in Atlas?
+How do I hide a comment in Beacon?
+How do I hide a comment in v1.2?
+How do I hide a comment in v1.3?
+How do I hide a comment?
+How do I import a report?
+How do I join a team in Atlas?
+How do I join a team in Beacon?
+How do I join a team in v1.2?
+How do I join a team in v1.3?
+How do I join a team?
+How do I leave a team?
+How do I load a view?
+How do I lock a folder in Atlas?
+How do I lock a folder in Beacon?
+How do I lock a folder in v1.2?
+How do I lock a folder in v1.3?
+How do I lock a folder?
+How do I merge labels in Atlas?
+How do I merge labels in Beacon?
+How do I merge labels in v1.2?
+How do I merge labels in v1.3?
+How do I merge labels?
+How do I move a chart?
+How do I mute a channel in Atlas?
+How do I mute a channel in Beacon?
+How do I mute a channel in v1.2?
+How do I mute a channel in v1.3?
+How do I mute a channel?
+How do I pause a rule in Atlas?
+How do I pause a rule in Beacon?
+How do I pause a rule in v1.2?
+How do I pause a rule in v1.3?
+How do I pause a rule?
+How do I pin a message in Atlas?
+How do I pin a message in Beacon?
+How do I pin a message in v1.2?
+How do I pin a message in v1.3?
+How do I pin a message?
+How do I preview a form in Atlas?
+How do I preview a form in Beacon?
+How do I preview a form in v1.2?
+How do I preview a form in v1.3?
+How do I preview a form?
+How do I print an invoice in Atlas?
+How do I print an invoice in Beacon?
+How do I print an invoice in v1.2?
+How do I print an invoice in v1.3?
+How do I print an invoice?
+How do I publish a release in Atlas?
+How do I publish a release in Beacon?
+How do I publish a release in v1.2?
+How do I publish a release in v1.3?
+How do I publish a release?
+How do I reject a request?
+How do I rename a template in Atlas?
+How do I rename a template in Beacon?
+How do I rename a template in v1.2?
+How do I rename a template in v1.3?
+How do I rename a template?
+How do I reopen a ticket?
+How do I repair an archive?
+How do I reposition a widget?
+How do I resize a widget in Atlas?
+How do I resize a widget in Beacon?
+How do I resize a widget in v1.2?
+How do I resize a widget in v1.3?
+How do I resize a widget?
+How do I restore a project?
+How do I resume a rule?
+How do I rotate a webhook secret?
+How do I save a view in Atlas?
+How do I save a view in Beacon?
+How do I save a view in v1.2?
+How do I save a view in v1.3?
+How do I save a view?
+How do I schedule an event in Atlas?
+How do I schedule an event in Beacon?
+How do I schedule an event in v1.2?
+How do I schedule an event in v1.3?
+How do I schedule an event?
+How do I share a note in Atlas?
+How do I share a note in Beacon?
+How do I share a note in v1.2?
+How do I share a note in v1.3?
+How do I share a note?
+How do I shorten a link in Atlas?
+How do I shorten a link in Beacon?
+How do I shorten a link in v1.2?
+How do I shorten a link in v1.3?
+How do I shorten a link?
+How do I show a hidden comment?
+How do I sign a document in Atlas?
+How do I sign a document in Beacon?
+How do I sign a document in v1.2?
+How do I sign a document in v1.3?
+How do I sign a document?
+How do I sort table rows in Atlas?
+How do I sort table rows in Beacon?
+How do I sort table rows in v1.2?
+How do I sort table rows in v1.3?
+How do I sort table rows?
+How do I split a label?
+How do I start a backup in Atlas?
+How do I start a backup in Beacon?
+How do I start a backup in v1.2?
+How do I start a backup in v1.3?
+How do I start a backup?
+How do I stop a backup?
+How do I stop sharing a note?
+How do I submit a form?
+How do I test a webhook in Atlas?
+How do I test a webhook in Beacon?
+How do I test a webhook in v1.2?
+How do I test a webhook in v1.3?
+How do I test a webhook?
+How do I unassign a task?
+How do I unblock a contact?
+How do I unlock a folder?
+How do I unmute a channel?
+How do I unpin a message?
+How do I validate an archive in Atlas?
+How do I validate an archive in Beacon?
+How do I validate an archive in v1.2?
+How do I validate an archive in v1.3?
+How do I validate an archive?
+How do I verify a document signature?
+How do I withdraw a release?
+Is the quota for alerts 10 GB?
+Is the quota for alerts 100 GB?
+Is the quota for alerts 5 GB?
+Is the quota for alerts 5 MB?
+Is the quota for archives 10 GB?
+Is the quota for archives 100 GB?
+Is the quota for archives 5 GB?
+Is the quota for archives 5 MB?
+Is the quota for backups 10 GB?
+Is the quota for backups 100 GB?
+Is the quota for backups 5 GB?
+Is the quota for backups 5 MB?
+Is the quota for boards 10 GB?
+Is the quota for boards 100 GB?
+Is the quota for boards 5 GB?
+Is the quota for boards 5 MB?
+Is the quota for channels 10 GB?
+Is the quota for channels 100 GB?
+Is the quota for channels 5 GB?
+Is the quota for channels 5 MB?
+Is the quota for charts 10 GB?
+Is the quota for charts 100 GB?
+Is the quota for charts 5 GB?
+Is the quota for charts 5 MB?
+Is the quota for comments 10 GB?
+Is the quota for comments 100 GB?
+Is the quota for comments 5 GB?
+Is the quota for comments 5 MB?
+Is the quota for contacts 10 GB?
+Is the quota for contacts 100 GB?
+Is the quota for contacts 5 GB?
+Is the quota for contacts 5 MB?
+Is the quota for documents 10 GB?
+Is the quota for documents 100 GB?
+Is the quota for documents 5 GB?
+Is the quota for documents 5 MB?
+Is the quota for drafts 10 GB?
+Is the quota for drafts 100 GB?
+Is the quota for drafts 5 GB?
+Is the quota for drafts 5 MB?
+Is the quota for events 10 GB?
+Is the quota for events 100 GB?
+Is the quota for events 5 GB?
+Is the quota for events 5 MB?
+Is the quota for files 10 GB?
+Is the quota for files 100 GB?
+Is the quota for files 5 GB?
+Is the quota for files 5 MB?
+Is the quota for folders 10 GB?
+Is the quota for folders 100 GB?
+Is the quota for folders 5 GB?
+Is the quota for folders 5 MB?
+Is the quota for forms 10 GB?
+Is the quota for forms 100 GB?
+Is the quota for forms 5 GB?
+Is the quota for forms 5 MB?
+Is the quota for invoices 10 GB?
+Is the quota for invoices 100 GB?
+Is the quota for invoices 5 GB?
+Is the quota for invoices 5 MB?
+Is the quota for labels 10 GB?
+Is the quota for labels 100 GB?
+Is the quota for labels 5 GB?
+Is the quota for labels 5 MB?
+Is the quota for links 10 GB?
+Is the quota for links 100 GB?
+Is the quota for links 5 GB?
+Is the quota for links 5 MB?
+Is the quota for messages 10 GB?
+Is the quota for messages 100 GB?
+Is the quota for messages 5 GB?
+Is the quota for messages 5 MB?
+Is the quota for notes 10 GB?
+Is the quota for notes 100 GB?
+Is the quota for notes 5 GB?
+Is the quota for notes 5 MB?
+Is the quota for projects 10 GB?
+Is the quota for projects 100 GB?
+Is the quota for projects 5 GB?
+Is the quota for projects 5 MB?
+Is the quota for releases 10 GB?
+Is the quota for releases 100 GB?
+Is the quota for releases 5 GB?
+Is the quota for releases 5 MB?
+Is the quota for reports 10 GB?
+Is the quota for reports 100 GB?
+Is the quota for reports 5 GB?
+Is the quota for reports 5 MB?
+Is the quota for requests 10 GB?
+Is the quota for requests 100 GB?
+Is the quota for requests 5 GB?
+Is the quota for requests 5 MB?
+Is the quota for rules 10 GB?
+Is the quota for rules 100 GB?
+Is the quota for rules 5 GB?
+Is the quota for rules 5 MB?
+Is the quota for tables 10 GB?
+Is the quota for tables 100 GB?
+Is the quota for tables 5 GB?
+Is the quota for tables 5 MB?
+Is the quota for tasks 10 GB?
+Is the quota for tasks 100 GB?
+Is the quota for tasks 5 GB?
+Is the quota for tasks 5 MB?
+Is the quota for teams 10 GB?
+Is the quota for teams 100 GB?
+Is the quota for teams 5 GB?
+Is the quota for teams 5 MB?
+Is the quota for templates 10 GB?
+Is the quota for templates 100 GB?
+Is the quota for templates 5 GB?
+Is the quota for templates 5 MB?
+Is the quota for tickets 10 GB?
+Is the quota for tickets 100 GB?
+Is the quota for tickets 5 GB?
+Is the quota for tickets 5 MB?
+Is the quota for views 10 GB?
+Is the quota for views 100 GB?
+Is the quota for views 5 GB?
+Is the quota for views 5 MB?
+Is the quota for webhooks 10 GB?
+Is the quota for webhooks 100 GB?
+Is the quota for webhooks 5 GB?
+Is the quota for webhooks 5 MB?
+Is the quota for widgets 10 GB?
+Is the quota for widgets 100 GB?
+Is the quota for widgets 5 GB?
+Is the quota for widgets 5 MB?
+What are the steps to approve a request?
+What are the steps to archive a project?
+What are the steps to assign a task?
+What are the steps to block a contact?
+What are the steps to cancel an event?
+What are the steps to close a ticket?
+What are the steps to compress a file?
+What are the steps to copy a chart?
+What are the steps to create a board?
+What are the steps to decrypt a draft?
+What are the steps to delete a board?
+What are the steps to disable alerts?
+What are the steps to edit template content?
+What are the steps to email an invoice?
+What are the steps to enable alerts?
+What are the steps to encrypt a draft?
+What are the steps to expand a short link?
+What are the steps to export a report?
+What are the steps to extract a file?
+What are the steps to filter table rows?
+What are the steps to hide a comment?
+What are the steps to import a report?
+What are the steps to join a team?
+What are the steps to leave a team?
+What are the steps to load a view?
+What are the steps to lock a folder?
+What are the steps to merge labels?
+What are the steps to move a chart?
+What are the steps to mute a channel?
+What are the steps to pause a rule?
+What are the steps to pin a message?
+What are the steps to preview a form?
+What are the steps to print an invoice?
+What are the steps to publish a release?
+What are the steps to reject a request?
+What are the steps to rename a template?
+What are the steps to reopen a ticket?
+What are the steps to repair an archive?
+What are the steps to reposition a widget?
+What are the steps to resize a widget?
+What are the steps to restore a project?
+What are the steps to resume a rule?
+What are the steps to rotate a webhook secret?
+What are the steps to save a view?
+What are the steps to schedule an event?
+What are the steps to share a note?
+What are the steps to shorten a link?
+What are the steps to show a hidden comment?
+What are the steps to sign a document?
+What are the steps to sort table rows?
+What are the steps to split a label?
+What are the steps to start a backup?
+What are the steps to stop a backup?
+What are the steps to stop sharing a note?
+What are the steps to submit a form?
+What are the steps to test a webhook?
+What are the steps to unassign a task?
+What are the steps to unblock a contact?
+What are the steps to unlock a folder?
+What are the steps to unmute a channel?
+What are the steps to unpin a message?
+What are the steps to validate an archive?
+What are the steps to verify a document signature?
+What are the steps to withdraw a release?

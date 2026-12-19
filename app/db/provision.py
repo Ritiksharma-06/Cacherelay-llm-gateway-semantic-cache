@@ -5,6 +5,7 @@ import asyncio
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.cache.faq import WORKLOAD
 from app.core.config import Settings
 from app.db.identity import issue_key
 from app.db.models import Tenant, TenantPolicy
@@ -17,12 +18,15 @@ async def provision(
     allow_openai: bool,
     *,
     exact_ttl_seconds: int = 0,
+    approve_faq: bool = False,
     admin: bool = False,
 ) -> str:
     if not name.strip() or len(name) > 128:
         raise ValueError("Enter a tenant name of 1 to 128 characters.")
     if not 0 <= exact_ttl_seconds <= 86400:
         raise ValueError("Exact TTL must be between 0 and 86400 seconds.")
+    if approve_faq and not exact_ttl_seconds:
+        raise ValueError("FAQ reuse requires a positive exact TTL.")
     aliases = ["fake-chat"]
     if allow_openai:
         if settings.cacherelay_openai_api_key is None:
@@ -38,7 +42,10 @@ async def provision(
             if admin:
                 key.role = "admin"
             policy = TenantPolicy(
-                tenant_id=tenant.id, allowed_models=aliases, exact_ttl_seconds=exact_ttl_seconds
+                tenant_id=tenant.id,
+                allowed_models=aliases,
+                exact_ttl_seconds=exact_ttl_seconds,
+                semantic_workload=WORKLOAD if approve_faq else None,
             )
             session.add_all([policy, key])
         return token
@@ -52,6 +59,7 @@ if __name__ == "__main__":
     parser.add_argument("--allow-openai", action="store_true")
     parser.add_argument("--exact-ttl-seconds", type=int, default=0, help="0 disables reuse")
     parser.add_argument("--admin", action="store_true", help="Allow tenant cache invalidation")
+    parser.add_argument("--approve-faq", action="store_true", help=f"Approve {WORKLOAD}")
     args = parser.parse_args()
     try:
         credential = asyncio.run(
@@ -61,6 +69,7 @@ if __name__ == "__main__":
                 args.allow_openai,
                 exact_ttl_seconds=args.exact_ttl_seconds,
                 admin=args.admin,
+                approve_faq=args.approve_faq,
             )
         )
     except ValueError as error:

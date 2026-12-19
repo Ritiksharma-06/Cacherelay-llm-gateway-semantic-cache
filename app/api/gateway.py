@@ -116,7 +116,7 @@ class GatewayRoute(APIRoute):
                             )
                         modes = request.headers.getlist("x-cache-mode")
                         if modes not in ([], ["off"]) and not (
-                            self.name == "chat" and modes == ["exact"]
+                            self.name == "chat" and modes in (["exact"], ["semantic"])
                         ):
                             raise GatewayError(
                                 400, "invalid_cache_mode", "Unsupported or duplicate X-Cache-Mode."
@@ -220,7 +220,7 @@ async def chat(
     response: Response,
     body: ChatRequest,
     credentials: Bearer,
-    x_cache_mode: Annotated[Literal["off", "exact"], Header()] = "off",
+    x_cache_mode: Annotated[Literal["off", "exact", "semantic"], Header()] = "off",
 ) -> Completion:
     gateway: Gateway = request.app.state.gateway
     work = gateway.chat(
@@ -230,7 +230,7 @@ async def chat(
         x_cache_mode,
         request.state.cache_observation,
     )
-    if x_cache_mode == "exact" and body.temperature == 0:
+    if x_cache_mode != "off" and body.temperature == 0:
         completion, provider, status = await _while_connected(request, work)
     else:
         completion, provider, status = await work

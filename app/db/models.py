@@ -60,3 +60,4 @@ class TenantPolicy(Base):
     key_rpm: Mapped[int] = mapped_column(server_default="120")
     key_burst: Mapped[int] = mapped_column(server_default="20")
     exact_ttl_seconds: Mapped[int] = mapped_column(server_default="0")
+    semantic_workload: Mapped[str | None] = mapped_column(String(64))

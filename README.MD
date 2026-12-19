@@ -4,7 +4,7 @@ A distributed LLM gateway and semantic caching platform
 focused on reliability, scalability, concurrency,
 and inference cost optimization.
 
-## Run the Phase 2 gateway
+## Run the Phase 3 gateway
 
 Use Docker with Linux containers and a Compose plugin supporting
 `--wait`. From the repository root, run
@@ -19,8 +19,8 @@ curl -fsS http://127.0.0.1:8000/health/ready
 The first build downloads the pinned images and Python dependencies.
 Compose works without an `.env` file or provider credentials. The one-shot
 `migrate` service should exit with code 0. The gateway, Redis and PostgreSQL
-should be healthy. Alembic revision `0003` adds opt-in exact caching to
-the tenant policies. The default provider is deterministic and runs locally.
+should be healthy. Alembic revision `0004` adds optional FAQ workload approval
+to tenant policies. The default provider is deterministic and runs locally.
 Existing and newly provisioned tenants default to caching off.
 
 | Endpoint | Expected behavior |
@@ -77,7 +77,7 @@ See `/docs` for the generated schema.
 - Optional fields are `temperature` (0–2, default 1), `top_p` (above 0
   through 1, default 1), `max_tokens` (1–4096, default 256) and
   `stream` (false only). Omit `X-Cache-Mode` or set it to `off` for fresh output.
-  See below for `exact`. Duplicate modes and semantic mode return 400.
+  See below for `exact` and `semantic`. Duplicate and unknown modes return 400.
   Unsupported fields, tools, multimodal content and query settings return 400.
 - The response includes `id`, `object`, `created`, the actual `model`,
   one assistant choice and `usage` (null if unknown). Successful chat
@@ -133,6 +133,7 @@ Old entries expire naturally. Requests already in progress can finish.
 | BYPASS | Caching off, ineligible, rejected before lookup, or cache coordination unavailable |
 | MISS | Lookup missed and no result was reused. Generation or storage may fail |
 | EXACT_HIT | Reused a validated result on the initial lookup |
+| SEMANTIC_HIT | Reused a validated primary result for an approved FAQ paraphrase |
 | COALESCED | Reused another request's result after waiting or rechecking |
 
 Each hit has fresh IDs and a new timestamp. Usage describes the original
@@ -149,6 +150,42 @@ cache read or lease acquisition allows one fresh election. Persistent cache
 failure permits one concurrent uncached generation per matching request
 scope on each replica. Overlapping duplicates on that replica receive 503
 (`coordination_busy`). A failed cache write never retries the provider.
+
+### Optional static FAQ reuse
+
+The default Compose image keeps local inference disabled. The host checks
+the reviewed `benchmarks/faq_v1.json` at process startup. Missing or failed
+evidence disables semantic reuse. Restart after a release change. For a host demo
+use the [evaluation setup](docs/SEMANTIC_EVALUATION.md) to install the
+optional lock and obtain the pinned model. Set the database and Redis URLs
+as in `.env.example`, migrate the host's target database, and run in PowerShell.
+
+```powershell
+$env:SEMANTIC_MODEL_DIR = $env:FAQ_EVAL_MODEL
+python -m alembic upgrade head
+$key = python -m app.db.provision --name faq --exact-ttl-seconds 600 --approve-faq
+python -m uvicorn app.main:app --port 8001 --no-access-log
+```
+
+Use the issued key privately with the chat endpoint on port 8001. Send
+`X-Cache-Mode: semantic`, `model=fake-chat`, `temperature=0`, default
+`top_p=1` and a single user message. Try “How do I start a backup?” twice,
+then “How can I begin a backup?”. With healthy dependencies expect `MISS`,
+`EXACT_HIT`, then `SEMANTIC_HIT`. The synthetic provider returns a digest.
+
+Only the [approved questions](app/cache/faq_v1.txt) can reach the model.
+The server enforces `workspace-faq-v1`, a positive exact TTL, and the
+[evaluated release](docs/SEMANTIC_EVALUATION.md). Unauthorized semantic
+opt-in returns 403. Approved callers also opt into ordinary exact caching
+for other deterministic requests. Use `off` for anything sensitive or dynamic.
+Redis stores approved question text, vectors and outputs until expiry.
+Increment the policy version when changing approval. Removing approval
+blocks new semantic requests after authentication.
+
+Embedding saturation, timeouts or Search errors fall back to exact
+coordination. Startup failures leave the adapter disabled until restart.
+Inspect `cacherelay_cache_errors_total` for `semantic_startup`, `embedding`
+and `semantic_search`. The embedding timeout defaults to one second.
 
 ### Providers and metrics
 

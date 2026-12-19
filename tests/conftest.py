@@ -31,6 +31,7 @@ def migrated() -> Settings:
         max_inflight_requests=64,
         request_timeout_seconds=10,
         provider_timeout_seconds=5,
+        semantic_model_dir=None,
     )
 
 

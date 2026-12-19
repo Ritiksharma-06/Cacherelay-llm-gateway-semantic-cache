@@ -104,6 +104,7 @@ class Gateway:
                 deadline,
                 lambda: self._generate(provider, request, deadline),
                 observation,
+                semantic=mode == "semantic",
             )
         else:
             self.metrics.cache_events.labels("off" if mode == "off" else "ineligible").inc()

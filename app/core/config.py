@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     cache_timeout_seconds: float = Field(default=0.1, gt=0, le=2, allow_inf_nan=False)
     cache_max_entry_bytes: int = Field(default=131072, ge=1024, le=524288)
     cache_route_version: int = Field(default=1, ge=1, le=2147483647)
+    semantic_model_dir: str | None = None
+    embedding_timeout_seconds: Timeout = 1
     fake_latency_ms: int = Field(default=0, ge=0, le=60000)
     fake_failure: Literal["none", "unavailable", "timeout", "rejected"] = "none"
     cacherelay_openai_api_key: SecretStr | None = None

@@ -139,7 +139,9 @@ def complete(key: CacheKey, result: Generation) -> bool:
     )
 
 
-def decode(key: CacheKey, value: bytes, now: int) -> Generation | None:
+def decode(
+    key: CacheKey, value: bytes, now: int, *, expires: int | None = None
+) -> Generation | None:
     try:
         entry = Entry.model_validate(decode_json(value), strict=True, extra="forbid")
     except ValueError:
@@ -147,6 +149,7 @@ def decode(key: CacheKey, value: bytes, now: int) -> Generation | None:
     record = entry.record
     if (
         entry.created <= now < entry.expires <= entry.created + key.ttl_ms
+        and (expires is None or entry.expires == expires)
         and record.version == FORMAT
         and record.fingerprint == key.fingerprint
         and tuple(record.generations) == key.generations
@@ -255,10 +258,10 @@ class ExactCache:
             raise CacheUnavailable
         return ok is True
 
-    async def publish(self, key: CacheKey, token: str, result: Generation, deadline: float) -> None:
+    async def publish(self, key: CacheKey, token: str, result: Generation, deadline: float) -> bool:
         if not complete(key, result):
             self.metrics.cache_events.labels("incomplete").inc()
-            return
+            return False
         data = (
             Record(
                 version=FORMAT,
@@ -273,7 +276,7 @@ class ExactCache:
         )
         if len(data) > self.limit:
             self.metrics.cache_events.labels("oversize").inc()
-            return
+            return False
         ttl = random.randint(key.ttl_ms * 9 // 10, key.ttl_ms)
         outcome = await self._command(
             deadline,
@@ -298,6 +301,7 @@ class ExactCache:
         ):
             raise CacheUnavailable
         self.metrics.cache_events.labels(outcome.decode()).inc()
+        return outcome == b"stored"
 
     async def release(self, key: CacheKey, token: str, deadline: float) -> None:
         await self._command(deadline, "release", "EVAL", RELEASE, 1, key.lease, token)
