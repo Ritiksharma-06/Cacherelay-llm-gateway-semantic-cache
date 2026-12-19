@@ -1,13 +1,58 @@
 # Architecture — LLM Gateway & Semantic Caching Platform
 
-Design revision 2 | 18 December 2026 | Target design, not a claim of existing code.
+Design revision 2 | 19 December 2026 | Target design, not a claim of existing code.
 Follow MASTER_CONTEX.md decisions and Requirements.md acceptance criteria.
+
+## Phase 3 implementation boundary
+
+Alembic `0004` adds nullable `semantic_workload`. Client mode `semantic`
+requires tenant approval for `workspace-faq-v1` and exact permission.
+The [quality report](SEMANTIC_EVALUATION.md) limits approval to a versioned
+catalog of single user messages, temperature zero and top_p one. There is
+no user-supplied context or prompt override for this workload. Exact-only
+requests retain the v1 fingerprint and skip all embedding work.
+
+- Each process checks the [reviewed report](../benchmarks/faq_v1.json)
+  against the pinned release at import. Missing, failed or inconsistent
+  evidence disables semantic reuse. Restart replicas after changing the
+  release. The base Compose image omits both model and report.
+- The optional host CPU adapter validates local model files, loads on a
+  dedicated worker and admits one job with no queue. On timeout the worker
+  retains capacity until native inference finishes. Startup gets 60 seconds.
+  Requests give embedding and search together at most half their remaining
+  budget, capped separately by the embedding and cache timeouts. Explicit
+  monotonic checks reject late replies even before timeout callbacks run.
+  A startup failure closes the worker and drops the model reference.
+- On an initial exact miss per snapshot, query the Redis HASH index
+  `cacherelay_faq_v1`, FLAT cosine over 384 float32 values. Filter on
+  absolute expiry and a SHA-256 family derived from the v1 exact identity
+  with only the eligible text replaced, plus workload, model version and
+  threshold and release digest. This retains all scope, role, alias, model,
+  route, generation settings, TTL, policy and epoch boundaries. Startup
+  verifies the HASH prefix, field types and vector parameters via FT.INFO
+  before probing KNN. Incompatible indexes remain untouched.
+- Each `cache:semantic:v1:<exact digest>` stores the family, expiry, question,
+  vector and checksum. The checksum binds the vector to the family and exact
+  fingerprint to detect accidental mixing. Redis remains a trusted dependency.
+  The exact record remains the sole response payload.
+  This refines the proposed duplicate payload below and avoids divergent
+  copies. Search returns only the nearest ID. One Lua read checks current
+  generations, types, dimensions, sizes, matching positive expirations and
+  family while fetching both records. Recompute cosine, apply guards,
+  reconstruct the original exact digest and validate the complete record.
+  A bad candidate costs a miss. No second candidate or sliding TTL.
+- Only after a successful exact store, a second Lua script checks owner,
+  generations and live absolute expiry before indexing. Loss of this write
+  leaves exact reuse intact. Failures never trigger an additional provider
+  call. A semantic hit exits before election and never creates evidence.
+  Ordinary exact coalescing remains best effort. Concurrent misses can
+  duplicate embeddings across replicas or produce an exact-only leader.
 
 ## Phase 2 implementation boundary
 
 The [runbook](../README.MD) covers policy, headers, provisioning and
-invalidation. Phase 2 extends the Phase 1 path below. Semantic lookup,
-embeddings, provider failover and durable accounting remain future work.
+invalidation. Phase 2 extends the Phase 1 path below. Provider failover
+and durable accounting remain future work.
 
 - Alembic `0003` adds `tenant_policies.exact_ttl_seconds`. Zero denies
   opt-in. Positive values approve a tenant's stable workloads for reuse

@@ -21,7 +21,9 @@ from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.api.schemas import ChatRequest
+from app.cache.faq import WORKLOAD
 from app.cache.identity import CacheKey, epoch_keys
+from app.cache.semantic import SemanticCache
 from app.coordination.limiter import RateLimiter, bucket_keys
 from app.core.config import Settings
 from app.core.lifespan import Resources
@@ -30,6 +32,7 @@ from app.db.models import ApiKey, Tenant, TenantPolicy
 from app.db.postgres import create_engine
 from app.db.provision import provision
 from app.db.redis import create_redis
+from app.embeddings import DIM, VECTOR, VERSION
 from app.gateway.service import Gateway
 from app.main import create_app
 from app.providers.base import Generation
@@ -407,6 +410,77 @@ async def test_openai_alias_policy_and_transport(
 INVALIDATE = "/v1/cache/invalidate"
 EXACT = {"X-Cache-Mode": "exact"}
 COLD = BODY | {"temperature": 0}
+
+
+async def test_missing_faq_model_preserves_exact(
+    migrated: Settings, approved: tuple[Account, Account, Account]
+) -> None:
+    config = migrated.model_copy(update={"semantic_model_dir": "missing-faq-directory"})
+    async with replica(config) as (app, client):
+        assert app.state.gateway.flight.semantic is None
+        for expected in ("MISS", "EXACT_HIT"):
+            response = await client.post(PATH, headers=approved[0].headers | EXACT, json=COLD)
+            assert response.headers["x-cache-status"] == expected
+        assert calls(app) == 1
+
+
+async def test_faq_policy_and_reuse(
+    migrated: Settings, approved: tuple[Account, Account, Account], resources: Resources
+) -> None:
+    first, second, other = approved
+    a = "How do I export a report?"
+    b = "What are the steps to export a report?"
+    model = AsyncMock(version=VERSION)
+    model.embed.return_value = VECTOR.pack(1, *([0.0] * (DIM - 1)))
+    async with replica(migrated) as (app, client):
+        service: Gateway = app.state.gateway
+        assert service.flight.semantic is None
+
+        async def send(account: Account, text: str, mode: str = "semantic") -> httpx.Response:
+            return await client.post(
+                PATH,
+                headers=account.headers | {"X-Cache-Mode": mode},
+                json=COLD | {"messages": [{"role": "user", "content": text}]},
+            )
+
+        assert (await send(first, a)).status_code == 403
+        async with resources.sessions.begin() as session:
+            await session.execute(
+                update(TenantPolicy)
+                .values(semantic_workload=WORKLOAD, version=3)
+                .where(
+                    TenantPolicy.tenant_id.in_([first.identity.tenant_id, other.identity.tenant_id])
+                )
+            )
+        index = "test" + first.identity.tenant_id.hex
+        semantic = SemanticCache(service.flight.cache, model, 1, index, index + ":")
+        try:
+            await semantic.initialize()
+            service.flight.semantic = semantic
+            seed = await send(first, a)
+            assert seed.headers["x-cache-status"] == "MISS"
+            assert (await send(first, a)).headers["x-cache-status"] == "EXACT_HIT"
+            hit = await send(first, b)
+            assert hit.headers["x-cache-status"] == "SEMANTIC_HIT"
+            assert hit.json()["choices"] == seed.json()["choices"]
+            assert hit.json()["id"] != seed.json()["id"] and calls(app) == 1
+            assert (await send(first, b, "off")).headers["x-cache-status"] == "BYPASS"
+            assert (await send(first, b, "exact")).headers["x-cache-status"] == "MISS"
+            assert (await send(first, "unapproved")).headers["x-cache-status"] == "MISS"
+            assert model.embed.await_count == 2
+            assert (await send(second, b)).headers["x-cache-status"] == "MISS"
+            assert (await send(other, b)).headers["x-cache-status"] == "MISS"
+            async with resources.sessions.begin() as session:
+                await session.execute(
+                    update(TenantPolicy)
+                    .values(semantic_workload=None, version=4)
+                    .where(TenantPolicy.tenant_id == first.identity.tenant_id)
+                )
+            assert (await send(first, a)).status_code == 403
+        finally:
+            await resources.redis.ft(index).dropindex(delete_documents=True)
+            for account in approved:
+                await resources.redis.delete(*bucket_keys(replace(account.identity, version=3)))
 
 
 @pytest_asyncio.fixture

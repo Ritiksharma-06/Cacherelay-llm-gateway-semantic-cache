@@ -29,6 +29,7 @@ class Identity:
     key_rpm: int
     key_burst: int
     exact_ttl_seconds: int = 0
+    semantic_workload: str | None = None
 
 
 def issue_key(tenant_id: UUID) -> tuple[ApiKey, str]:
@@ -79,4 +80,5 @@ class Authenticator:
             policy.key_rpm,
             policy.key_burst,
             policy.exact_ttl_seconds,
+            policy.semantic_workload,
         )

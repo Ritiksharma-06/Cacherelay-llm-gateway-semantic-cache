@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.api.schemas import ChatRequest
+from app.cache.faq import WORKLOAD
 from app.core.errors import forbidden
 from app.db.identity import Identity
 from app.providers.base import Provider
@@ -14,7 +15,9 @@ FORMAT = 1
 
 
 def eligible(identity: Identity, request: ChatRequest, mode: str) -> bool:
-    if mode != "exact":
+    if mode == "semantic" and identity.semantic_workload != WORKLOAD:
+        raise forbidden()
+    if mode not in {"exact", "semantic"}:
         return False
     if not 1 <= identity.exact_ttl_seconds <= 86400:
         raise forbidden()

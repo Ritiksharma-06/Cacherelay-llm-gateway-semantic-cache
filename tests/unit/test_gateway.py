@@ -153,7 +153,10 @@ async def test_body_and_cache_bounds(client: AsyncClient, fake: FakeProvider) ->
         assert result.status_code == 400
     denied = await client.post(PATH, headers={"X-Cache-Mode": "exact"}, json=BODY)
     assert denied.status_code == 403
-    for mode in ("semantic", "custom", "off, exact"):
+    assert (
+        await client.post(PATH, headers={"X-Cache-Mode": "semantic"}, json=BODY)
+    ).status_code == 403
+    for mode in ("custom", "off, exact", "semantic, semantic"):
         assert (
             await client.post(PATH, headers={"X-Cache-Mode": mode}, json=BODY)
         ).status_code == 400

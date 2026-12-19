@@ -1,12 +1,13 @@
 # Development Status
 
-Updated: 18 December 2026 | Design revision 2
+Updated: 19 December 2026 | Design revision 2
 
 ## Current phase
 
-Phase 2 — Exact Cache & Distributed Coordination completed locally on
-18 December 2026. Exact caching requires both tenant approval and request
-opt-in. Phase 3 has not started.
+Phase 3 — Semantic Cache & Quality Evaluation completed locally on
+18 December 2026 and reviewed on 19 December for the closed static FAQ demo. Semantic reuse is off by
+default. The [evaluation report](SEMANTIC_EVALUATION.md) records the scope,
+measurements and uncertainty. Phase 4 has not started.
 
 Starting point on `feat/project-foundation` at `9a786f8` was a tracked README and .gitignore, with AGENTS.md and docs untracked. The Python 3.12.10 environment contained only pip 26.3.1. Both app/ and tests/ were empty. No manifest, routes, migrations, container configuration or workflows existed.
 
@@ -47,11 +48,11 @@ The local exit gate passed. See the verification record below for limits of the 
 Exit: one healthy burst generation and verified correctness; record actual measurements and failures.
 
 ### Phase 3 — Semantic cache & quality gate
-- [ ] Embedding adapter, fixed model/version/dimension and bounded inference; choose Redis FLAT vectors.
-- [ ] Filtered metadata search, fresh record validation, conservative guards and skip policy.
-- [ ] Build versioned labeled paraphrase + hard-negative dataset, split by intent/template to avoid leakage.
-- [ ] Sweep thresholds on tuning set; held-out precision, recall, hard-negative false acceptance, cost/latency.
-- [ ] Enable only if Requirements.md quality criteria pass; otherwise narrow scope or disable.
+- [x] Versioned MiniLM, 384 dimensions, bounded CPU inference and Redis FLAT cosine.
+- [x] Filtered metadata search, fresh record validation, conservative guards and skip policy.
+- [x] Versioned labeled paraphrases and hard negatives split by documentation area.
+- [x] Tuning-only threshold sweep, held-out accuracy, latency and resource assumptions.
+- [x] NFR-04 point targets met for the catalog only. Explicit opt-in remains required.
 Exit: reproducible eval and exact-first semantic pipeline with measured quality.
 
 ### Phase 4 — Routing & reliability
@@ -80,10 +81,151 @@ Exit: another developer can clone, run, reproduce and discuss the trade-offs.
 
 ## Current blockers / bugs
 
-No known local Phase 2 blockers. The OpenAI adapter has no live vendor verification.
+No known local Phase 3 blockers for the approved demo. Generalization beyond
+the catalog is unverified. The OpenAI adapter has no live vendor verification.
 Hosted GitHub Actions has not run. Compose uses loopback ports and local-only
 database credentials. Redis state loss resets request quotas. Provider concurrency
 is bounded independently per process.
+
+## Phase 3 correctness review — 19 December 2026
+
+Reviewed the uncommitted Phase 3 tree on `feat/semantic-cache` at `ede7184`.
+The application still authenticates the key, loads its tenant policy, authorizes
+the alias and admits quota before cache lookup. The semantic family retains
+the v1 scope, key, role, policy, TTL, provider, model, route version, settings
+and both generations. The candidate read validates expiry and current epochs
+in Lua, then checks the original request digest, response and guards. A hit
+returns before lease election. Only the current owner after a successful
+exact store can write evidence. No Phase 4 changes.
+
+### Findings, fixes and regression evidence
+
+| Finding and reproduced cause | Resolution and test |
+| --- | --- |
+| Wrong answer after partial restore. A vector and its vector-only checksum copied from an export record to an import record passed validation. | Bind the checksum to family and original exact fingerprint. Include the release in the family to isolate old entries. `test_cross_record_vector_swap` now misses. This detects accidental mixing, with Redis still trusted. |
+| A failed report still allowed reuse. Approval previously hashed just catalog text, model, workload and threshold. | Pin the reviewed evaluation decisions, dataset digest and catalog guard signatures too. Check at process startup. `test_failed_quality_report_disables_reuse` covers missing, malformed, failed and inconsistent reports. |
+| The evaluator accepted edits to labels, duplicated or missing pairs and split contamination. | Match the versioned source and validate disjoint areas, question sets, catalog and unordered pairs before tuning. `test_invalid_evaluation_input_is_rejected` covers all four mutations. |
+| An existing L2 index passed the KNN probe. The syntax was compatible with cosine. | Check FT.INFO for HASH, prefix, metadata fields and FLAT FLOAT32 cosine dimension 384. `test_incompatible_existing_index` rejects L2. `test_nearest_with_competing_seeds` checks ranking and scores on either side of 0.94. |
+| A late embedding or search response could beat the asyncio timeout callback. Only the shared budget was checked explicitly. | Check each monotonic stage deadline on return, including before candidate fetch. Both `test_late_optional_result_is_discarded` cases use a controlled clock. A cancelled embedding never reaches the provider in `test_semantic_cancellation_before_search`. |
+| Search startup failure kept the worker and loaded encoder until gateway shutdown. | Close immediately on initialization failure or cancellation and clear the encoder reference. `test_failed_search_startup_releases_embedding` verifies one close before serving. An already running native job may finish. |
+
+### Evaluation verification
+
+The authored CSV and catalog were unchanged. Each split contains 16 areas,
+352 distinct questions, 192 positives and 368 negatives including 112 mandatory
+fixtures. No area or question overlaps. Shared sentence frames and assumed
+synonyms limit independence. An independent local calculation using NumPy
+float64 normalization and dot products on the same MiniLM vectors, with the
+serving guard signatures, matched the 51 tuning points, 0.94 selection,
+149 held-out misses and zero unlabelled accepts. The official rerun reported
+43/43 precision, 43/192 recall, 0/368 false accepts and 0/112 mandatory hits.
+The revised Redis replay checked that every seed was indexed and all 517
+non-hits reached the rejection checks. Both full runs matched 560/560 decisions.
+See [Evaluation v1](SEMANTIC_EVALUATION.md) for latency and confidence limits.
+
+### Commands and outcomes
+
+Executed on Windows with the project's Python 3.12.10 virtual environment.
+The commands below use `python` for `.\.venv\Scripts\python.exe`. The model
+was already cached. The Alembic commands used the loopback Compose URLs
+from `tests/conftest.py` targeting `cacherelay_test` and Redis database zero.
+
+```powershell
+$env:HF_HUB_OFFLINE = '1'
+$env:FAQ_EVAL_MODEL = "$HOME\.cache\huggingface\hub\models--sentence-transformers--all-MiniLM-L6-v2\snapshots\1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+python -m benchmarks.evaluate "$env:FAQ_EVAL_MODEL"
+python -m pip check
+python -m alembic current
+python -m alembic check
+python -m ruff check .
+python -m ruff format --check .
+python -m mypy
+python -m pytest -q
+python -m pytest -q -s -m "integration or not integration" --cov=app --cov-report=term-missing --tb=short
+python -m pytest -q -s -m integration tests/e2e -k burst_100 --tb=short
+python -m pytest -q -s -m integration tests/e2e -k burst_100 --tb=short --cov=app --cov-report=
+python -m pytest -q -m integration tests/integration/test_exact.py tests/integration/test_semantic.py -k "not real_held_out_replay" --tb=short
+```
+
+- Pip, lint, formatting and strict mypy passed. Alembic reported `0004` at
+  head without drift. The unit run passed 122 tests. The repeated exact
+  and semantic integration run passed 91 with the real replay deselected.
+- The first full run overlapped other local checks. It passed 243 and failed
+  two `test_burst_100` rounds. Both saw snapshot and lookup timeouts, three
+  degraded attempts, one duplicate provider call and two `coordination_busy`
+  503 responses. The metrics show exhausted retries. They cannot identify
+  the source of the delay. This is a known limitation of bounded bypass.
+- Repeated the three bursts alone with and without coverage. All six passed.
+  The isolated full rerun passed **245 tests**, none skipped, in 112.73 s
+  with 96% combined statement and branch coverage. Its three bursts each
+  made one call, with 90, 99 and 75 coalesced responses respectively. Two
+  rounds recovered from read timeouts. The default 100 ms timeout, retry
+  limits, exact coordination and burst assertions are unchanged.
+- A separate in-process ASGI smoke probe used the pinned CPU adapter, the
+  test database, a temporary Redis index and a newly provisioned FAQ key.
+  The README backup requests returned 200 MISS, 200 EXACT_HIT and 200
+  SEMANTIC_HIT with one fake generation. The probe removed its temporary
+  tenant and index. Git diff whitespace checks passed.
+- Review recommendation is hosted CI before merge. Keep broader workloads
+  disabled. Isolate Redis pool wait, server latency and event-loop delays
+  under contention before making capacity claims. Hosted CI, paid provider
+  calls, a fresh Compose build and a sustained benchmark were outside this
+  local review.
+
+## Phase 3 implementation and verification — 18 December 2026
+
+Started clean on `feat/semantic-cache` at `ede7184`, the Phase 2 merge.
+Reviewed H1–H2, M1–M3 and L1–L2 below against the code and regression
+fixtures. Before editing, `python -m pytest -q -s -m "integration or not integration" --tb=short --maxfail=2`
+passed 198 tests in 38.50 s. All three two-replica bursts made one fake call
+each. No unresolved material prerequisite was found.
+
+- `app/db`, Alembic `0004`, `app/api`, `app/core` and `app/gateway` add trusted
+  FAQ approval, request opt-in, optional adapter startup and degradation.
+  Existing tenant rows have no approval. The v1 exact fingerprint is unchanged.
+- `app/embeddings`, `app/cache` and `app/coordination` implement one CPU job
+  per process, exact-first lookup, filtered KNN, checked replay and fenced
+  index writes. The semantic hash references the authoritative exact entry
+  to avoid a second response copy. See [Architecture](Architecture.md).
+- `benchmarks/` contains the synthetic source, CSV, evaluator, threshold sweep
+  and error records. The runtime uses an unlabelled catalog. The separate
+  `requirements-semantic.lock` keeps the base runtime and CI free of Torch.
+  Tests exercise cancellation, capacity, policy, scope isolation, guards,
+  expiry, missing or malformed metadata, dependency faults, stale owners,
+  invalidation, concurrent cold requests and absence of replay publication.
+
+### Commands and observed results
+
+Windows 11, Python 3.12.10 in the project virtual environment. Local Compose
+Redis with Search module version 81201 and PostgreSQL `cacherelay_test`.
+For replay set `FAQ_EVAL_MODEL` to the cached snapshot directory and
+`HF_HUB_OFFLINE=1`. The optional packages were installed with
+`python -m pip install --only-binary=:all: --disable-pip-version-check torch==2.10.0 transformers==4.57.6`.
+
+| Command | Observed result |
+| --- | --- |
+| `python -m pip check`, `python -m pip install --dry-run --no-index -r requirements-semantic.lock` | No broken requirements, optional pins satisfied |
+| `python -m ruff check .`, `python -m ruff format --check .`, `python -m mypy` | Passed, 61 formatted files and 56 strictly typed files |
+| `docker compose config --quiet`, `docker compose exec -T redis redis-cli MODULE LIST` | Configuration valid, Search loaded. Real FLAT queries passed |
+| `python -m alembic current`, `python -m alembic check` against the test database | `0004` at head, no drift |
+| `python -m pytest -q` | 117 passed, 116 integration tests deselected |
+| `python -m benchmarks.dataset`, `python -m benchmarks.evaluate "$env:FAQ_EVAL_MODEL"` | 1,120 pairs, 704 strings. Threshold 0.94, held-out precision 43/43, recall 43/192, 0/368 false accepts and 0/112 mandatory hits. No unlabelled accepts |
+| `python -m pytest -q -s -m integration tests/integration/test_semantic.py -k real_held_out --tb=short` | Real CPU + Redis matched 560/560 offline decisions. Query p50/p95/p99 33.81/49.89/65.03 ms |
+| `python -m pytest -q -s -m "integration or not integration" --cov=app --cov-report=term-missing --tb=short` | 233 passed, none skipped, 101.05 s, 95% combined statement and branch coverage. Each of three 100-request bursts produced one MISS and 99 COALESCED |
+
+An additional local ASGI probe used normal lifespan startup, the real snapshot,
+a temporary index prefix and a newly provisioned approved test tenant. The
+README backup questions returned HTTP 200 MISS, EXACT_HIT and SEMANTIC_HIT
+with one fake call. The test tenant and index were removed. The development
+gateway and application database were left unchanged.
+
+The gate applies only to this synthetic catalog. The low recall, small sample
+and correlated phrasing limit confidence. Busy workers skip embedding, and
+cancelled native CPU work can continue occupying the sole slot. The ordinary
+CI path skips the optional replay without model files. No hosted CI, fresh
+Compose gateway build, paid provider validation or sustained load run was
+performed in Phase 3. Next recommended task is review and hosted CI before
+merge, with independent labeling before any workload expansion.
 
 ## Phase 2 correctness review and hardening — 18 December 2026
 
@@ -345,7 +487,8 @@ After dependency changes, regenerate the runtime lock first, then the developmen
 
 ## Benchmark status
 
-No runs performed; all targets in Requirements.md are initial goals. Never report them as achievements.
+The [Phase 3 quality evaluation](SEMANTIC_EVALUATION.md) includes serial local
+latencies. The Phase 6 load and cost benchmarks have not run.
 
 ## Working log template (append after each milestone)
 
