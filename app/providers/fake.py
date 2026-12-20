@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 
 from app.api.schemas import AssistantMessage, ChatRequest, Choice, Usage
-from app.providers.base import Generation, ProviderRejected, ProviderUnavailable
+from app.providers.base import Failure, Generation, ProviderRejected, ProviderUnavailable
 
 
 class FakeProvider:
@@ -22,6 +22,8 @@ class FakeProvider:
             raise TimeoutError
         if self.failure == "rejected":
             raise ProviderRejected
+        if self.failure in Failure:
+            raise ProviderUnavailable(Failure(self.failure))
         if self.failure != "none":
             raise ProviderUnavailable
 

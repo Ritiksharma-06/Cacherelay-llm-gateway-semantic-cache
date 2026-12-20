@@ -16,13 +16,15 @@ from app.cache.exact import (
     LeaseLost,
 )
 from app.cache.identity import CacheKey, cache_key
-from app.core.deadline import remaining
+from app.cache.semantic import Context, Evidence, SemanticCache
+from app.core.deadline import deadline_timeout, remaining
 from app.core.errors import GatewayError
 from app.db.identity import Identity
-from app.providers.base import Generation, Provider
+from app.providers.base import FallbackGeneration, Generation, Provider
 from app.telemetry import CacheObservation
 
-type Generate = Callable[[], Awaitable[Generation]]
+type Recheck = Callable[[], Awaitable[None]]
+type Generate = Callable[[float, Recheck | None], Awaitable[Generation]]
 MAX_ACQUISITIONS = 3
 MAX_POLLS = 1200
 
@@ -34,8 +36,11 @@ def _work_deadline(deadline: float) -> float:
 
 
 class SingleFlight:
-    def __init__(self, cache: ExactCache, route_version: int) -> None:
+    def __init__(
+        self, cache: ExactCache, route_version: int, semantic: SemanticCache | None = None
+    ) -> None:
         self.cache = cache
+        self.semantic = semantic
         self.route_version = route_version
         self.metrics = cache.metrics
         # Per-replica signals only. Never share responses or authorization.
@@ -50,15 +55,19 @@ class SingleFlight:
         deadline: float,
         generate: Generate,
         observation: CacheObservation | None = None,
+        *,
+        semantic: bool = False,
     ) -> tuple[Generation, str]:
         observation = observation or CacheObservation()
+        context = Context(identity, request, provider, self.route_version) if semantic else None
         # Only restart before upstream execution. A failed publication must
         # never turn into a second provider call for this request.
+        key: CacheKey | None = None
         for attempt in range(2):
             try:
                 epochs = await self.cache.snapshot(identity.tenant_id, request.model, deadline)
                 key = cache_key(identity, request, provider, self.route_version, epochs)
-                return await self._elect(key, deadline, generate, observation)
+                return await self._elect(key, deadline, generate, observation, context)
             except GenerationChanged:
                 self.metrics.coordination.labels("invalidated").inc()
             except CoordinationTimeout as exc:
@@ -67,6 +76,10 @@ class SingleFlight:
                 if remaining(deadline) <= self.cache.timeout:
                     raise TimeoutError from None
                 if attempt:
+                    if key is not None and observation.status == "MISS":
+                        winner = await self._last_read(key, deadline)
+                        if winner is not None:
+                            return winner, "COALESCED"
                     break
                 retry = "acquire_recheck" if exc.operation == "acquire" else "read_retry"
                 self.metrics.coordination.labels(retry).inc()
@@ -84,9 +97,27 @@ class SingleFlight:
             raise GatewayError(503, "coordination_busy", "Cache coordination unavailable.")
         self._bypassing.add(scope)
         try:
-            return await generate(), "BYPASS"
+            return await generate(deadline, None), "BYPASS"
         finally:
             self._bypassing.remove(scope)
+
+    async def _last_read(self, key: CacheKey, deadline: float) -> Generation | None:
+        # A timed-out follower may have missed publication. Join a local
+        # poller if present, then validate once without restarting election.
+        current = self._pollers.get(key.fingerprint)
+        if current is not None:
+            async with asyncio.timeout(remaining(deadline)):
+                await current.wait()
+        try:
+            result, lease_ms = await self.cache.lookup(key, deadline)
+        except (CacheUnavailable, GenerationChanged):
+            return None
+        if result is not None:
+            self.metrics.coordination.labels("recovered_publication").inc()
+        elif lease_ms > 0:
+            # The restart budget is spent and a live owner is confirmed.
+            raise GatewayError(503, "coordination_busy", "Cache coordination exhausted.")
+        return result
 
     async def _elect(
         self,
@@ -94,10 +125,12 @@ class SingleFlight:
         deadline: float,
         generate: Generate,
         observation: CacheObservation,
+        context: Context | None,
     ) -> tuple[Generation, str]:
         attempts = 0
         waiting = None
         signal = None
+        evidence = None
         try:
             for poll in range(MAX_POLLS):
                 remaining(deadline)
@@ -112,6 +145,10 @@ class SingleFlight:
                     return result, "COALESCED" if observation.status == "MISS" else "EXACT_HIT"
                 if lease_ms == -1:  # A lease without expiry cannot recover.
                     raise CacheUnavailable
+                if poll == 0 and context is not None and self.semantic is not None:
+                    hit, evidence = await self.semantic.lookup(context, key, deadline)
+                    if hit is not None:
+                        return hit, "SEMANTIC_HIT"
                 if signal is None:
                     current = self._pollers.get(key.fingerprint)
                     if current is not None:
@@ -143,7 +180,7 @@ class SingleFlight:
                                 waiting = None
                             event = "takeover" if poll else "leader"
                             self.metrics.coordination.labels(event).inc()
-                            return await self._lead(key, token, work, generate)
+                            return await self._lead(key, token, work, generate, evidence)
                     except LeaseLost:
                         # Rejoin the bounded poll loop. A successor may already
                         # be generating for this fingerprint.
@@ -168,7 +205,12 @@ class SingleFlight:
                 self.metrics.wait.observe(perf_counter() - waiting)
 
     async def _lead(
-        self, key: CacheKey, token: str, deadline: float, generate: Generate
+        self,
+        key: CacheKey,
+        token: str,
+        deadline: float,
+        generate: Generate,
+        evidence: Evidence | None,
     ) -> tuple[Generation, str]:
         # A previous owner may have published and released between our
         # miss and SET NX. Check again before consuming a provider slot.
@@ -176,14 +218,32 @@ class SingleFlight:
         if hit is not None:
             self.metrics.coordination.labels("double_check_hit").inc()
             return hit, "COALESCED"
-        async with asyncio.timeout(remaining(deadline)):
-            result = await generate()
+
+        async def recheck() -> None:
+            # A retry delay can outlive ownership or an invalidation. Once an
+            # attempt has run, never restart election with a fresh attempt budget.
+            try:
+                cached, _ = await self.cache.lookup(key, deadline, owner=token)
+                if cached is None:
+                    return
+            except (CacheUnavailable, GenerationChanged, LeaseLost):
+                pass
+            self.metrics.coordination.labels("retry_blocked").inc()
+            raise GatewayError(503, "coordination_busy", "Cache coordination unavailable.")
+
+        async with deadline_timeout(deadline):
+            result = await generate(deadline, recheck)
             # Deliver pending cancellation before dispatching an atomic write.
             await asyncio.sleep(0)
             task = asyncio.current_task()
             if task is not None and task.cancelling():
                 raise asyncio.CancelledError
             remaining(deadline)
+        if isinstance(result, FallbackGeneration):
+            self.metrics.cache_events.labels("fallback_skipped").inc()
+            return result, "MISS"
         with suppress(CacheUnavailable):
-            await self.cache.publish(key, token, result, deadline)
+            stored = await self.cache.publish(key, token, result, deadline)
+            if stored and self.semantic is not None and evidence is not None:
+                await self.semantic.publish(key, token, evidence, deadline)
         return result, "MISS"

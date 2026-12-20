@@ -53,6 +53,8 @@ def gateway(fake: FakeProvider) -> Gateway:
         max_inflight_requests=2,
         metrics_token=None,
         cacherelay_openai_api_key=None,
+        model_routes={},
+        breaker_threshold=5,
     )
     return Gateway(settings, auth, AsyncMock(), {"fake-chat": fake}, Metrics(), AsyncMock())
 
@@ -153,7 +155,10 @@ async def test_body_and_cache_bounds(client: AsyncClient, fake: FakeProvider) ->
         assert result.status_code == 400
     denied = await client.post(PATH, headers={"X-Cache-Mode": "exact"}, json=BODY)
     assert denied.status_code == 403
-    for mode in ("semantic", "custom", "off, exact"):
+    assert (
+        await client.post(PATH, headers={"X-Cache-Mode": "semantic"}, json=BODY)
+    ).status_code == 403
+    for mode in ("custom", "off, exact", "semantic, semantic"):
         assert (
             await client.post(PATH, headers={"X-Cache-Mode": mode}, json=BODY)
         ).status_code == 400
@@ -196,8 +201,37 @@ async def test_deadlines(client: AsyncClient, gateway: Gateway, fake: FakeProvid
         )
         assert (await client.post(PATH, json=BODY)).status_code == 504
         assert fake.calls == 2
+        assert (
+            gateway.metrics.registry.get_sample_value(
+                "cacherelay_provider_failures_total",
+                {"provider": "fake", "model": "fake-v1", "category": "timeout"},
+            )
+            == 2
+        )
         fake.latency_ms = 0
         assert (await client.post(PATH, json=BODY)).status_code == 200
+
+
+async def test_enclosing_timer_expiry_counts_as_provider_timeout(
+    client: AsyncClient, gateway: Gateway, fake: FakeProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Simulate the event loop firing a timer before the performance clock
+    # crosses the computed deadline. Cancellation reaches a child task.
+    now = time.perf_counter()
+    monkeypatch.setattr(time, "perf_counter", lambda: now)
+    gateway.settings = gateway.settings.model_copy(update={"request_timeout_seconds": 0.05})
+    breaker = gateway.router.breakers[(fake.name, fake.model)]
+    fake.latency_ms = 10000
+    async with asyncio.timeout(2):
+        assert (await client.post(PATH, json=BODY)).status_code == 504
+    assert fake.calls == 1 and breaker.failures == 1
+    assert (
+        gateway.metrics.registry.get_sample_value(
+            "cacherelay_provider_failures_total",
+            {"provider": "fake", "model": "fake-v1", "category": "timeout"},
+        )
+        == 1
+    )
 
 
 @pytest.mark.parametrize("stage", ["authentication", "admission", "provider"])
@@ -272,6 +306,7 @@ async def test_capacity_and_cancellation(
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
+        assert gateway.router.breakers[(fake.name, fake.model)].failures == 0
         monkeypatch.setattr(fake, "complete", original)
         assert (await client.post(PATH, json=BODY)).status_code == 200
         assert "cacherelay_inflight 0.0" in (await client.get("/metrics")).text

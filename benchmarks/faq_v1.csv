@@ -1,0 +1,1121 @@
+split,area,kind,equivalent,mandatory,seed,query
+tune,reports,paraphrase,1,0,How do I export a report?,What are the steps to export a report?
+tune,reports,paraphrase,1,0,How do I export a report?,How can I download a report?
+tune,reports,paraphrase,1,0,How do I export a report?,Could you explain how to download a report?
+tune,reports,paraphrase,1,0,What are the steps to export a report?,How can I download a report?
+tune,reports,paraphrase,1,0,What are the steps to export a report?,Could you explain how to download a report?
+tune,reports,paraphrase,1,0,How can I download a report?,Could you explain how to download a report?
+tune,reports,paraphrase,1,0,How do I import a report?,What are the steps to import a report?
+tune,reports,paraphrase,1,0,How do I import a report?,How can I upload a report?
+tune,reports,paraphrase,1,0,How do I import a report?,Could you explain how to upload a report?
+tune,reports,paraphrase,1,0,What are the steps to import a report?,How can I upload a report?
+tune,reports,paraphrase,1,0,What are the steps to import a report?,Could you explain how to upload a report?
+tune,reports,paraphrase,1,0,How can I upload a report?,Could you explain how to upload a report?
+tune,reports,objective,0,0,How do I export a report?,How do I import a report?
+tune,reports,objective,0,0,How do I export a report?,What are the steps to import a report?
+tune,reports,objective,0,0,How do I export a report?,How can I upload a report?
+tune,reports,objective,0,0,How do I export a report?,Could you explain how to upload a report?
+tune,reports,objective,0,0,What are the steps to export a report?,How do I import a report?
+tune,reports,objective,0,0,What are the steps to export a report?,What are the steps to import a report?
+tune,reports,objective,0,0,What are the steps to export a report?,How can I upload a report?
+tune,reports,objective,0,0,What are the steps to export a report?,Could you explain how to upload a report?
+tune,reports,objective,0,0,How can I download a report?,How do I import a report?
+tune,reports,objective,0,0,How can I download a report?,What are the steps to import a report?
+tune,reports,objective,0,0,How can I download a report?,How can I upload a report?
+tune,reports,objective,0,0,How can I download a report?,Could you explain how to upload a report?
+tune,reports,objective,0,0,Could you explain how to download a report?,How do I import a report?
+tune,reports,objective,0,0,Could you explain how to download a report?,What are the steps to import a report?
+tune,reports,objective,0,0,Could you explain how to download a report?,How can I upload a report?
+tune,reports,objective,0,0,Could you explain how to download a report?,Could you explain how to upload a report?
+tune,reports,negation,0,1,Can guests export a report?,Can guests not export a report?
+tune,reports,permission,0,1,Can admins export a report?,Can members export a report?
+tune,reports,version,0,1,How do I export a report in v1.2?,How do I export a report in v1.3?
+tune,reports,entity,0,1,How do I export a report in Atlas?,How do I export a report in Beacon?
+tune,reports,number,0,1,Is the quota for reports 10 GB?,Is the quota for reports 100 GB?
+tune,reports,unit,0,1,Is the quota for reports 5 MB?,Is the quota for reports 5 GB?
+tune,reports,name,0,1,Can Alice export a report in the demo?,Can Bob export a report in the demo?
+tune,projects,paraphrase,1,0,How do I archive a project?,What are the steps to archive a project?
+tune,projects,paraphrase,1,0,How do I archive a project?,How can I move a project to the archive?
+tune,projects,paraphrase,1,0,How do I archive a project?,Could you explain how to move a project to the archive?
+tune,projects,paraphrase,1,0,What are the steps to archive a project?,How can I move a project to the archive?
+tune,projects,paraphrase,1,0,What are the steps to archive a project?,Could you explain how to move a project to the archive?
+tune,projects,paraphrase,1,0,How can I move a project to the archive?,Could you explain how to move a project to the archive?
+tune,projects,paraphrase,1,0,How do I restore a project?,What are the steps to restore a project?
+tune,projects,paraphrase,1,0,How do I restore a project?,How can I recover an archived project?
+tune,projects,paraphrase,1,0,How do I restore a project?,Could you explain how to recover an archived project?
+tune,projects,paraphrase,1,0,What are the steps to restore a project?,How can I recover an archived project?
+tune,projects,paraphrase,1,0,What are the steps to restore a project?,Could you explain how to recover an archived project?
+tune,projects,paraphrase,1,0,How can I recover an archived project?,Could you explain how to recover an archived project?
+tune,projects,objective,0,0,How do I archive a project?,How do I restore a project?
+tune,projects,objective,0,0,How do I archive a project?,What are the steps to restore a project?
+tune,projects,objective,0,0,How do I archive a project?,How can I recover an archived project?
+tune,projects,objective,0,0,How do I archive a project?,Could you explain how to recover an archived project?
+tune,projects,objective,0,0,What are the steps to archive a project?,How do I restore a project?
+tune,projects,objective,0,0,What are the steps to archive a project?,What are the steps to restore a project?
+tune,projects,objective,0,0,What are the steps to archive a project?,How can I recover an archived project?
+tune,projects,objective,0,0,What are the steps to archive a project?,Could you explain how to recover an archived project?
+tune,projects,objective,0,0,How can I move a project to the archive?,How do I restore a project?
+tune,projects,objective,0,0,How can I move a project to the archive?,What are the steps to restore a project?
+tune,projects,objective,0,0,How can I move a project to the archive?,How can I recover an archived project?
+tune,projects,objective,0,0,How can I move a project to the archive?,Could you explain how to recover an archived project?
+tune,projects,objective,0,0,Could you explain how to move a project to the archive?,How do I restore a project?
+tune,projects,objective,0,0,Could you explain how to move a project to the archive?,What are the steps to restore a project?
+tune,projects,objective,0,0,Could you explain how to move a project to the archive?,How can I recover an archived project?
+tune,projects,objective,0,0,Could you explain how to move a project to the archive?,Could you explain how to recover an archived project?
+tune,projects,negation,0,1,Can guests archive a project?,Can guests not archive a project?
+tune,projects,permission,0,1,Can admins archive a project?,Can members archive a project?
+tune,projects,version,0,1,How do I archive a project in v1.2?,How do I archive a project in v1.3?
+tune,projects,entity,0,1,How do I archive a project in Atlas?,How do I archive a project in Beacon?
+tune,projects,number,0,1,Is the quota for projects 10 GB?,Is the quota for projects 100 GB?
+tune,projects,unit,0,1,Is the quota for projects 5 MB?,Is the quota for projects 5 GB?
+tune,projects,name,0,1,Can Alice archive a project in the demo?,Can Bob archive a project in the demo?
+tune,alerts,paraphrase,1,0,How do I enable alerts?,What are the steps to enable alerts?
+tune,alerts,paraphrase,1,0,How do I enable alerts?,How can I turn alerts on?
+tune,alerts,paraphrase,1,0,How do I enable alerts?,Could you explain how to turn alerts on?
+tune,alerts,paraphrase,1,0,What are the steps to enable alerts?,How can I turn alerts on?
+tune,alerts,paraphrase,1,0,What are the steps to enable alerts?,Could you explain how to turn alerts on?
+tune,alerts,paraphrase,1,0,How can I turn alerts on?,Could you explain how to turn alerts on?
+tune,alerts,paraphrase,1,0,How do I disable alerts?,What are the steps to disable alerts?
+tune,alerts,paraphrase,1,0,How do I disable alerts?,How can I turn alerts off?
+tune,alerts,paraphrase,1,0,How do I disable alerts?,Could you explain how to turn alerts off?
+tune,alerts,paraphrase,1,0,What are the steps to disable alerts?,How can I turn alerts off?
+tune,alerts,paraphrase,1,0,What are the steps to disable alerts?,Could you explain how to turn alerts off?
+tune,alerts,paraphrase,1,0,How can I turn alerts off?,Could you explain how to turn alerts off?
+tune,alerts,objective,0,0,How do I enable alerts?,How do I disable alerts?
+tune,alerts,objective,0,0,How do I enable alerts?,What are the steps to disable alerts?
+tune,alerts,objective,0,0,How do I enable alerts?,How can I turn alerts off?
+tune,alerts,objective,0,0,How do I enable alerts?,Could you explain how to turn alerts off?
+tune,alerts,objective,0,0,What are the steps to enable alerts?,How do I disable alerts?
+tune,alerts,objective,0,0,What are the steps to enable alerts?,What are the steps to disable alerts?
+tune,alerts,objective,0,0,What are the steps to enable alerts?,How can I turn alerts off?
+tune,alerts,objective,0,0,What are the steps to enable alerts?,Could you explain how to turn alerts off?
+tune,alerts,objective,0,0,How can I turn alerts on?,How do I disable alerts?
+tune,alerts,objective,0,0,How can I turn alerts on?,What are the steps to disable alerts?
+tune,alerts,objective,0,0,How can I turn alerts on?,How can I turn alerts off?
+tune,alerts,objective,0,0,How can I turn alerts on?,Could you explain how to turn alerts off?
+tune,alerts,objective,0,0,Could you explain how to turn alerts on?,How do I disable alerts?
+tune,alerts,objective,0,0,Could you explain how to turn alerts on?,What are the steps to disable alerts?
+tune,alerts,objective,0,0,Could you explain how to turn alerts on?,How can I turn alerts off?
+tune,alerts,objective,0,0,Could you explain how to turn alerts on?,Could you explain how to turn alerts off?
+tune,alerts,negation,0,1,Can guests enable alerts?,Can guests not enable alerts?
+tune,alerts,permission,0,1,Can admins enable alerts?,Can members enable alerts?
+tune,alerts,version,0,1,How do I enable alerts in v1.2?,How do I enable alerts in v1.3?
+tune,alerts,entity,0,1,How do I enable alerts in Atlas?,How do I enable alerts in Beacon?
+tune,alerts,number,0,1,Is the quota for alerts 10 GB?,Is the quota for alerts 100 GB?
+tune,alerts,unit,0,1,Is the quota for alerts 5 MB?,Is the quota for alerts 5 GB?
+tune,alerts,name,0,1,Can Alice enable alerts in the demo?,Can Bob enable alerts in the demo?
+tune,boards,paraphrase,1,0,How do I create a board?,What are the steps to create a board?
+tune,boards,paraphrase,1,0,How do I create a board?,How can I make a new board?
+tune,boards,paraphrase,1,0,How do I create a board?,Could you explain how to make a new board?
+tune,boards,paraphrase,1,0,What are the steps to create a board?,How can I make a new board?
+tune,boards,paraphrase,1,0,What are the steps to create a board?,Could you explain how to make a new board?
+tune,boards,paraphrase,1,0,How can I make a new board?,Could you explain how to make a new board?
+tune,boards,paraphrase,1,0,How do I delete a board?,What are the steps to delete a board?
+tune,boards,paraphrase,1,0,How do I delete a board?,How can I remove a board?
+tune,boards,paraphrase,1,0,How do I delete a board?,Could you explain how to remove a board?
+tune,boards,paraphrase,1,0,What are the steps to delete a board?,How can I remove a board?
+tune,boards,paraphrase,1,0,What are the steps to delete a board?,Could you explain how to remove a board?
+tune,boards,paraphrase,1,0,How can I remove a board?,Could you explain how to remove a board?
+tune,boards,objective,0,0,How do I create a board?,How do I delete a board?
+tune,boards,objective,0,0,How do I create a board?,What are the steps to delete a board?
+tune,boards,objective,0,0,How do I create a board?,How can I remove a board?
+tune,boards,objective,0,0,How do I create a board?,Could you explain how to remove a board?
+tune,boards,objective,0,0,What are the steps to create a board?,How do I delete a board?
+tune,boards,objective,0,0,What are the steps to create a board?,What are the steps to delete a board?
+tune,boards,objective,0,0,What are the steps to create a board?,How can I remove a board?
+tune,boards,objective,0,0,What are the steps to create a board?,Could you explain how to remove a board?
+tune,boards,objective,0,0,How can I make a new board?,How do I delete a board?
+tune,boards,objective,0,0,How can I make a new board?,What are the steps to delete a board?
+tune,boards,objective,0,0,How can I make a new board?,How can I remove a board?
+tune,boards,objective,0,0,How can I make a new board?,Could you explain how to remove a board?
+tune,boards,objective,0,0,Could you explain how to make a new board?,How do I delete a board?
+tune,boards,objective,0,0,Could you explain how to make a new board?,What are the steps to delete a board?
+tune,boards,objective,0,0,Could you explain how to make a new board?,How can I remove a board?
+tune,boards,objective,0,0,Could you explain how to make a new board?,Could you explain how to remove a board?
+tune,boards,negation,0,1,Can guests create a board?,Can guests not create a board?
+tune,boards,permission,0,1,Can admins create a board?,Can members create a board?
+tune,boards,version,0,1,How do I create a board in v1.2?,How do I create a board in v1.3?
+tune,boards,entity,0,1,How do I create a board in Atlas?,How do I create a board in Beacon?
+tune,boards,number,0,1,Is the quota for boards 10 GB?,Is the quota for boards 100 GB?
+tune,boards,unit,0,1,Is the quota for boards 5 MB?,Is the quota for boards 5 GB?
+tune,boards,name,0,1,Can Alice create a board in the demo?,Can Bob create a board in the demo?
+tune,files,paraphrase,1,0,How do I compress a file?,What are the steps to compress a file?
+tune,files,paraphrase,1,0,How do I compress a file?,How can I zip a file?
+tune,files,paraphrase,1,0,How do I compress a file?,Could you explain how to zip a file?
+tune,files,paraphrase,1,0,What are the steps to compress a file?,How can I zip a file?
+tune,files,paraphrase,1,0,What are the steps to compress a file?,Could you explain how to zip a file?
+tune,files,paraphrase,1,0,How can I zip a file?,Could you explain how to zip a file?
+tune,files,paraphrase,1,0,How do I extract a file?,What are the steps to extract a file?
+tune,files,paraphrase,1,0,How do I extract a file?,How can I unzip a file?
+tune,files,paraphrase,1,0,How do I extract a file?,Could you explain how to unzip a file?
+tune,files,paraphrase,1,0,What are the steps to extract a file?,How can I unzip a file?
+tune,files,paraphrase,1,0,What are the steps to extract a file?,Could you explain how to unzip a file?
+tune,files,paraphrase,1,0,How can I unzip a file?,Could you explain how to unzip a file?
+tune,files,objective,0,0,How do I compress a file?,How do I extract a file?
+tune,files,objective,0,0,How do I compress a file?,What are the steps to extract a file?
+tune,files,objective,0,0,How do I compress a file?,How can I unzip a file?
+tune,files,objective,0,0,How do I compress a file?,Could you explain how to unzip a file?
+tune,files,objective,0,0,What are the steps to compress a file?,How do I extract a file?
+tune,files,objective,0,0,What are the steps to compress a file?,What are the steps to extract a file?
+tune,files,objective,0,0,What are the steps to compress a file?,How can I unzip a file?
+tune,files,objective,0,0,What are the steps to compress a file?,Could you explain how to unzip a file?
+tune,files,objective,0,0,How can I zip a file?,How do I extract a file?
+tune,files,objective,0,0,How can I zip a file?,What are the steps to extract a file?
+tune,files,objective,0,0,How can I zip a file?,How can I unzip a file?
+tune,files,objective,0,0,How can I zip a file?,Could you explain how to unzip a file?
+tune,files,objective,0,0,Could you explain how to zip a file?,How do I extract a file?
+tune,files,objective,0,0,Could you explain how to zip a file?,What are the steps to extract a file?
+tune,files,objective,0,0,Could you explain how to zip a file?,How can I unzip a file?
+tune,files,objective,0,0,Could you explain how to zip a file?,Could you explain how to unzip a file?
+tune,files,negation,0,1,Can guests compress a file?,Can guests not compress a file?
+tune,files,permission,0,1,Can admins compress a file?,Can members compress a file?
+tune,files,version,0,1,How do I compress a file in v1.2?,How do I compress a file in v1.3?
+tune,files,entity,0,1,How do I compress a file in Atlas?,How do I compress a file in Beacon?
+tune,files,number,0,1,Is the quota for files 10 GB?,Is the quota for files 100 GB?
+tune,files,unit,0,1,Is the quota for files 5 MB?,Is the quota for files 5 GB?
+tune,files,name,0,1,Can Alice compress a file in the demo?,Can Bob compress a file in the demo?
+tune,teams,paraphrase,1,0,How do I join a team?,What are the steps to join a team?
+tune,teams,paraphrase,1,0,How do I join a team?,How can I become a team member?
+tune,teams,paraphrase,1,0,How do I join a team?,Could you explain how to become a team member?
+tune,teams,paraphrase,1,0,What are the steps to join a team?,How can I become a team member?
+tune,teams,paraphrase,1,0,What are the steps to join a team?,Could you explain how to become a team member?
+tune,teams,paraphrase,1,0,How can I become a team member?,Could you explain how to become a team member?
+tune,teams,paraphrase,1,0,How do I leave a team?,What are the steps to leave a team?
+tune,teams,paraphrase,1,0,How do I leave a team?,How can I quit a team?
+tune,teams,paraphrase,1,0,How do I leave a team?,Could you explain how to quit a team?
+tune,teams,paraphrase,1,0,What are the steps to leave a team?,How can I quit a team?
+tune,teams,paraphrase,1,0,What are the steps to leave a team?,Could you explain how to quit a team?
+tune,teams,paraphrase,1,0,How can I quit a team?,Could you explain how to quit a team?
+tune,teams,objective,0,0,How do I join a team?,How do I leave a team?
+tune,teams,objective,0,0,How do I join a team?,What are the steps to leave a team?
+tune,teams,objective,0,0,How do I join a team?,How can I quit a team?
+tune,teams,objective,0,0,How do I join a team?,Could you explain how to quit a team?
+tune,teams,objective,0,0,What are the steps to join a team?,How do I leave a team?
+tune,teams,objective,0,0,What are the steps to join a team?,What are the steps to leave a team?
+tune,teams,objective,0,0,What are the steps to join a team?,How can I quit a team?
+tune,teams,objective,0,0,What are the steps to join a team?,Could you explain how to quit a team?
+tune,teams,objective,0,0,How can I become a team member?,How do I leave a team?
+tune,teams,objective,0,0,How can I become a team member?,What are the steps to leave a team?
+tune,teams,objective,0,0,How can I become a team member?,How can I quit a team?
+tune,teams,objective,0,0,How can I become a team member?,Could you explain how to quit a team?
+tune,teams,objective,0,0,Could you explain how to become a team member?,How do I leave a team?
+tune,teams,objective,0,0,Could you explain how to become a team member?,What are the steps to leave a team?
+tune,teams,objective,0,0,Could you explain how to become a team member?,How can I quit a team?
+tune,teams,objective,0,0,Could you explain how to become a team member?,Could you explain how to quit a team?
+tune,teams,negation,0,1,Can guests join a team?,Can guests not join a team?
+tune,teams,permission,0,1,Can admins join a team?,Can members join a team?
+tune,teams,version,0,1,How do I join a team in v1.2?,How do I join a team in v1.3?
+tune,teams,entity,0,1,How do I join a team in Atlas?,How do I join a team in Beacon?
+tune,teams,number,0,1,Is the quota for teams 10 GB?,Is the quota for teams 100 GB?
+tune,teams,unit,0,1,Is the quota for teams 5 MB?,Is the quota for teams 5 GB?
+tune,teams,name,0,1,Can Alice join a team in the demo?,Can Bob join a team in the demo?
+tune,messages,paraphrase,1,0,How do I pin a message?,What are the steps to pin a message?
+tune,messages,paraphrase,1,0,How do I pin a message?,How can I stick a message to the top?
+tune,messages,paraphrase,1,0,How do I pin a message?,Could you explain how to stick a message to the top?
+tune,messages,paraphrase,1,0,What are the steps to pin a message?,How can I stick a message to the top?
+tune,messages,paraphrase,1,0,What are the steps to pin a message?,Could you explain how to stick a message to the top?
+tune,messages,paraphrase,1,0,How can I stick a message to the top?,Could you explain how to stick a message to the top?
+tune,messages,paraphrase,1,0,How do I unpin a message?,What are the steps to unpin a message?
+tune,messages,paraphrase,1,0,How do I unpin a message?,How can I remove a message pin?
+tune,messages,paraphrase,1,0,How do I unpin a message?,Could you explain how to remove a message pin?
+tune,messages,paraphrase,1,0,What are the steps to unpin a message?,How can I remove a message pin?
+tune,messages,paraphrase,1,0,What are the steps to unpin a message?,Could you explain how to remove a message pin?
+tune,messages,paraphrase,1,0,How can I remove a message pin?,Could you explain how to remove a message pin?
+tune,messages,objective,0,0,How do I pin a message?,How do I unpin a message?
+tune,messages,objective,0,0,How do I pin a message?,What are the steps to unpin a message?
+tune,messages,objective,0,0,How do I pin a message?,How can I remove a message pin?
+tune,messages,objective,0,0,How do I pin a message?,Could you explain how to remove a message pin?
+tune,messages,objective,0,0,What are the steps to pin a message?,How do I unpin a message?
+tune,messages,objective,0,0,What are the steps to pin a message?,What are the steps to unpin a message?
+tune,messages,objective,0,0,What are the steps to pin a message?,How can I remove a message pin?
+tune,messages,objective,0,0,What are the steps to pin a message?,Could you explain how to remove a message pin?
+tune,messages,objective,0,0,How can I stick a message to the top?,How do I unpin a message?
+tune,messages,objective,0,0,How can I stick a message to the top?,What are the steps to unpin a message?
+tune,messages,objective,0,0,How can I stick a message to the top?,How can I remove a message pin?
+tune,messages,objective,0,0,How can I stick a message to the top?,Could you explain how to remove a message pin?
+tune,messages,objective,0,0,Could you explain how to stick a message to the top?,How do I unpin a message?
+tune,messages,objective,0,0,Could you explain how to stick a message to the top?,What are the steps to unpin a message?
+tune,messages,objective,0,0,Could you explain how to stick a message to the top?,How can I remove a message pin?
+tune,messages,objective,0,0,Could you explain how to stick a message to the top?,Could you explain how to remove a message pin?
+tune,messages,negation,0,1,Can guests pin a message?,Can guests not pin a message?
+tune,messages,permission,0,1,Can admins pin a message?,Can members pin a message?
+tune,messages,version,0,1,How do I pin a message in v1.2?,How do I pin a message in v1.3?
+tune,messages,entity,0,1,How do I pin a message in Atlas?,How do I pin a message in Beacon?
+tune,messages,number,0,1,Is the quota for messages 10 GB?,Is the quota for messages 100 GB?
+tune,messages,unit,0,1,Is the quota for messages 5 MB?,Is the quota for messages 5 GB?
+tune,messages,name,0,1,Can Alice pin a message in the demo?,Can Bob pin a message in the demo?
+tune,charts,paraphrase,1,0,How do I copy a chart?,What are the steps to copy a chart?
+tune,charts,paraphrase,1,0,How do I copy a chart?,How can I duplicate a chart?
+tune,charts,paraphrase,1,0,How do I copy a chart?,Could you explain how to duplicate a chart?
+tune,charts,paraphrase,1,0,What are the steps to copy a chart?,How can I duplicate a chart?
+tune,charts,paraphrase,1,0,What are the steps to copy a chart?,Could you explain how to duplicate a chart?
+tune,charts,paraphrase,1,0,How can I duplicate a chart?,Could you explain how to duplicate a chart?
+tune,charts,paraphrase,1,0,How do I move a chart?,What are the steps to move a chart?
+tune,charts,paraphrase,1,0,How do I move a chart?,How can I relocate a chart?
+tune,charts,paraphrase,1,0,How do I move a chart?,Could you explain how to relocate a chart?
+tune,charts,paraphrase,1,0,What are the steps to move a chart?,How can I relocate a chart?
+tune,charts,paraphrase,1,0,What are the steps to move a chart?,Could you explain how to relocate a chart?
+tune,charts,paraphrase,1,0,How can I relocate a chart?,Could you explain how to relocate a chart?
+tune,charts,objective,0,0,How do I copy a chart?,How do I move a chart?
+tune,charts,objective,0,0,How do I copy a chart?,What are the steps to move a chart?
+tune,charts,objective,0,0,How do I copy a chart?,How can I relocate a chart?
+tune,charts,objective,0,0,How do I copy a chart?,Could you explain how to relocate a chart?
+tune,charts,objective,0,0,What are the steps to copy a chart?,How do I move a chart?
+tune,charts,objective,0,0,What are the steps to copy a chart?,What are the steps to move a chart?
+tune,charts,objective,0,0,What are the steps to copy a chart?,How can I relocate a chart?
+tune,charts,objective,0,0,What are the steps to copy a chart?,Could you explain how to relocate a chart?
+tune,charts,objective,0,0,How can I duplicate a chart?,How do I move a chart?
+tune,charts,objective,0,0,How can I duplicate a chart?,What are the steps to move a chart?
+tune,charts,objective,0,0,How can I duplicate a chart?,How can I relocate a chart?
+tune,charts,objective,0,0,How can I duplicate a chart?,Could you explain how to relocate a chart?
+tune,charts,objective,0,0,Could you explain how to duplicate a chart?,How do I move a chart?
+tune,charts,objective,0,0,Could you explain how to duplicate a chart?,What are the steps to move a chart?
+tune,charts,objective,0,0,Could you explain how to duplicate a chart?,How can I relocate a chart?
+tune,charts,objective,0,0,Could you explain how to duplicate a chart?,Could you explain how to relocate a chart?
+tune,charts,negation,0,1,Can guests copy a chart?,Can guests not copy a chart?
+tune,charts,permission,0,1,Can admins copy a chart?,Can members copy a chart?
+tune,charts,version,0,1,How do I copy a chart in v1.2?,How do I copy a chart in v1.3?
+tune,charts,entity,0,1,How do I copy a chart in Atlas?,How do I copy a chart in Beacon?
+tune,charts,number,0,1,Is the quota for charts 10 GB?,Is the quota for charts 100 GB?
+tune,charts,unit,0,1,Is the quota for charts 5 MB?,Is the quota for charts 5 GB?
+tune,charts,name,0,1,Can Alice copy a chart in the demo?,Can Bob copy a chart in the demo?
+tune,tickets,paraphrase,1,0,How do I close a ticket?,What are the steps to close a ticket?
+tune,tickets,paraphrase,1,0,How do I close a ticket?,How can I mark a ticket closed?
+tune,tickets,paraphrase,1,0,How do I close a ticket?,Could you explain how to mark a ticket closed?
+tune,tickets,paraphrase,1,0,What are the steps to close a ticket?,How can I mark a ticket closed?
+tune,tickets,paraphrase,1,0,What are the steps to close a ticket?,Could you explain how to mark a ticket closed?
+tune,tickets,paraphrase,1,0,How can I mark a ticket closed?,Could you explain how to mark a ticket closed?
+tune,tickets,paraphrase,1,0,How do I reopen a ticket?,What are the steps to reopen a ticket?
+tune,tickets,paraphrase,1,0,How do I reopen a ticket?,How can I open a closed ticket again?
+tune,tickets,paraphrase,1,0,How do I reopen a ticket?,Could you explain how to open a closed ticket again?
+tune,tickets,paraphrase,1,0,What are the steps to reopen a ticket?,How can I open a closed ticket again?
+tune,tickets,paraphrase,1,0,What are the steps to reopen a ticket?,Could you explain how to open a closed ticket again?
+tune,tickets,paraphrase,1,0,How can I open a closed ticket again?,Could you explain how to open a closed ticket again?
+tune,tickets,objective,0,0,How do I close a ticket?,How do I reopen a ticket?
+tune,tickets,objective,0,0,How do I close a ticket?,What are the steps to reopen a ticket?
+tune,tickets,objective,0,0,How do I close a ticket?,How can I open a closed ticket again?
+tune,tickets,objective,0,0,How do I close a ticket?,Could you explain how to open a closed ticket again?
+tune,tickets,objective,0,0,What are the steps to close a ticket?,How do I reopen a ticket?
+tune,tickets,objective,0,0,What are the steps to close a ticket?,What are the steps to reopen a ticket?
+tune,tickets,objective,0,0,What are the steps to close a ticket?,How can I open a closed ticket again?
+tune,tickets,objective,0,0,What are the steps to close a ticket?,Could you explain how to open a closed ticket again?
+tune,tickets,objective,0,0,How can I mark a ticket closed?,How do I reopen a ticket?
+tune,tickets,objective,0,0,How can I mark a ticket closed?,What are the steps to reopen a ticket?
+tune,tickets,objective,0,0,How can I mark a ticket closed?,How can I open a closed ticket again?
+tune,tickets,objective,0,0,How can I mark a ticket closed?,Could you explain how to open a closed ticket again?
+tune,tickets,objective,0,0,Could you explain how to mark a ticket closed?,How do I reopen a ticket?
+tune,tickets,objective,0,0,Could you explain how to mark a ticket closed?,What are the steps to reopen a ticket?
+tune,tickets,objective,0,0,Could you explain how to mark a ticket closed?,How can I open a closed ticket again?
+tune,tickets,objective,0,0,Could you explain how to mark a ticket closed?,Could you explain how to open a closed ticket again?
+tune,tickets,negation,0,1,Can guests close a ticket?,Can guests not close a ticket?
+tune,tickets,permission,0,1,Can admins close a ticket?,Can members close a ticket?
+tune,tickets,version,0,1,How do I close a ticket in v1.2?,How do I close a ticket in v1.3?
+tune,tickets,entity,0,1,How do I close a ticket in Atlas?,How do I close a ticket in Beacon?
+tune,tickets,number,0,1,Is the quota for tickets 10 GB?,Is the quota for tickets 100 GB?
+tune,tickets,unit,0,1,Is the quota for tickets 5 MB?,Is the quota for tickets 5 GB?
+tune,tickets,name,0,1,Can Alice close a ticket in the demo?,Can Bob close a ticket in the demo?
+tune,templates,paraphrase,1,0,How do I rename a template?,What are the steps to rename a template?
+tune,templates,paraphrase,1,0,How do I rename a template?,How can I change a template name?
+tune,templates,paraphrase,1,0,How do I rename a template?,Could you explain how to change a template name?
+tune,templates,paraphrase,1,0,What are the steps to rename a template?,How can I change a template name?
+tune,templates,paraphrase,1,0,What are the steps to rename a template?,Could you explain how to change a template name?
+tune,templates,paraphrase,1,0,How can I change a template name?,Could you explain how to change a template name?
+tune,templates,paraphrase,1,0,How do I edit template content?,What are the steps to edit template content?
+tune,templates,paraphrase,1,0,How do I edit template content?,How can I modify the contents of a template?
+tune,templates,paraphrase,1,0,How do I edit template content?,Could you explain how to modify the contents of a template?
+tune,templates,paraphrase,1,0,What are the steps to edit template content?,How can I modify the contents of a template?
+tune,templates,paraphrase,1,0,What are the steps to edit template content?,Could you explain how to modify the contents of a template?
+tune,templates,paraphrase,1,0,How can I modify the contents of a template?,Could you explain how to modify the contents of a template?
+tune,templates,objective,0,0,How do I rename a template?,How do I edit template content?
+tune,templates,objective,0,0,How do I rename a template?,What are the steps to edit template content?
+tune,templates,objective,0,0,How do I rename a template?,How can I modify the contents of a template?
+tune,templates,objective,0,0,How do I rename a template?,Could you explain how to modify the contents of a template?
+tune,templates,objective,0,0,What are the steps to rename a template?,How do I edit template content?
+tune,templates,objective,0,0,What are the steps to rename a template?,What are the steps to edit template content?
+tune,templates,objective,0,0,What are the steps to rename a template?,How can I modify the contents of a template?
+tune,templates,objective,0,0,What are the steps to rename a template?,Could you explain how to modify the contents of a template?
+tune,templates,objective,0,0,How can I change a template name?,How do I edit template content?
+tune,templates,objective,0,0,How can I change a template name?,What are the steps to edit template content?
+tune,templates,objective,0,0,How can I change a template name?,How can I modify the contents of a template?
+tune,templates,objective,0,0,How can I change a template name?,Could you explain how to modify the contents of a template?
+tune,templates,objective,0,0,Could you explain how to change a template name?,How do I edit template content?
+tune,templates,objective,0,0,Could you explain how to change a template name?,What are the steps to edit template content?
+tune,templates,objective,0,0,Could you explain how to change a template name?,How can I modify the contents of a template?
+tune,templates,objective,0,0,Could you explain how to change a template name?,Could you explain how to modify the contents of a template?
+tune,templates,negation,0,1,Can guests rename a template?,Can guests not rename a template?
+tune,templates,permission,0,1,Can admins rename a template?,Can members rename a template?
+tune,templates,version,0,1,How do I rename a template in v1.2?,How do I rename a template in v1.3?
+tune,templates,entity,0,1,How do I rename a template in Atlas?,How do I rename a template in Beacon?
+tune,templates,number,0,1,Is the quota for templates 10 GB?,Is the quota for templates 100 GB?
+tune,templates,unit,0,1,Is the quota for templates 5 MB?,Is the quota for templates 5 GB?
+tune,templates,name,0,1,Can Alice rename a template in the demo?,Can Bob rename a template in the demo?
+tune,folders,paraphrase,1,0,How do I lock a folder?,What are the steps to lock a folder?
+tune,folders,paraphrase,1,0,How do I lock a folder?,How can I apply a folder lock?
+tune,folders,paraphrase,1,0,How do I lock a folder?,Could you explain how to apply a folder lock?
+tune,folders,paraphrase,1,0,What are the steps to lock a folder?,How can I apply a folder lock?
+tune,folders,paraphrase,1,0,What are the steps to lock a folder?,Could you explain how to apply a folder lock?
+tune,folders,paraphrase,1,0,How can I apply a folder lock?,Could you explain how to apply a folder lock?
+tune,folders,paraphrase,1,0,How do I unlock a folder?,What are the steps to unlock a folder?
+tune,folders,paraphrase,1,0,How do I unlock a folder?,How can I remove a folder lock?
+tune,folders,paraphrase,1,0,How do I unlock a folder?,Could you explain how to remove a folder lock?
+tune,folders,paraphrase,1,0,What are the steps to unlock a folder?,How can I remove a folder lock?
+tune,folders,paraphrase,1,0,What are the steps to unlock a folder?,Could you explain how to remove a folder lock?
+tune,folders,paraphrase,1,0,How can I remove a folder lock?,Could you explain how to remove a folder lock?
+tune,folders,objective,0,0,How do I lock a folder?,How do I unlock a folder?
+tune,folders,objective,0,0,How do I lock a folder?,What are the steps to unlock a folder?
+tune,folders,objective,0,0,How do I lock a folder?,How can I remove a folder lock?
+tune,folders,objective,0,0,How do I lock a folder?,Could you explain how to remove a folder lock?
+tune,folders,objective,0,0,What are the steps to lock a folder?,How do I unlock a folder?
+tune,folders,objective,0,0,What are the steps to lock a folder?,What are the steps to unlock a folder?
+tune,folders,objective,0,0,What are the steps to lock a folder?,How can I remove a folder lock?
+tune,folders,objective,0,0,What are the steps to lock a folder?,Could you explain how to remove a folder lock?
+tune,folders,objective,0,0,How can I apply a folder lock?,How do I unlock a folder?
+tune,folders,objective,0,0,How can I apply a folder lock?,What are the steps to unlock a folder?
+tune,folders,objective,0,0,How can I apply a folder lock?,How can I remove a folder lock?
+tune,folders,objective,0,0,How can I apply a folder lock?,Could you explain how to remove a folder lock?
+tune,folders,objective,0,0,Could you explain how to apply a folder lock?,How do I unlock a folder?
+tune,folders,objective,0,0,Could you explain how to apply a folder lock?,What are the steps to unlock a folder?
+tune,folders,objective,0,0,Could you explain how to apply a folder lock?,How can I remove a folder lock?
+tune,folders,objective,0,0,Could you explain how to apply a folder lock?,Could you explain how to remove a folder lock?
+tune,folders,negation,0,1,Can guests lock a folder?,Can guests not lock a folder?
+tune,folders,permission,0,1,Can admins lock a folder?,Can members lock a folder?
+tune,folders,version,0,1,How do I lock a folder in v1.2?,How do I lock a folder in v1.3?
+tune,folders,entity,0,1,How do I lock a folder in Atlas?,How do I lock a folder in Beacon?
+tune,folders,number,0,1,Is the quota for folders 10 GB?,Is the quota for folders 100 GB?
+tune,folders,unit,0,1,Is the quota for folders 5 MB?,Is the quota for folders 5 GB?
+tune,folders,name,0,1,Can Alice lock a folder in the demo?,Can Bob lock a folder in the demo?
+tune,contacts,paraphrase,1,0,How do I block a contact?,What are the steps to block a contact?
+tune,contacts,paraphrase,1,0,How do I block a contact?,How can I add a contact to the block list?
+tune,contacts,paraphrase,1,0,How do I block a contact?,Could you explain how to add a contact to the block list?
+tune,contacts,paraphrase,1,0,What are the steps to block a contact?,How can I add a contact to the block list?
+tune,contacts,paraphrase,1,0,What are the steps to block a contact?,Could you explain how to add a contact to the block list?
+tune,contacts,paraphrase,1,0,How can I add a contact to the block list?,Could you explain how to add a contact to the block list?
+tune,contacts,paraphrase,1,0,How do I unblock a contact?,What are the steps to unblock a contact?
+tune,contacts,paraphrase,1,0,How do I unblock a contact?,How can I remove a contact from the block list?
+tune,contacts,paraphrase,1,0,How do I unblock a contact?,Could you explain how to remove a contact from the block list?
+tune,contacts,paraphrase,1,0,What are the steps to unblock a contact?,How can I remove a contact from the block list?
+tune,contacts,paraphrase,1,0,What are the steps to unblock a contact?,Could you explain how to remove a contact from the block list?
+tune,contacts,paraphrase,1,0,How can I remove a contact from the block list?,Could you explain how to remove a contact from the block list?
+tune,contacts,objective,0,0,How do I block a contact?,How do I unblock a contact?
+tune,contacts,objective,0,0,How do I block a contact?,What are the steps to unblock a contact?
+tune,contacts,objective,0,0,How do I block a contact?,How can I remove a contact from the block list?
+tune,contacts,objective,0,0,How do I block a contact?,Could you explain how to remove a contact from the block list?
+tune,contacts,objective,0,0,What are the steps to block a contact?,How do I unblock a contact?
+tune,contacts,objective,0,0,What are the steps to block a contact?,What are the steps to unblock a contact?
+tune,contacts,objective,0,0,What are the steps to block a contact?,How can I remove a contact from the block list?
+tune,contacts,objective,0,0,What are the steps to block a contact?,Could you explain how to remove a contact from the block list?
+tune,contacts,objective,0,0,How can I add a contact to the block list?,How do I unblock a contact?
+tune,contacts,objective,0,0,How can I add a contact to the block list?,What are the steps to unblock a contact?
+tune,contacts,objective,0,0,How can I add a contact to the block list?,How can I remove a contact from the block list?
+tune,contacts,objective,0,0,How can I add a contact to the block list?,Could you explain how to remove a contact from the block list?
+tune,contacts,objective,0,0,Could you explain how to add a contact to the block list?,How do I unblock a contact?
+tune,contacts,objective,0,0,Could you explain how to add a contact to the block list?,What are the steps to unblock a contact?
+tune,contacts,objective,0,0,Could you explain how to add a contact to the block list?,How can I remove a contact from the block list?
+tune,contacts,objective,0,0,Could you explain how to add a contact to the block list?,Could you explain how to remove a contact from the block list?
+tune,contacts,negation,0,1,Can guests block a contact?,Can guests not block a contact?
+tune,contacts,permission,0,1,Can admins block a contact?,Can members block a contact?
+tune,contacts,version,0,1,How do I block a contact in v1.2?,How do I block a contact in v1.3?
+tune,contacts,entity,0,1,How do I block a contact in Atlas?,How do I block a contact in Beacon?
+tune,contacts,number,0,1,Is the quota for contacts 10 GB?,Is the quota for contacts 100 GB?
+tune,contacts,unit,0,1,Is the quota for contacts 5 MB?,Is the quota for contacts 5 GB?
+tune,contacts,name,0,1,Can Alice block a contact in the demo?,Can Bob block a contact in the demo?
+tune,comments,paraphrase,1,0,How do I hide a comment?,What are the steps to hide a comment?
+tune,comments,paraphrase,1,0,How do I hide a comment?,How can I conceal a comment?
+tune,comments,paraphrase,1,0,How do I hide a comment?,Could you explain how to conceal a comment?
+tune,comments,paraphrase,1,0,What are the steps to hide a comment?,How can I conceal a comment?
+tune,comments,paraphrase,1,0,What are the steps to hide a comment?,Could you explain how to conceal a comment?
+tune,comments,paraphrase,1,0,How can I conceal a comment?,Could you explain how to conceal a comment?
+tune,comments,paraphrase,1,0,How do I show a hidden comment?,What are the steps to show a hidden comment?
+tune,comments,paraphrase,1,0,How do I show a hidden comment?,How can I unhide a comment?
+tune,comments,paraphrase,1,0,How do I show a hidden comment?,Could you explain how to unhide a comment?
+tune,comments,paraphrase,1,0,What are the steps to show a hidden comment?,How can I unhide a comment?
+tune,comments,paraphrase,1,0,What are the steps to show a hidden comment?,Could you explain how to unhide a comment?
+tune,comments,paraphrase,1,0,How can I unhide a comment?,Could you explain how to unhide a comment?
+tune,comments,objective,0,0,How do I hide a comment?,How do I show a hidden comment?
+tune,comments,objective,0,0,How do I hide a comment?,What are the steps to show a hidden comment?
+tune,comments,objective,0,0,How do I hide a comment?,How can I unhide a comment?
+tune,comments,objective,0,0,How do I hide a comment?,Could you explain how to unhide a comment?
+tune,comments,objective,0,0,What are the steps to hide a comment?,How do I show a hidden comment?
+tune,comments,objective,0,0,What are the steps to hide a comment?,What are the steps to show a hidden comment?
+tune,comments,objective,0,0,What are the steps to hide a comment?,How can I unhide a comment?
+tune,comments,objective,0,0,What are the steps to hide a comment?,Could you explain how to unhide a comment?
+tune,comments,objective,0,0,How can I conceal a comment?,How do I show a hidden comment?
+tune,comments,objective,0,0,How can I conceal a comment?,What are the steps to show a hidden comment?
+tune,comments,objective,0,0,How can I conceal a comment?,How can I unhide a comment?
+tune,comments,objective,0,0,How can I conceal a comment?,Could you explain how to unhide a comment?
+tune,comments,objective,0,0,Could you explain how to conceal a comment?,How do I show a hidden comment?
+tune,comments,objective,0,0,Could you explain how to conceal a comment?,What are the steps to show a hidden comment?
+tune,comments,objective,0,0,Could you explain how to conceal a comment?,How can I unhide a comment?
+tune,comments,objective,0,0,Could you explain how to conceal a comment?,Could you explain how to unhide a comment?
+tune,comments,negation,0,1,Can guests hide a comment?,Can guests not hide a comment?
+tune,comments,permission,0,1,Can admins hide a comment?,Can members hide a comment?
+tune,comments,version,0,1,How do I hide a comment in v1.2?,How do I hide a comment in v1.3?
+tune,comments,entity,0,1,How do I hide a comment in Atlas?,How do I hide a comment in Beacon?
+tune,comments,number,0,1,Is the quota for comments 10 GB?,Is the quota for comments 100 GB?
+tune,comments,unit,0,1,Is the quota for comments 5 MB?,Is the quota for comments 5 GB?
+tune,comments,name,0,1,Can Alice hide a comment in the demo?,Can Bob hide a comment in the demo?
+tune,invoices,paraphrase,1,0,How do I print an invoice?,What are the steps to print an invoice?
+tune,invoices,paraphrase,1,0,How do I print an invoice?,How can I send an invoice to a printer?
+tune,invoices,paraphrase,1,0,How do I print an invoice?,Could you explain how to send an invoice to a printer?
+tune,invoices,paraphrase,1,0,What are the steps to print an invoice?,How can I send an invoice to a printer?
+tune,invoices,paraphrase,1,0,What are the steps to print an invoice?,Could you explain how to send an invoice to a printer?
+tune,invoices,paraphrase,1,0,How can I send an invoice to a printer?,Could you explain how to send an invoice to a printer?
+tune,invoices,paraphrase,1,0,How do I email an invoice?,What are the steps to email an invoice?
+tune,invoices,paraphrase,1,0,How do I email an invoice?,How can I send an invoice by email?
+tune,invoices,paraphrase,1,0,How do I email an invoice?,Could you explain how to send an invoice by email?
+tune,invoices,paraphrase,1,0,What are the steps to email an invoice?,How can I send an invoice by email?
+tune,invoices,paraphrase,1,0,What are the steps to email an invoice?,Could you explain how to send an invoice by email?
+tune,invoices,paraphrase,1,0,How can I send an invoice by email?,Could you explain how to send an invoice by email?
+tune,invoices,objective,0,0,How do I print an invoice?,How do I email an invoice?
+tune,invoices,objective,0,0,How do I print an invoice?,What are the steps to email an invoice?
+tune,invoices,objective,0,0,How do I print an invoice?,How can I send an invoice by email?
+tune,invoices,objective,0,0,How do I print an invoice?,Could you explain how to send an invoice by email?
+tune,invoices,objective,0,0,What are the steps to print an invoice?,How do I email an invoice?
+tune,invoices,objective,0,0,What are the steps to print an invoice?,What are the steps to email an invoice?
+tune,invoices,objective,0,0,What are the steps to print an invoice?,How can I send an invoice by email?
+tune,invoices,objective,0,0,What are the steps to print an invoice?,Could you explain how to send an invoice by email?
+tune,invoices,objective,0,0,How can I send an invoice to a printer?,How do I email an invoice?
+tune,invoices,objective,0,0,How can I send an invoice to a printer?,What are the steps to email an invoice?
+tune,invoices,objective,0,0,How can I send an invoice to a printer?,How can I send an invoice by email?
+tune,invoices,objective,0,0,How can I send an invoice to a printer?,Could you explain how to send an invoice by email?
+tune,invoices,objective,0,0,Could you explain how to send an invoice to a printer?,How do I email an invoice?
+tune,invoices,objective,0,0,Could you explain how to send an invoice to a printer?,What are the steps to email an invoice?
+tune,invoices,objective,0,0,Could you explain how to send an invoice to a printer?,How can I send an invoice by email?
+tune,invoices,objective,0,0,Could you explain how to send an invoice to a printer?,Could you explain how to send an invoice by email?
+tune,invoices,negation,0,1,Can guests print an invoice?,Can guests not print an invoice?
+tune,invoices,permission,0,1,Can admins print an invoice?,Can members print an invoice?
+tune,invoices,version,0,1,How do I print an invoice in v1.2?,How do I print an invoice in v1.3?
+tune,invoices,entity,0,1,How do I print an invoice in Atlas?,How do I print an invoice in Beacon?
+tune,invoices,number,0,1,Is the quota for invoices 10 GB?,Is the quota for invoices 100 GB?
+tune,invoices,unit,0,1,Is the quota for invoices 5 MB?,Is the quota for invoices 5 GB?
+tune,invoices,name,0,1,Can Alice print an invoice in the demo?,Can Bob print an invoice in the demo?
+tune,events,paraphrase,1,0,How do I schedule an event?,What are the steps to schedule an event?
+tune,events,paraphrase,1,0,How do I schedule an event?,How can I set up an event?
+tune,events,paraphrase,1,0,How do I schedule an event?,Could you explain how to set up an event?
+tune,events,paraphrase,1,0,What are the steps to schedule an event?,How can I set up an event?
+tune,events,paraphrase,1,0,What are the steps to schedule an event?,Could you explain how to set up an event?
+tune,events,paraphrase,1,0,How can I set up an event?,Could you explain how to set up an event?
+tune,events,paraphrase,1,0,How do I cancel an event?,What are the steps to cancel an event?
+tune,events,paraphrase,1,0,How do I cancel an event?,How can I call off an event?
+tune,events,paraphrase,1,0,How do I cancel an event?,Could you explain how to call off an event?
+tune,events,paraphrase,1,0,What are the steps to cancel an event?,How can I call off an event?
+tune,events,paraphrase,1,0,What are the steps to cancel an event?,Could you explain how to call off an event?
+tune,events,paraphrase,1,0,How can I call off an event?,Could you explain how to call off an event?
+tune,events,objective,0,0,How do I schedule an event?,How do I cancel an event?
+tune,events,objective,0,0,How do I schedule an event?,What are the steps to cancel an event?
+tune,events,objective,0,0,How do I schedule an event?,How can I call off an event?
+tune,events,objective,0,0,How do I schedule an event?,Could you explain how to call off an event?
+tune,events,objective,0,0,What are the steps to schedule an event?,How do I cancel an event?
+tune,events,objective,0,0,What are the steps to schedule an event?,What are the steps to cancel an event?
+tune,events,objective,0,0,What are the steps to schedule an event?,How can I call off an event?
+tune,events,objective,0,0,What are the steps to schedule an event?,Could you explain how to call off an event?
+tune,events,objective,0,0,How can I set up an event?,How do I cancel an event?
+tune,events,objective,0,0,How can I set up an event?,What are the steps to cancel an event?
+tune,events,objective,0,0,How can I set up an event?,How can I call off an event?
+tune,events,objective,0,0,How can I set up an event?,Could you explain how to call off an event?
+tune,events,objective,0,0,Could you explain how to set up an event?,How do I cancel an event?
+tune,events,objective,0,0,Could you explain how to set up an event?,What are the steps to cancel an event?
+tune,events,objective,0,0,Could you explain how to set up an event?,How can I call off an event?
+tune,events,objective,0,0,Could you explain how to set up an event?,Could you explain how to call off an event?
+tune,events,negation,0,1,Can guests schedule an event?,Can guests not schedule an event?
+tune,events,permission,0,1,Can admins schedule an event?,Can members schedule an event?
+tune,events,version,0,1,How do I schedule an event in v1.2?,How do I schedule an event in v1.3?
+tune,events,entity,0,1,How do I schedule an event in Atlas?,How do I schedule an event in Beacon?
+tune,events,number,0,1,Is the quota for events 10 GB?,Is the quota for events 100 GB?
+tune,events,unit,0,1,Is the quota for events 5 MB?,Is the quota for events 5 GB?
+tune,events,name,0,1,Can Alice schedule an event in the demo?,Can Bob schedule an event in the demo?
+tune,notes,paraphrase,1,0,How do I share a note?,What are the steps to share a note?
+tune,notes,paraphrase,1,0,How do I share a note?,How can I grant access to a note?
+tune,notes,paraphrase,1,0,How do I share a note?,Could you explain how to grant access to a note?
+tune,notes,paraphrase,1,0,What are the steps to share a note?,How can I grant access to a note?
+tune,notes,paraphrase,1,0,What are the steps to share a note?,Could you explain how to grant access to a note?
+tune,notes,paraphrase,1,0,How can I grant access to a note?,Could you explain how to grant access to a note?
+tune,notes,paraphrase,1,0,How do I stop sharing a note?,What are the steps to stop sharing a note?
+tune,notes,paraphrase,1,0,How do I stop sharing a note?,How can I revoke access to a note?
+tune,notes,paraphrase,1,0,How do I stop sharing a note?,Could you explain how to revoke access to a note?
+tune,notes,paraphrase,1,0,What are the steps to stop sharing a note?,How can I revoke access to a note?
+tune,notes,paraphrase,1,0,What are the steps to stop sharing a note?,Could you explain how to revoke access to a note?
+tune,notes,paraphrase,1,0,How can I revoke access to a note?,Could you explain how to revoke access to a note?
+tune,notes,objective,0,0,How do I share a note?,How do I stop sharing a note?
+tune,notes,objective,0,0,How do I share a note?,What are the steps to stop sharing a note?
+tune,notes,objective,0,0,How do I share a note?,How can I revoke access to a note?
+tune,notes,objective,0,0,How do I share a note?,Could you explain how to revoke access to a note?
+tune,notes,objective,0,0,What are the steps to share a note?,How do I stop sharing a note?
+tune,notes,objective,0,0,What are the steps to share a note?,What are the steps to stop sharing a note?
+tune,notes,objective,0,0,What are the steps to share a note?,How can I revoke access to a note?
+tune,notes,objective,0,0,What are the steps to share a note?,Could you explain how to revoke access to a note?
+tune,notes,objective,0,0,How can I grant access to a note?,How do I stop sharing a note?
+tune,notes,objective,0,0,How can I grant access to a note?,What are the steps to stop sharing a note?
+tune,notes,objective,0,0,How can I grant access to a note?,How can I revoke access to a note?
+tune,notes,objective,0,0,How can I grant access to a note?,Could you explain how to revoke access to a note?
+tune,notes,objective,0,0,Could you explain how to grant access to a note?,How do I stop sharing a note?
+tune,notes,objective,0,0,Could you explain how to grant access to a note?,What are the steps to stop sharing a note?
+tune,notes,objective,0,0,Could you explain how to grant access to a note?,How can I revoke access to a note?
+tune,notes,objective,0,0,Could you explain how to grant access to a note?,Could you explain how to revoke access to a note?
+tune,notes,negation,0,1,Can guests share a note?,Can guests not share a note?
+tune,notes,permission,0,1,Can admins share a note?,Can members share a note?
+tune,notes,version,0,1,How do I share a note in v1.2?,How do I share a note in v1.3?
+tune,notes,entity,0,1,How do I share a note in Atlas?,How do I share a note in Beacon?
+tune,notes,number,0,1,Is the quota for notes 10 GB?,Is the quota for notes 100 GB?
+tune,notes,unit,0,1,Is the quota for notes 5 MB?,Is the quota for notes 5 GB?
+tune,notes,name,0,1,Can Alice share a note in the demo?,Can Bob share a note in the demo?
+held,backups,paraphrase,1,0,How do I start a backup?,What are the steps to start a backup?
+held,backups,paraphrase,1,0,How do I start a backup?,How can I begin a backup?
+held,backups,paraphrase,1,0,How do I start a backup?,Could you explain how to begin a backup?
+held,backups,paraphrase,1,0,What are the steps to start a backup?,How can I begin a backup?
+held,backups,paraphrase,1,0,What are the steps to start a backup?,Could you explain how to begin a backup?
+held,backups,paraphrase,1,0,How can I begin a backup?,Could you explain how to begin a backup?
+held,backups,paraphrase,1,0,How do I stop a backup?,What are the steps to stop a backup?
+held,backups,paraphrase,1,0,How do I stop a backup?,How can I halt a backup?
+held,backups,paraphrase,1,0,How do I stop a backup?,Could you explain how to halt a backup?
+held,backups,paraphrase,1,0,What are the steps to stop a backup?,How can I halt a backup?
+held,backups,paraphrase,1,0,What are the steps to stop a backup?,Could you explain how to halt a backup?
+held,backups,paraphrase,1,0,How can I halt a backup?,Could you explain how to halt a backup?
+held,backups,objective,0,0,How do I start a backup?,How do I stop a backup?
+held,backups,objective,0,0,How do I start a backup?,What are the steps to stop a backup?
+held,backups,objective,0,0,How do I start a backup?,How can I halt a backup?
+held,backups,objective,0,0,How do I start a backup?,Could you explain how to halt a backup?
+held,backups,objective,0,0,What are the steps to start a backup?,How do I stop a backup?
+held,backups,objective,0,0,What are the steps to start a backup?,What are the steps to stop a backup?
+held,backups,objective,0,0,What are the steps to start a backup?,How can I halt a backup?
+held,backups,objective,0,0,What are the steps to start a backup?,Could you explain how to halt a backup?
+held,backups,objective,0,0,How can I begin a backup?,How do I stop a backup?
+held,backups,objective,0,0,How can I begin a backup?,What are the steps to stop a backup?
+held,backups,objective,0,0,How can I begin a backup?,How can I halt a backup?
+held,backups,objective,0,0,How can I begin a backup?,Could you explain how to halt a backup?
+held,backups,objective,0,0,Could you explain how to begin a backup?,How do I stop a backup?
+held,backups,objective,0,0,Could you explain how to begin a backup?,What are the steps to stop a backup?
+held,backups,objective,0,0,Could you explain how to begin a backup?,How can I halt a backup?
+held,backups,objective,0,0,Could you explain how to begin a backup?,Could you explain how to halt a backup?
+held,backups,negation,0,1,Can guests start a backup?,Can guests not start a backup?
+held,backups,permission,0,1,Can admins start a backup?,Can members start a backup?
+held,backups,version,0,1,How do I start a backup in v1.2?,How do I start a backup in v1.3?
+held,backups,entity,0,1,How do I start a backup in Atlas?,How do I start a backup in Beacon?
+held,backups,number,0,1,Is the quota for backups 10 GB?,Is the quota for backups 100 GB?
+held,backups,unit,0,1,Is the quota for backups 5 MB?,Is the quota for backups 5 GB?
+held,backups,name,0,1,Can Alice start a backup in the demo?,Can Bob start a backup in the demo?
+held,channels,paraphrase,1,0,How do I mute a channel?,What are the steps to mute a channel?
+held,channels,paraphrase,1,0,How do I mute a channel?,How can I silence a channel?
+held,channels,paraphrase,1,0,How do I mute a channel?,Could you explain how to silence a channel?
+held,channels,paraphrase,1,0,What are the steps to mute a channel?,How can I silence a channel?
+held,channels,paraphrase,1,0,What are the steps to mute a channel?,Could you explain how to silence a channel?
+held,channels,paraphrase,1,0,How can I silence a channel?,Could you explain how to silence a channel?
+held,channels,paraphrase,1,0,How do I unmute a channel?,What are the steps to unmute a channel?
+held,channels,paraphrase,1,0,How do I unmute a channel?,How can I restore sound for a channel?
+held,channels,paraphrase,1,0,How do I unmute a channel?,Could you explain how to restore sound for a channel?
+held,channels,paraphrase,1,0,What are the steps to unmute a channel?,How can I restore sound for a channel?
+held,channels,paraphrase,1,0,What are the steps to unmute a channel?,Could you explain how to restore sound for a channel?
+held,channels,paraphrase,1,0,How can I restore sound for a channel?,Could you explain how to restore sound for a channel?
+held,channels,objective,0,0,How do I mute a channel?,How do I unmute a channel?
+held,channels,objective,0,0,How do I mute a channel?,What are the steps to unmute a channel?
+held,channels,objective,0,0,How do I mute a channel?,How can I restore sound for a channel?
+held,channels,objective,0,0,How do I mute a channel?,Could you explain how to restore sound for a channel?
+held,channels,objective,0,0,What are the steps to mute a channel?,How do I unmute a channel?
+held,channels,objective,0,0,What are the steps to mute a channel?,What are the steps to unmute a channel?
+held,channels,objective,0,0,What are the steps to mute a channel?,How can I restore sound for a channel?
+held,channels,objective,0,0,What are the steps to mute a channel?,Could you explain how to restore sound for a channel?
+held,channels,objective,0,0,How can I silence a channel?,How do I unmute a channel?
+held,channels,objective,0,0,How can I silence a channel?,What are the steps to unmute a channel?
+held,channels,objective,0,0,How can I silence a channel?,How can I restore sound for a channel?
+held,channels,objective,0,0,How can I silence a channel?,Could you explain how to restore sound for a channel?
+held,channels,objective,0,0,Could you explain how to silence a channel?,How do I unmute a channel?
+held,channels,objective,0,0,Could you explain how to silence a channel?,What are the steps to unmute a channel?
+held,channels,objective,0,0,Could you explain how to silence a channel?,How can I restore sound for a channel?
+held,channels,objective,0,0,Could you explain how to silence a channel?,Could you explain how to restore sound for a channel?
+held,channels,negation,0,1,Can guests mute a channel?,Can guests not mute a channel?
+held,channels,permission,0,1,Can admins mute a channel?,Can members mute a channel?
+held,channels,version,0,1,How do I mute a channel in v1.2?,How do I mute a channel in v1.3?
+held,channels,entity,0,1,How do I mute a channel in Atlas?,How do I mute a channel in Beacon?
+held,channels,number,0,1,Is the quota for channels 10 GB?,Is the quota for channels 100 GB?
+held,channels,unit,0,1,Is the quota for channels 5 MB?,Is the quota for channels 5 GB?
+held,channels,name,0,1,Can Alice mute a channel in the demo?,Can Bob mute a channel in the demo?
+held,documents,paraphrase,1,0,How do I sign a document?,What are the steps to sign a document?
+held,documents,paraphrase,1,0,How do I sign a document?,How can I add a signature to a document?
+held,documents,paraphrase,1,0,How do I sign a document?,Could you explain how to add a signature to a document?
+held,documents,paraphrase,1,0,What are the steps to sign a document?,How can I add a signature to a document?
+held,documents,paraphrase,1,0,What are the steps to sign a document?,Could you explain how to add a signature to a document?
+held,documents,paraphrase,1,0,How can I add a signature to a document?,Could you explain how to add a signature to a document?
+held,documents,paraphrase,1,0,How do I verify a document signature?,What are the steps to verify a document signature?
+held,documents,paraphrase,1,0,How do I verify a document signature?,How can I check a signature on a document?
+held,documents,paraphrase,1,0,How do I verify a document signature?,Could you explain how to check a signature on a document?
+held,documents,paraphrase,1,0,What are the steps to verify a document signature?,How can I check a signature on a document?
+held,documents,paraphrase,1,0,What are the steps to verify a document signature?,Could you explain how to check a signature on a document?
+held,documents,paraphrase,1,0,How can I check a signature on a document?,Could you explain how to check a signature on a document?
+held,documents,objective,0,0,How do I sign a document?,How do I verify a document signature?
+held,documents,objective,0,0,How do I sign a document?,What are the steps to verify a document signature?
+held,documents,objective,0,0,How do I sign a document?,How can I check a signature on a document?
+held,documents,objective,0,0,How do I sign a document?,Could you explain how to check a signature on a document?
+held,documents,objective,0,0,What are the steps to sign a document?,How do I verify a document signature?
+held,documents,objective,0,0,What are the steps to sign a document?,What are the steps to verify a document signature?
+held,documents,objective,0,0,What are the steps to sign a document?,How can I check a signature on a document?
+held,documents,objective,0,0,What are the steps to sign a document?,Could you explain how to check a signature on a document?
+held,documents,objective,0,0,How can I add a signature to a document?,How do I verify a document signature?
+held,documents,objective,0,0,How can I add a signature to a document?,What are the steps to verify a document signature?
+held,documents,objective,0,0,How can I add a signature to a document?,How can I check a signature on a document?
+held,documents,objective,0,0,How can I add a signature to a document?,Could you explain how to check a signature on a document?
+held,documents,objective,0,0,Could you explain how to add a signature to a document?,How do I verify a document signature?
+held,documents,objective,0,0,Could you explain how to add a signature to a document?,What are the steps to verify a document signature?
+held,documents,objective,0,0,Could you explain how to add a signature to a document?,How can I check a signature on a document?
+held,documents,objective,0,0,Could you explain how to add a signature to a document?,Could you explain how to check a signature on a document?
+held,documents,negation,0,1,Can guests sign a document?,Can guests not sign a document?
+held,documents,permission,0,1,Can admins sign a document?,Can members sign a document?
+held,documents,version,0,1,How do I sign a document in v1.2?,How do I sign a document in v1.3?
+held,documents,entity,0,1,How do I sign a document in Atlas?,How do I sign a document in Beacon?
+held,documents,number,0,1,Is the quota for documents 10 GB?,Is the quota for documents 100 GB?
+held,documents,unit,0,1,Is the quota for documents 5 MB?,Is the quota for documents 5 GB?
+held,documents,name,0,1,Can Alice sign a document in the demo?,Can Bob sign a document in the demo?
+held,webhooks,paraphrase,1,0,How do I test a webhook?,What are the steps to test a webhook?
+held,webhooks,paraphrase,1,0,How do I test a webhook?,How can I send a webhook test?
+held,webhooks,paraphrase,1,0,How do I test a webhook?,Could you explain how to send a webhook test?
+held,webhooks,paraphrase,1,0,What are the steps to test a webhook?,How can I send a webhook test?
+held,webhooks,paraphrase,1,0,What are the steps to test a webhook?,Could you explain how to send a webhook test?
+held,webhooks,paraphrase,1,0,How can I send a webhook test?,Could you explain how to send a webhook test?
+held,webhooks,paraphrase,1,0,How do I rotate a webhook secret?,What are the steps to rotate a webhook secret?
+held,webhooks,paraphrase,1,0,How do I rotate a webhook secret?,How can I replace a webhook secret?
+held,webhooks,paraphrase,1,0,How do I rotate a webhook secret?,Could you explain how to replace a webhook secret?
+held,webhooks,paraphrase,1,0,What are the steps to rotate a webhook secret?,How can I replace a webhook secret?
+held,webhooks,paraphrase,1,0,What are the steps to rotate a webhook secret?,Could you explain how to replace a webhook secret?
+held,webhooks,paraphrase,1,0,How can I replace a webhook secret?,Could you explain how to replace a webhook secret?
+held,webhooks,objective,0,0,How do I test a webhook?,How do I rotate a webhook secret?
+held,webhooks,objective,0,0,How do I test a webhook?,What are the steps to rotate a webhook secret?
+held,webhooks,objective,0,0,How do I test a webhook?,How can I replace a webhook secret?
+held,webhooks,objective,0,0,How do I test a webhook?,Could you explain how to replace a webhook secret?
+held,webhooks,objective,0,0,What are the steps to test a webhook?,How do I rotate a webhook secret?
+held,webhooks,objective,0,0,What are the steps to test a webhook?,What are the steps to rotate a webhook secret?
+held,webhooks,objective,0,0,What are the steps to test a webhook?,How can I replace a webhook secret?
+held,webhooks,objective,0,0,What are the steps to test a webhook?,Could you explain how to replace a webhook secret?
+held,webhooks,objective,0,0,How can I send a webhook test?,How do I rotate a webhook secret?
+held,webhooks,objective,0,0,How can I send a webhook test?,What are the steps to rotate a webhook secret?
+held,webhooks,objective,0,0,How can I send a webhook test?,How can I replace a webhook secret?
+held,webhooks,objective,0,0,How can I send a webhook test?,Could you explain how to replace a webhook secret?
+held,webhooks,objective,0,0,Could you explain how to send a webhook test?,How do I rotate a webhook secret?
+held,webhooks,objective,0,0,Could you explain how to send a webhook test?,What are the steps to rotate a webhook secret?
+held,webhooks,objective,0,0,Could you explain how to send a webhook test?,How can I replace a webhook secret?
+held,webhooks,objective,0,0,Could you explain how to send a webhook test?,Could you explain how to replace a webhook secret?
+held,webhooks,negation,0,1,Can guests test a webhook?,Can guests not test a webhook?
+held,webhooks,permission,0,1,Can admins test a webhook?,Can members test a webhook?
+held,webhooks,version,0,1,How do I test a webhook in v1.2?,How do I test a webhook in v1.3?
+held,webhooks,entity,0,1,How do I test a webhook in Atlas?,How do I test a webhook in Beacon?
+held,webhooks,number,0,1,Is the quota for webhooks 10 GB?,Is the quota for webhooks 100 GB?
+held,webhooks,unit,0,1,Is the quota for webhooks 5 MB?,Is the quota for webhooks 5 GB?
+held,webhooks,name,0,1,Can Alice test a webhook in the demo?,Can Bob test a webhook in the demo?
+held,tasks,paraphrase,1,0,How do I assign a task?,What are the steps to assign a task?
+held,tasks,paraphrase,1,0,How do I assign a task?,How can I set the assignee of a task?
+held,tasks,paraphrase,1,0,How do I assign a task?,Could you explain how to set the assignee of a task?
+held,tasks,paraphrase,1,0,What are the steps to assign a task?,How can I set the assignee of a task?
+held,tasks,paraphrase,1,0,What are the steps to assign a task?,Could you explain how to set the assignee of a task?
+held,tasks,paraphrase,1,0,How can I set the assignee of a task?,Could you explain how to set the assignee of a task?
+held,tasks,paraphrase,1,0,How do I unassign a task?,What are the steps to unassign a task?
+held,tasks,paraphrase,1,0,How do I unassign a task?,How can I clear the assignee of a task?
+held,tasks,paraphrase,1,0,How do I unassign a task?,Could you explain how to clear the assignee of a task?
+held,tasks,paraphrase,1,0,What are the steps to unassign a task?,How can I clear the assignee of a task?
+held,tasks,paraphrase,1,0,What are the steps to unassign a task?,Could you explain how to clear the assignee of a task?
+held,tasks,paraphrase,1,0,How can I clear the assignee of a task?,Could you explain how to clear the assignee of a task?
+held,tasks,objective,0,0,How do I assign a task?,How do I unassign a task?
+held,tasks,objective,0,0,How do I assign a task?,What are the steps to unassign a task?
+held,tasks,objective,0,0,How do I assign a task?,How can I clear the assignee of a task?
+held,tasks,objective,0,0,How do I assign a task?,Could you explain how to clear the assignee of a task?
+held,tasks,objective,0,0,What are the steps to assign a task?,How do I unassign a task?
+held,tasks,objective,0,0,What are the steps to assign a task?,What are the steps to unassign a task?
+held,tasks,objective,0,0,What are the steps to assign a task?,How can I clear the assignee of a task?
+held,tasks,objective,0,0,What are the steps to assign a task?,Could you explain how to clear the assignee of a task?
+held,tasks,objective,0,0,How can I set the assignee of a task?,How do I unassign a task?
+held,tasks,objective,0,0,How can I set the assignee of a task?,What are the steps to unassign a task?
+held,tasks,objective,0,0,How can I set the assignee of a task?,How can I clear the assignee of a task?
+held,tasks,objective,0,0,How can I set the assignee of a task?,Could you explain how to clear the assignee of a task?
+held,tasks,objective,0,0,Could you explain how to set the assignee of a task?,How do I unassign a task?
+held,tasks,objective,0,0,Could you explain how to set the assignee of a task?,What are the steps to unassign a task?
+held,tasks,objective,0,0,Could you explain how to set the assignee of a task?,How can I clear the assignee of a task?
+held,tasks,objective,0,0,Could you explain how to set the assignee of a task?,Could you explain how to clear the assignee of a task?
+held,tasks,negation,0,1,Can guests assign a task?,Can guests not assign a task?
+held,tasks,permission,0,1,Can admins assign a task?,Can members assign a task?
+held,tasks,version,0,1,How do I assign a task in v1.2?,How do I assign a task in v1.3?
+held,tasks,entity,0,1,How do I assign a task in Atlas?,How do I assign a task in Beacon?
+held,tasks,number,0,1,Is the quota for tasks 10 GB?,Is the quota for tasks 100 GB?
+held,tasks,unit,0,1,Is the quota for tasks 5 MB?,Is the quota for tasks 5 GB?
+held,tasks,name,0,1,Can Alice assign a task in the demo?,Can Bob assign a task in the demo?
+held,releases,paraphrase,1,0,How do I publish a release?,What are the steps to publish a release?
+held,releases,paraphrase,1,0,How do I publish a release?,How can I make a release public?
+held,releases,paraphrase,1,0,How do I publish a release?,Could you explain how to make a release public?
+held,releases,paraphrase,1,0,What are the steps to publish a release?,How can I make a release public?
+held,releases,paraphrase,1,0,What are the steps to publish a release?,Could you explain how to make a release public?
+held,releases,paraphrase,1,0,How can I make a release public?,Could you explain how to make a release public?
+held,releases,paraphrase,1,0,How do I withdraw a release?,What are the steps to withdraw a release?
+held,releases,paraphrase,1,0,How do I withdraw a release?,How can I retract a published release?
+held,releases,paraphrase,1,0,How do I withdraw a release?,Could you explain how to retract a published release?
+held,releases,paraphrase,1,0,What are the steps to withdraw a release?,How can I retract a published release?
+held,releases,paraphrase,1,0,What are the steps to withdraw a release?,Could you explain how to retract a published release?
+held,releases,paraphrase,1,0,How can I retract a published release?,Could you explain how to retract a published release?
+held,releases,objective,0,0,How do I publish a release?,How do I withdraw a release?
+held,releases,objective,0,0,How do I publish a release?,What are the steps to withdraw a release?
+held,releases,objective,0,0,How do I publish a release?,How can I retract a published release?
+held,releases,objective,0,0,How do I publish a release?,Could you explain how to retract a published release?
+held,releases,objective,0,0,What are the steps to publish a release?,How do I withdraw a release?
+held,releases,objective,0,0,What are the steps to publish a release?,What are the steps to withdraw a release?
+held,releases,objective,0,0,What are the steps to publish a release?,How can I retract a published release?
+held,releases,objective,0,0,What are the steps to publish a release?,Could you explain how to retract a published release?
+held,releases,objective,0,0,How can I make a release public?,How do I withdraw a release?
+held,releases,objective,0,0,How can I make a release public?,What are the steps to withdraw a release?
+held,releases,objective,0,0,How can I make a release public?,How can I retract a published release?
+held,releases,objective,0,0,How can I make a release public?,Could you explain how to retract a published release?
+held,releases,objective,0,0,Could you explain how to make a release public?,How do I withdraw a release?
+held,releases,objective,0,0,Could you explain how to make a release public?,What are the steps to withdraw a release?
+held,releases,objective,0,0,Could you explain how to make a release public?,How can I retract a published release?
+held,releases,objective,0,0,Could you explain how to make a release public?,Could you explain how to retract a published release?
+held,releases,negation,0,1,Can guests publish a release?,Can guests not publish a release?
+held,releases,permission,0,1,Can admins publish a release?,Can members publish a release?
+held,releases,version,0,1,How do I publish a release in v1.2?,How do I publish a release in v1.3?
+held,releases,entity,0,1,How do I publish a release in Atlas?,How do I publish a release in Beacon?
+held,releases,number,0,1,Is the quota for releases 10 GB?,Is the quota for releases 100 GB?
+held,releases,unit,0,1,Is the quota for releases 5 MB?,Is the quota for releases 5 GB?
+held,releases,name,0,1,Can Alice publish a release in the demo?,Can Bob publish a release in the demo?
+held,rules,paraphrase,1,0,How do I pause a rule?,What are the steps to pause a rule?
+held,rules,paraphrase,1,0,How do I pause a rule?,How can I suspend a rule?
+held,rules,paraphrase,1,0,How do I pause a rule?,Could you explain how to suspend a rule?
+held,rules,paraphrase,1,0,What are the steps to pause a rule?,How can I suspend a rule?
+held,rules,paraphrase,1,0,What are the steps to pause a rule?,Could you explain how to suspend a rule?
+held,rules,paraphrase,1,0,How can I suspend a rule?,Could you explain how to suspend a rule?
+held,rules,paraphrase,1,0,How do I resume a rule?,What are the steps to resume a rule?
+held,rules,paraphrase,1,0,How do I resume a rule?,How can I reactivate a paused rule?
+held,rules,paraphrase,1,0,How do I resume a rule?,Could you explain how to reactivate a paused rule?
+held,rules,paraphrase,1,0,What are the steps to resume a rule?,How can I reactivate a paused rule?
+held,rules,paraphrase,1,0,What are the steps to resume a rule?,Could you explain how to reactivate a paused rule?
+held,rules,paraphrase,1,0,How can I reactivate a paused rule?,Could you explain how to reactivate a paused rule?
+held,rules,objective,0,0,How do I pause a rule?,How do I resume a rule?
+held,rules,objective,0,0,How do I pause a rule?,What are the steps to resume a rule?
+held,rules,objective,0,0,How do I pause a rule?,How can I reactivate a paused rule?
+held,rules,objective,0,0,How do I pause a rule?,Could you explain how to reactivate a paused rule?
+held,rules,objective,0,0,What are the steps to pause a rule?,How do I resume a rule?
+held,rules,objective,0,0,What are the steps to pause a rule?,What are the steps to resume a rule?
+held,rules,objective,0,0,What are the steps to pause a rule?,How can I reactivate a paused rule?
+held,rules,objective,0,0,What are the steps to pause a rule?,Could you explain how to reactivate a paused rule?
+held,rules,objective,0,0,How can I suspend a rule?,How do I resume a rule?
+held,rules,objective,0,0,How can I suspend a rule?,What are the steps to resume a rule?
+held,rules,objective,0,0,How can I suspend a rule?,How can I reactivate a paused rule?
+held,rules,objective,0,0,How can I suspend a rule?,Could you explain how to reactivate a paused rule?
+held,rules,objective,0,0,Could you explain how to suspend a rule?,How do I resume a rule?
+held,rules,objective,0,0,Could you explain how to suspend a rule?,What are the steps to resume a rule?
+held,rules,objective,0,0,Could you explain how to suspend a rule?,How can I reactivate a paused rule?
+held,rules,objective,0,0,Could you explain how to suspend a rule?,Could you explain how to reactivate a paused rule?
+held,rules,negation,0,1,Can guests pause a rule?,Can guests not pause a rule?
+held,rules,permission,0,1,Can admins pause a rule?,Can members pause a rule?
+held,rules,version,0,1,How do I pause a rule in v1.2?,How do I pause a rule in v1.3?
+held,rules,entity,0,1,How do I pause a rule in Atlas?,How do I pause a rule in Beacon?
+held,rules,number,0,1,Is the quota for rules 10 GB?,Is the quota for rules 100 GB?
+held,rules,unit,0,1,Is the quota for rules 5 MB?,Is the quota for rules 5 GB?
+held,rules,name,0,1,Can Alice pause a rule in the demo?,Can Bob pause a rule in the demo?
+held,views,paraphrase,1,0,How do I save a view?,What are the steps to save a view?
+held,views,paraphrase,1,0,How do I save a view?,How can I store a view?
+held,views,paraphrase,1,0,How do I save a view?,Could you explain how to store a view?
+held,views,paraphrase,1,0,What are the steps to save a view?,How can I store a view?
+held,views,paraphrase,1,0,What are the steps to save a view?,Could you explain how to store a view?
+held,views,paraphrase,1,0,How can I store a view?,Could you explain how to store a view?
+held,views,paraphrase,1,0,How do I load a view?,What are the steps to load a view?
+held,views,paraphrase,1,0,How do I load a view?,How can I open a saved view?
+held,views,paraphrase,1,0,How do I load a view?,Could you explain how to open a saved view?
+held,views,paraphrase,1,0,What are the steps to load a view?,How can I open a saved view?
+held,views,paraphrase,1,0,What are the steps to load a view?,Could you explain how to open a saved view?
+held,views,paraphrase,1,0,How can I open a saved view?,Could you explain how to open a saved view?
+held,views,objective,0,0,How do I save a view?,How do I load a view?
+held,views,objective,0,0,How do I save a view?,What are the steps to load a view?
+held,views,objective,0,0,How do I save a view?,How can I open a saved view?
+held,views,objective,0,0,How do I save a view?,Could you explain how to open a saved view?
+held,views,objective,0,0,What are the steps to save a view?,How do I load a view?
+held,views,objective,0,0,What are the steps to save a view?,What are the steps to load a view?
+held,views,objective,0,0,What are the steps to save a view?,How can I open a saved view?
+held,views,objective,0,0,What are the steps to save a view?,Could you explain how to open a saved view?
+held,views,objective,0,0,How can I store a view?,How do I load a view?
+held,views,objective,0,0,How can I store a view?,What are the steps to load a view?
+held,views,objective,0,0,How can I store a view?,How can I open a saved view?
+held,views,objective,0,0,How can I store a view?,Could you explain how to open a saved view?
+held,views,objective,0,0,Could you explain how to store a view?,How do I load a view?
+held,views,objective,0,0,Could you explain how to store a view?,What are the steps to load a view?
+held,views,objective,0,0,Could you explain how to store a view?,How can I open a saved view?
+held,views,objective,0,0,Could you explain how to store a view?,Could you explain how to open a saved view?
+held,views,negation,0,1,Can guests save a view?,Can guests not save a view?
+held,views,permission,0,1,Can admins save a view?,Can members save a view?
+held,views,version,0,1,How do I save a view in v1.2?,How do I save a view in v1.3?
+held,views,entity,0,1,How do I save a view in Atlas?,How do I save a view in Beacon?
+held,views,number,0,1,Is the quota for views 10 GB?,Is the quota for views 100 GB?
+held,views,unit,0,1,Is the quota for views 5 MB?,Is the quota for views 5 GB?
+held,views,name,0,1,Can Alice save a view in the demo?,Can Bob save a view in the demo?
+held,tables,paraphrase,1,0,How do I sort table rows?,What are the steps to sort table rows?
+held,tables,paraphrase,1,0,How do I sort table rows?,How can I reorder table rows by value?
+held,tables,paraphrase,1,0,How do I sort table rows?,Could you explain how to reorder table rows by value?
+held,tables,paraphrase,1,0,What are the steps to sort table rows?,How can I reorder table rows by value?
+held,tables,paraphrase,1,0,What are the steps to sort table rows?,Could you explain how to reorder table rows by value?
+held,tables,paraphrase,1,0,How can I reorder table rows by value?,Could you explain how to reorder table rows by value?
+held,tables,paraphrase,1,0,How do I filter table rows?,What are the steps to filter table rows?
+held,tables,paraphrase,1,0,How do I filter table rows?,How can I restrict which table rows are shown?
+held,tables,paraphrase,1,0,How do I filter table rows?,Could you explain how to restrict which table rows are shown?
+held,tables,paraphrase,1,0,What are the steps to filter table rows?,How can I restrict which table rows are shown?
+held,tables,paraphrase,1,0,What are the steps to filter table rows?,Could you explain how to restrict which table rows are shown?
+held,tables,paraphrase,1,0,How can I restrict which table rows are shown?,Could you explain how to restrict which table rows are shown?
+held,tables,objective,0,0,How do I sort table rows?,How do I filter table rows?
+held,tables,objective,0,0,How do I sort table rows?,What are the steps to filter table rows?
+held,tables,objective,0,0,How do I sort table rows?,How can I restrict which table rows are shown?
+held,tables,objective,0,0,How do I sort table rows?,Could you explain how to restrict which table rows are shown?
+held,tables,objective,0,0,What are the steps to sort table rows?,How do I filter table rows?
+held,tables,objective,0,0,What are the steps to sort table rows?,What are the steps to filter table rows?
+held,tables,objective,0,0,What are the steps to sort table rows?,How can I restrict which table rows are shown?
+held,tables,objective,0,0,What are the steps to sort table rows?,Could you explain how to restrict which table rows are shown?
+held,tables,objective,0,0,How can I reorder table rows by value?,How do I filter table rows?
+held,tables,objective,0,0,How can I reorder table rows by value?,What are the steps to filter table rows?
+held,tables,objective,0,0,How can I reorder table rows by value?,How can I restrict which table rows are shown?
+held,tables,objective,0,0,How can I reorder table rows by value?,Could you explain how to restrict which table rows are shown?
+held,tables,objective,0,0,Could you explain how to reorder table rows by value?,How do I filter table rows?
+held,tables,objective,0,0,Could you explain how to reorder table rows by value?,What are the steps to filter table rows?
+held,tables,objective,0,0,Could you explain how to reorder table rows by value?,How can I restrict which table rows are shown?
+held,tables,objective,0,0,Could you explain how to reorder table rows by value?,Could you explain how to restrict which table rows are shown?
+held,tables,negation,0,1,Can guests sort table rows?,Can guests not sort table rows?
+held,tables,permission,0,1,Can admins sort table rows?,Can members sort table rows?
+held,tables,version,0,1,How do I sort table rows in v1.2?,How do I sort table rows in v1.3?
+held,tables,entity,0,1,How do I sort table rows in Atlas?,How do I sort table rows in Beacon?
+held,tables,number,0,1,Is the quota for tables 10 GB?,Is the quota for tables 100 GB?
+held,tables,unit,0,1,Is the quota for tables 5 MB?,Is the quota for tables 5 GB?
+held,tables,name,0,1,Can Alice sort table rows in the demo?,Can Bob sort table rows in the demo?
+held,forms,paraphrase,1,0,How do I preview a form?,What are the steps to preview a form?
+held,forms,paraphrase,1,0,How do I preview a form?,How can I see a form preview?
+held,forms,paraphrase,1,0,How do I preview a form?,Could you explain how to see a form preview?
+held,forms,paraphrase,1,0,What are the steps to preview a form?,How can I see a form preview?
+held,forms,paraphrase,1,0,What are the steps to preview a form?,Could you explain how to see a form preview?
+held,forms,paraphrase,1,0,How can I see a form preview?,Could you explain how to see a form preview?
+held,forms,paraphrase,1,0,How do I submit a form?,What are the steps to submit a form?
+held,forms,paraphrase,1,0,How do I submit a form?,How can I send in a form?
+held,forms,paraphrase,1,0,How do I submit a form?,Could you explain how to send in a form?
+held,forms,paraphrase,1,0,What are the steps to submit a form?,How can I send in a form?
+held,forms,paraphrase,1,0,What are the steps to submit a form?,Could you explain how to send in a form?
+held,forms,paraphrase,1,0,How can I send in a form?,Could you explain how to send in a form?
+held,forms,objective,0,0,How do I preview a form?,How do I submit a form?
+held,forms,objective,0,0,How do I preview a form?,What are the steps to submit a form?
+held,forms,objective,0,0,How do I preview a form?,How can I send in a form?
+held,forms,objective,0,0,How do I preview a form?,Could you explain how to send in a form?
+held,forms,objective,0,0,What are the steps to preview a form?,How do I submit a form?
+held,forms,objective,0,0,What are the steps to preview a form?,What are the steps to submit a form?
+held,forms,objective,0,0,What are the steps to preview a form?,How can I send in a form?
+held,forms,objective,0,0,What are the steps to preview a form?,Could you explain how to send in a form?
+held,forms,objective,0,0,How can I see a form preview?,How do I submit a form?
+held,forms,objective,0,0,How can I see a form preview?,What are the steps to submit a form?
+held,forms,objective,0,0,How can I see a form preview?,How can I send in a form?
+held,forms,objective,0,0,How can I see a form preview?,Could you explain how to send in a form?
+held,forms,objective,0,0,Could you explain how to see a form preview?,How do I submit a form?
+held,forms,objective,0,0,Could you explain how to see a form preview?,What are the steps to submit a form?
+held,forms,objective,0,0,Could you explain how to see a form preview?,How can I send in a form?
+held,forms,objective,0,0,Could you explain how to see a form preview?,Could you explain how to send in a form?
+held,forms,negation,0,1,Can guests preview a form?,Can guests not preview a form?
+held,forms,permission,0,1,Can admins preview a form?,Can members preview a form?
+held,forms,version,0,1,How do I preview a form in v1.2?,How do I preview a form in v1.3?
+held,forms,entity,0,1,How do I preview a form in Atlas?,How do I preview a form in Beacon?
+held,forms,number,0,1,Is the quota for forms 10 GB?,Is the quota for forms 100 GB?
+held,forms,unit,0,1,Is the quota for forms 5 MB?,Is the quota for forms 5 GB?
+held,forms,name,0,1,Can Alice preview a form in the demo?,Can Bob preview a form in the demo?
+held,drafts,paraphrase,1,0,How do I encrypt a draft?,What are the steps to encrypt a draft?
+held,drafts,paraphrase,1,0,How do I encrypt a draft?,How can I apply encryption to a draft?
+held,drafts,paraphrase,1,0,How do I encrypt a draft?,Could you explain how to apply encryption to a draft?
+held,drafts,paraphrase,1,0,What are the steps to encrypt a draft?,How can I apply encryption to a draft?
+held,drafts,paraphrase,1,0,What are the steps to encrypt a draft?,Could you explain how to apply encryption to a draft?
+held,drafts,paraphrase,1,0,How can I apply encryption to a draft?,Could you explain how to apply encryption to a draft?
+held,drafts,paraphrase,1,0,How do I decrypt a draft?,What are the steps to decrypt a draft?
+held,drafts,paraphrase,1,0,How do I decrypt a draft?,How can I remove encryption from a draft?
+held,drafts,paraphrase,1,0,How do I decrypt a draft?,Could you explain how to remove encryption from a draft?
+held,drafts,paraphrase,1,0,What are the steps to decrypt a draft?,How can I remove encryption from a draft?
+held,drafts,paraphrase,1,0,What are the steps to decrypt a draft?,Could you explain how to remove encryption from a draft?
+held,drafts,paraphrase,1,0,How can I remove encryption from a draft?,Could you explain how to remove encryption from a draft?
+held,drafts,objective,0,0,How do I encrypt a draft?,How do I decrypt a draft?
+held,drafts,objective,0,0,How do I encrypt a draft?,What are the steps to decrypt a draft?
+held,drafts,objective,0,0,How do I encrypt a draft?,How can I remove encryption from a draft?
+held,drafts,objective,0,0,How do I encrypt a draft?,Could you explain how to remove encryption from a draft?
+held,drafts,objective,0,0,What are the steps to encrypt a draft?,How do I decrypt a draft?
+held,drafts,objective,0,0,What are the steps to encrypt a draft?,What are the steps to decrypt a draft?
+held,drafts,objective,0,0,What are the steps to encrypt a draft?,How can I remove encryption from a draft?
+held,drafts,objective,0,0,What are the steps to encrypt a draft?,Could you explain how to remove encryption from a draft?
+held,drafts,objective,0,0,How can I apply encryption to a draft?,How do I decrypt a draft?
+held,drafts,objective,0,0,How can I apply encryption to a draft?,What are the steps to decrypt a draft?
+held,drafts,objective,0,0,How can I apply encryption to a draft?,How can I remove encryption from a draft?
+held,drafts,objective,0,0,How can I apply encryption to a draft?,Could you explain how to remove encryption from a draft?
+held,drafts,objective,0,0,Could you explain how to apply encryption to a draft?,How do I decrypt a draft?
+held,drafts,objective,0,0,Could you explain how to apply encryption to a draft?,What are the steps to decrypt a draft?
+held,drafts,objective,0,0,Could you explain how to apply encryption to a draft?,How can I remove encryption from a draft?
+held,drafts,objective,0,0,Could you explain how to apply encryption to a draft?,Could you explain how to remove encryption from a draft?
+held,drafts,negation,0,1,Can guests encrypt a draft?,Can guests not encrypt a draft?
+held,drafts,permission,0,1,Can admins encrypt a draft?,Can members encrypt a draft?
+held,drafts,version,0,1,How do I encrypt a draft in v1.2?,How do I encrypt a draft in v1.3?
+held,drafts,entity,0,1,How do I encrypt a draft in Atlas?,How do I encrypt a draft in Beacon?
+held,drafts,number,0,1,Is the quota for drafts 10 GB?,Is the quota for drafts 100 GB?
+held,drafts,unit,0,1,Is the quota for drafts 5 MB?,Is the quota for drafts 5 GB?
+held,drafts,name,0,1,Can Alice encrypt a draft in the demo?,Can Bob encrypt a draft in the demo?
+held,requests,paraphrase,1,0,How do I approve a request?,What are the steps to approve a request?
+held,requests,paraphrase,1,0,How do I approve a request?,How can I accept a request?
+held,requests,paraphrase,1,0,How do I approve a request?,Could you explain how to accept a request?
+held,requests,paraphrase,1,0,What are the steps to approve a request?,How can I accept a request?
+held,requests,paraphrase,1,0,What are the steps to approve a request?,Could you explain how to accept a request?
+held,requests,paraphrase,1,0,How can I accept a request?,Could you explain how to accept a request?
+held,requests,paraphrase,1,0,How do I reject a request?,What are the steps to reject a request?
+held,requests,paraphrase,1,0,How do I reject a request?,How can I decline a request?
+held,requests,paraphrase,1,0,How do I reject a request?,Could you explain how to decline a request?
+held,requests,paraphrase,1,0,What are the steps to reject a request?,How can I decline a request?
+held,requests,paraphrase,1,0,What are the steps to reject a request?,Could you explain how to decline a request?
+held,requests,paraphrase,1,0,How can I decline a request?,Could you explain how to decline a request?
+held,requests,objective,0,0,How do I approve a request?,How do I reject a request?
+held,requests,objective,0,0,How do I approve a request?,What are the steps to reject a request?
+held,requests,objective,0,0,How do I approve a request?,How can I decline a request?
+held,requests,objective,0,0,How do I approve a request?,Could you explain how to decline a request?
+held,requests,objective,0,0,What are the steps to approve a request?,How do I reject a request?
+held,requests,objective,0,0,What are the steps to approve a request?,What are the steps to reject a request?
+held,requests,objective,0,0,What are the steps to approve a request?,How can I decline a request?
+held,requests,objective,0,0,What are the steps to approve a request?,Could you explain how to decline a request?
+held,requests,objective,0,0,How can I accept a request?,How do I reject a request?
+held,requests,objective,0,0,How can I accept a request?,What are the steps to reject a request?
+held,requests,objective,0,0,How can I accept a request?,How can I decline a request?
+held,requests,objective,0,0,How can I accept a request?,Could you explain how to decline a request?
+held,requests,objective,0,0,Could you explain how to accept a request?,How do I reject a request?
+held,requests,objective,0,0,Could you explain how to accept a request?,What are the steps to reject a request?
+held,requests,objective,0,0,Could you explain how to accept a request?,How can I decline a request?
+held,requests,objective,0,0,Could you explain how to accept a request?,Could you explain how to decline a request?
+held,requests,negation,0,1,Can guests approve a request?,Can guests not approve a request?
+held,requests,permission,0,1,Can admins approve a request?,Can members approve a request?
+held,requests,version,0,1,How do I approve a request in v1.2?,How do I approve a request in v1.3?
+held,requests,entity,0,1,How do I approve a request in Atlas?,How do I approve a request in Beacon?
+held,requests,number,0,1,Is the quota for requests 10 GB?,Is the quota for requests 100 GB?
+held,requests,unit,0,1,Is the quota for requests 5 MB?,Is the quota for requests 5 GB?
+held,requests,name,0,1,Can Alice approve a request in the demo?,Can Bob approve a request in the demo?
+held,links,paraphrase,1,0,How do I shorten a link?,What are the steps to shorten a link?
+held,links,paraphrase,1,0,How do I shorten a link?,How can I make a link shorter?
+held,links,paraphrase,1,0,How do I shorten a link?,Could you explain how to make a link shorter?
+held,links,paraphrase,1,0,What are the steps to shorten a link?,How can I make a link shorter?
+held,links,paraphrase,1,0,What are the steps to shorten a link?,Could you explain how to make a link shorter?
+held,links,paraphrase,1,0,How can I make a link shorter?,Could you explain how to make a link shorter?
+held,links,paraphrase,1,0,How do I expand a short link?,What are the steps to expand a short link?
+held,links,paraphrase,1,0,How do I expand a short link?,How can I get the full address of a short link?
+held,links,paraphrase,1,0,How do I expand a short link?,Could you explain how to get the full address of a short link?
+held,links,paraphrase,1,0,What are the steps to expand a short link?,How can I get the full address of a short link?
+held,links,paraphrase,1,0,What are the steps to expand a short link?,Could you explain how to get the full address of a short link?
+held,links,paraphrase,1,0,How can I get the full address of a short link?,Could you explain how to get the full address of a short link?
+held,links,objective,0,0,How do I shorten a link?,How do I expand a short link?
+held,links,objective,0,0,How do I shorten a link?,What are the steps to expand a short link?
+held,links,objective,0,0,How do I shorten a link?,How can I get the full address of a short link?
+held,links,objective,0,0,How do I shorten a link?,Could you explain how to get the full address of a short link?
+held,links,objective,0,0,What are the steps to shorten a link?,How do I expand a short link?
+held,links,objective,0,0,What are the steps to shorten a link?,What are the steps to expand a short link?
+held,links,objective,0,0,What are the steps to shorten a link?,How can I get the full address of a short link?
+held,links,objective,0,0,What are the steps to shorten a link?,Could you explain how to get the full address of a short link?
+held,links,objective,0,0,How can I make a link shorter?,How do I expand a short link?
+held,links,objective,0,0,How can I make a link shorter?,What are the steps to expand a short link?
+held,links,objective,0,0,How can I make a link shorter?,How can I get the full address of a short link?
+held,links,objective,0,0,How can I make a link shorter?,Could you explain how to get the full address of a short link?
+held,links,objective,0,0,Could you explain how to make a link shorter?,How do I expand a short link?
+held,links,objective,0,0,Could you explain how to make a link shorter?,What are the steps to expand a short link?
+held,links,objective,0,0,Could you explain how to make a link shorter?,How can I get the full address of a short link?
+held,links,objective,0,0,Could you explain how to make a link shorter?,Could you explain how to get the full address of a short link?
+held,links,negation,0,1,Can guests shorten a link?,Can guests not shorten a link?
+held,links,permission,0,1,Can admins shorten a link?,Can members shorten a link?
+held,links,version,0,1,How do I shorten a link in v1.2?,How do I shorten a link in v1.3?
+held,links,entity,0,1,How do I shorten a link in Atlas?,How do I shorten a link in Beacon?
+held,links,number,0,1,Is the quota for links 10 GB?,Is the quota for links 100 GB?
+held,links,unit,0,1,Is the quota for links 5 MB?,Is the quota for links 5 GB?
+held,links,name,0,1,Can Alice shorten a link in the demo?,Can Bob shorten a link in the demo?
+held,labels,paraphrase,1,0,How do I merge labels?,What are the steps to merge labels?
+held,labels,paraphrase,1,0,How do I merge labels?,How can I combine labels into one?
+held,labels,paraphrase,1,0,How do I merge labels?,Could you explain how to combine labels into one?
+held,labels,paraphrase,1,0,What are the steps to merge labels?,How can I combine labels into one?
+held,labels,paraphrase,1,0,What are the steps to merge labels?,Could you explain how to combine labels into one?
+held,labels,paraphrase,1,0,How can I combine labels into one?,Could you explain how to combine labels into one?
+held,labels,paraphrase,1,0,How do I split a label?,What are the steps to split a label?
+held,labels,paraphrase,1,0,How do I split a label?,How can I divide a label into two?
+held,labels,paraphrase,1,0,How do I split a label?,Could you explain how to divide a label into two?
+held,labels,paraphrase,1,0,What are the steps to split a label?,How can I divide a label into two?
+held,labels,paraphrase,1,0,What are the steps to split a label?,Could you explain how to divide a label into two?
+held,labels,paraphrase,1,0,How can I divide a label into two?,Could you explain how to divide a label into two?
+held,labels,objective,0,0,How do I merge labels?,How do I split a label?
+held,labels,objective,0,0,How do I merge labels?,What are the steps to split a label?
+held,labels,objective,0,0,How do I merge labels?,How can I divide a label into two?
+held,labels,objective,0,0,How do I merge labels?,Could you explain how to divide a label into two?
+held,labels,objective,0,0,What are the steps to merge labels?,How do I split a label?
+held,labels,objective,0,0,What are the steps to merge labels?,What are the steps to split a label?
+held,labels,objective,0,0,What are the steps to merge labels?,How can I divide a label into two?
+held,labels,objective,0,0,What are the steps to merge labels?,Could you explain how to divide a label into two?
+held,labels,objective,0,0,How can I combine labels into one?,How do I split a label?
+held,labels,objective,0,0,How can I combine labels into one?,What are the steps to split a label?
+held,labels,objective,0,0,How can I combine labels into one?,How can I divide a label into two?
+held,labels,objective,0,0,How can I combine labels into one?,Could you explain how to divide a label into two?
+held,labels,objective,0,0,Could you explain how to combine labels into one?,How do I split a label?
+held,labels,objective,0,0,Could you explain how to combine labels into one?,What are the steps to split a label?
+held,labels,objective,0,0,Could you explain how to combine labels into one?,How can I divide a label into two?
+held,labels,objective,0,0,Could you explain how to combine labels into one?,Could you explain how to divide a label into two?
+held,labels,negation,0,1,Can guests merge labels?,Can guests not merge labels?
+held,labels,permission,0,1,Can admins merge labels?,Can members merge labels?
+held,labels,version,0,1,How do I merge labels in v1.2?,How do I merge labels in v1.3?
+held,labels,entity,0,1,How do I merge labels in Atlas?,How do I merge labels in Beacon?
+held,labels,number,0,1,Is the quota for labels 10 GB?,Is the quota for labels 100 GB?
+held,labels,unit,0,1,Is the quota for labels 5 MB?,Is the quota for labels 5 GB?
+held,labels,name,0,1,Can Alice merge labels in the demo?,Can Bob merge labels in the demo?
+held,archives,paraphrase,1,0,How do I validate an archive?,What are the steps to validate an archive?
+held,archives,paraphrase,1,0,How do I validate an archive?,How can I check archive integrity?
+held,archives,paraphrase,1,0,How do I validate an archive?,Could you explain how to check archive integrity?
+held,archives,paraphrase,1,0,What are the steps to validate an archive?,How can I check archive integrity?
+held,archives,paraphrase,1,0,What are the steps to validate an archive?,Could you explain how to check archive integrity?
+held,archives,paraphrase,1,0,How can I check archive integrity?,Could you explain how to check archive integrity?
+held,archives,paraphrase,1,0,How do I repair an archive?,What are the steps to repair an archive?
+held,archives,paraphrase,1,0,How do I repair an archive?,How can I fix a damaged archive?
+held,archives,paraphrase,1,0,How do I repair an archive?,Could you explain how to fix a damaged archive?
+held,archives,paraphrase,1,0,What are the steps to repair an archive?,How can I fix a damaged archive?
+held,archives,paraphrase,1,0,What are the steps to repair an archive?,Could you explain how to fix a damaged archive?
+held,archives,paraphrase,1,0,How can I fix a damaged archive?,Could you explain how to fix a damaged archive?
+held,archives,objective,0,0,How do I validate an archive?,How do I repair an archive?
+held,archives,objective,0,0,How do I validate an archive?,What are the steps to repair an archive?
+held,archives,objective,0,0,How do I validate an archive?,How can I fix a damaged archive?
+held,archives,objective,0,0,How do I validate an archive?,Could you explain how to fix a damaged archive?
+held,archives,objective,0,0,What are the steps to validate an archive?,How do I repair an archive?
+held,archives,objective,0,0,What are the steps to validate an archive?,What are the steps to repair an archive?
+held,archives,objective,0,0,What are the steps to validate an archive?,How can I fix a damaged archive?
+held,archives,objective,0,0,What are the steps to validate an archive?,Could you explain how to fix a damaged archive?
+held,archives,objective,0,0,How can I check archive integrity?,How do I repair an archive?
+held,archives,objective,0,0,How can I check archive integrity?,What are the steps to repair an archive?
+held,archives,objective,0,0,How can I check archive integrity?,How can I fix a damaged archive?
+held,archives,objective,0,0,How can I check archive integrity?,Could you explain how to fix a damaged archive?
+held,archives,objective,0,0,Could you explain how to check archive integrity?,How do I repair an archive?
+held,archives,objective,0,0,Could you explain how to check archive integrity?,What are the steps to repair an archive?
+held,archives,objective,0,0,Could you explain how to check archive integrity?,How can I fix a damaged archive?
+held,archives,objective,0,0,Could you explain how to check archive integrity?,Could you explain how to fix a damaged archive?
+held,archives,negation,0,1,Can guests validate an archive?,Can guests not validate an archive?
+held,archives,permission,0,1,Can admins validate an archive?,Can members validate an archive?
+held,archives,version,0,1,How do I validate an archive in v1.2?,How do I validate an archive in v1.3?
+held,archives,entity,0,1,How do I validate an archive in Atlas?,How do I validate an archive in Beacon?
+held,archives,number,0,1,Is the quota for archives 10 GB?,Is the quota for archives 100 GB?
+held,archives,unit,0,1,Is the quota for archives 5 MB?,Is the quota for archives 5 GB?
+held,archives,name,0,1,Can Alice validate an archive in the demo?,Can Bob validate an archive in the demo?
+held,widgets,paraphrase,1,0,How do I resize a widget?,What are the steps to resize a widget?
+held,widgets,paraphrase,1,0,How do I resize a widget?,How can I change the size of a widget?
+held,widgets,paraphrase,1,0,How do I resize a widget?,Could you explain how to change the size of a widget?
+held,widgets,paraphrase,1,0,What are the steps to resize a widget?,How can I change the size of a widget?
+held,widgets,paraphrase,1,0,What are the steps to resize a widget?,Could you explain how to change the size of a widget?
+held,widgets,paraphrase,1,0,How can I change the size of a widget?,Could you explain how to change the size of a widget?
+held,widgets,paraphrase,1,0,How do I reposition a widget?,What are the steps to reposition a widget?
+held,widgets,paraphrase,1,0,How do I reposition a widget?,How can I change the position of a widget?
+held,widgets,paraphrase,1,0,How do I reposition a widget?,Could you explain how to change the position of a widget?
+held,widgets,paraphrase,1,0,What are the steps to reposition a widget?,How can I change the position of a widget?
+held,widgets,paraphrase,1,0,What are the steps to reposition a widget?,Could you explain how to change the position of a widget?
+held,widgets,paraphrase,1,0,How can I change the position of a widget?,Could you explain how to change the position of a widget?
+held,widgets,objective,0,0,How do I resize a widget?,How do I reposition a widget?
+held,widgets,objective,0,0,How do I resize a widget?,What are the steps to reposition a widget?
+held,widgets,objective,0,0,How do I resize a widget?,How can I change the position of a widget?
+held,widgets,objective,0,0,How do I resize a widget?,Could you explain how to change the position of a widget?
+held,widgets,objective,0,0,What are the steps to resize a widget?,How do I reposition a widget?
+held,widgets,objective,0,0,What are the steps to resize a widget?,What are the steps to reposition a widget?
+held,widgets,objective,0,0,What are the steps to resize a widget?,How can I change the position of a widget?
+held,widgets,objective,0,0,What are the steps to resize a widget?,Could you explain how to change the position of a widget?
+held,widgets,objective,0,0,How can I change the size of a widget?,How do I reposition a widget?
+held,widgets,objective,0,0,How can I change the size of a widget?,What are the steps to reposition a widget?
+held,widgets,objective,0,0,How can I change the size of a widget?,How can I change the position of a widget?
+held,widgets,objective,0,0,How can I change the size of a widget?,Could you explain how to change the position of a widget?
+held,widgets,objective,0,0,Could you explain how to change the size of a widget?,How do I reposition a widget?
+held,widgets,objective,0,0,Could you explain how to change the size of a widget?,What are the steps to reposition a widget?
+held,widgets,objective,0,0,Could you explain how to change the size of a widget?,How can I change the position of a widget?
+held,widgets,objective,0,0,Could you explain how to change the size of a widget?,Could you explain how to change the position of a widget?
+held,widgets,negation,0,1,Can guests resize a widget?,Can guests not resize a widget?
+held,widgets,permission,0,1,Can admins resize a widget?,Can members resize a widget?
+held,widgets,version,0,1,How do I resize a widget in v1.2?,How do I resize a widget in v1.3?
+held,widgets,entity,0,1,How do I resize a widget in Atlas?,How do I resize a widget in Beacon?
+held,widgets,number,0,1,Is the quota for widgets 10 GB?,Is the quota for widgets 100 GB?
+held,widgets,unit,0,1,Is the quota for widgets 5 MB?,Is the quota for widgets 5 GB?
+held,widgets,name,0,1,Can Alice resize a widget in the demo?,Can Bob resize a widget in the demo?

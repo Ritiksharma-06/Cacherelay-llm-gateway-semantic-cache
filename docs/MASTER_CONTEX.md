@@ -1,6 +1,6 @@
 # LLM Gateway & Semantic Caching Platform — Master Context
 
-Updated: 18 December 2026 | Design revision 2
+Updated: 20 December 2026 | Design revision 2
 
 ## 1. Mission and positioning
 
@@ -19,7 +19,26 @@ Build an independent, production-oriented LLM gateway that reduces redundant mod
 
 ## 3. Current state
 
-**Phase 2 — Exact Cache & Distributed Coordination passed local validation on 18 December 2026.** Caching remains off by default. Semantic caching has not started.
+**Phase 4 — Model Routing & Reliability passed local tests after independent review fixes on 20 December 2026.** Caching and fallback remain opt-in. Phase 5 has not started.
+
+- The [alias registry](../README.MD#configure-routing) checks tenant grants, message capabilities and output limits. Optional OpenAI and Ollama adapters share bounded HTTP handling. The deterministic fake remains the default. No migration or dependency change was required.
+- One router owns the request-wide attempt budget (default two), deadline-aware jitter and Retry-After. Only pre-delivery failures and explicit 429s can trigger another provider call. Treat all current 5xx as uncertain. Process-local provider/model circuits allow one recovery probe per replica.
+- Both caches use the primary route before circuit admission. Skip publication for every fallback. Record sanitized attempts, decisions, actual provider metadata and breaker transitions. See [Architecture](Architecture.md#6-reliability-and-routing).
+- Review tightened duplicate route configuration, returned model checks, provider log filtering, delivery classification and disconnect handling. Expired enclosing timers count toward the breaker. A cache leader must revalidate its lease and epochs before another attempt. After a miss and exhausted coordination recovery, a final read can recover a published answer or identify a live owner without restarting election.
+- The HTTP adapter joins bounded response cleanup on cancellation and handles legacy HTTP dates. It rejects contradictory responses before cache publication. OpenAI and Ollama use a new response validation version in the cache identity to exclude older records.
+- The local suite passed 334 tests with 96% combined statement and branch coverage. Three 133-test repeats passed, including nine additional two-replica bursts. One earlier FAQ miss remains unexplained and has additional diagnostics. A persistent Redis outage, lease loss or cancellation after dispatch can still duplicate work. Live generation and hosted CI remain unverified. See [Development Status](DEVELOPMENT_STATUS.md).
+
+### Phase 3 baseline
+
+Semantic Cache & Quality Evaluation passed local review on 19 December 2026 for the closed workspace FAQ demo.
+
+- Alembic `0004` adds nullable workload approval. The gateway requires a positive exact TTL, trusted `workspace-faq-v1` approval, explicit semantic mode, one catalog question and deterministic settings. Only the optional host setup loads the pinned 384-dimensional MiniLM model. The ordinary Compose image retains the existing base dependencies and exact path.
+- After an exact miss Redis Search FLAT proposes one filtered candidate. The gateway rechecks the authoritative exact payload and vector metadata against live generations and matching expiration. Only an owner with a successfully published exact result may index a vector. Replay never creates evidence. Admission, quota and exact coalescing remain in effect.
+- [Evaluation v1](SEMANTIC_EVALUATION.md) contains 1,120 synthetic pairs in 32 disjoint topic groups. Tuning selected 0.94 cosine. Held out, 43 of 43 accepts were correct, recall was 43/192 (22.40%) and false accepts were 0/368 including 0/112 mandatory fixtures. The real model plus Redis reproduced all 560 decisions. The small correlated sample supports only the catalog demo. Broader traffic requires new labels and independent evaluation.
+- Review hardened the release gate, dataset validation, Redis schema check, vector binding, startup cleanup and monotonic sub-deadlines. The host checks the reviewed evaluation report once per process. Missing or changed approval evidence disables reuse. Re-evaluate and restart for a new release. The release digest also isolates prior vector metadata.
+- The isolated full run passed 245 tests with 96% combined statement and branch coverage. Nine isolated two-replica bursts each produced one call. Two earlier bursts with overlapping local checks exhausted the Redis timeout retry budget, causing duplicate work and two 503s each. Single-flight remains best effort during contention. See [Development Status](DEVELOPMENT_STATUS.md) for commands, resource limits and release caveats.
+
+### Phase 2 baseline
 
 - The authenticated chat, model-list and admin invalidation routes enforce PostgreSQL identity and versioned policy, shared Redis quotas, bounded concurrency and monotonic deadlines. Alembic revision `0003` adds the tenant TTL ceiling.
 - Exact reuse requires a positive policy TTL, explicit caller opt-in and temperature zero. SHA-256 fingerprints isolate tenants, API keys, roles, routes, policies, request content and random tenant/model generations. Redis Lua checks generations on reads and checks generations plus lease ownership on publication.
@@ -29,7 +48,7 @@ Build an independent, production-oriented LLM gateway that reduces redundant mod
 - The gateway emits Prometheus metrics for admission, provider calls, cache outcomes, Redis operations and coordination. A live OpenAI call and hosted GitHub Actions run remain unverified.
 
 Repository inspection on `feat/project-foundation` confirmed an existing Python 3.12.10 virtual environment, empty `app/` and `tests/` directories, and no dependency manifest, Compose setup or CI at the start of Phase 0. See DEVELOPMENT_STATUS.md for verification results.
-No benchmark has run. See [Development Status](DEVELOPMENT_STATUS.md) for executed checks and [README](../README.MD) for the runnable API.
+No sustained load benchmark has run. See [Development Status](DEVELOPMENT_STATUS.md) for executed checks and [README](../README.MD) for the runnable API.
 
 ## 4. Product contract and scope
 

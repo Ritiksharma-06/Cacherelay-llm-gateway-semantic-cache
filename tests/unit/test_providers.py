@@ -1,14 +1,24 @@
 import asyncio
 import json
+import logging
+import time
+from collections.abc import AsyncIterator
 
 import httpx
 import pytest
 from pydantic import SecretStr
 
 from app.api.schemas import ChatRequest, Message
-from app.providers.base import ProviderRejected, ProviderUnavailable
+from app.core.config import Settings
+from app.core.deadline import deadline_timeout
+from app.core.errors import GatewayError
+from app.providers.base import Failure, ProviderRejected, ProviderUnavailable
 from app.providers.fake import FakeProvider
+from app.providers.http import retry_after
+from app.providers.ollama import OllamaProvider
 from app.providers.openai import MAX_RESPONSE_BYTES, OpenAIProvider
+from app.routing.router import Router
+from app.telemetry import Metrics
 
 pytestmark = pytest.mark.asyncio
 KEY = SecretStr("test-provider-credential")
@@ -21,7 +31,7 @@ REQUEST = ChatRequest(
 )
 RESPONSE = {
     "id": "upstream-id",
-    "model": "actual-model-version",
+    "model": "configured-model-2026-01-01",
     "choices": [
         {
             "index": 0,
@@ -91,7 +101,7 @@ async def test_openai_text_contract(usage: dict[str, int] | None) -> None:
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         result = await OpenAIProvider(client, KEY, "configured-model").complete(REQUEST)
-    assert result.model == "actual-model-version"
+    assert result.model == "configured-model-2026-01-01"
     assert result.choices[0].message.content == "hi"
     assert result.model_dump()["usage"] == usage
     assert "upstream-id" not in result.model_dump_json()
@@ -154,3 +164,363 @@ async def test_response_bounds(response: httpx.Response) -> None:
     async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: response)) as client:
         with pytest.raises(ProviderUnavailable):
             await OpenAIProvider(client, KEY, "configured-model").complete(REQUEST)
+
+
+OLLAMA = {
+    "model": "local:1b",
+    "done": True,
+    "done_reason": "stop",
+    "message": {"role": "assistant", "content": "answer"},
+    "prompt_eval_count": 4,
+    "eval_count": 2,
+}
+
+
+async def test_ollama_contract_and_unknown_usage() -> None:
+    calls = 0
+
+    def send(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        assert request.url == "http://127.0.0.1:11434/api/chat"
+        assert "authorization" not in request.headers and "cookie" not in request.headers
+        assert json.loads(request.content) == {
+            "model": "local:1b",
+            "stream": False,
+            "messages": [m.model_dump() for m in REQUEST.messages],
+            "options": {"temperature": 0.4, "top_p": 0.9, "num_predict": 5},
+        }
+        body = dict(OLLAMA)
+        if calls == 2:
+            del body["eval_count"]
+            body["done_reason"] = "length"
+        return httpx.Response(200, json=body, headers={"Set-Cookie": "session=private; Path=/"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as client:
+        adapter = OllamaProvider(client, "local:1b")
+        first = await adapter.complete(REQUEST)
+        assert first.usage and first.usage.model_dump() == {
+            "prompt_tokens": 4,
+            "completion_tokens": 2,
+            "total_tokens": 6,
+        }
+        assert first.model == "local:1b" and first.choices[0].message.content == "answer"
+        second = await adapter.complete(REQUEST)
+        assert second.usage is None and second.choices[0].finish_reason == "length"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"model": "unauthorized"},
+        {"done": False},
+        {"done": 1},
+        {"done_reason": "unknown"},
+        {"eval_count": 6},
+        {"prompt_eval_count": -1},
+        {"message": {"role": "user", "content": "secret"}},
+    ],
+)
+async def test_incomplete_ollama(bad: dict[str, object]) -> None:
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=OLLAMA | bad))
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(ProviderUnavailable) as exc:
+            await OllamaProvider(client, "local:1b").complete(REQUEST)
+        assert not exc.value.category.retryable and "secret" not in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    "fault,category",
+    [
+        (429, Failure.RATE_LIMIT),
+        (503, Failure.SERVER),
+        (502, Failure.SERVER),
+        (403, Failure.AUTH),
+        (401, Failure.AUTH),
+        (422, Failure.INVALID),
+        (httpx.ConnectTimeout("private"), Failure.CONNECT),
+        (httpx.ConnectError("private"), Failure.CONNECT),
+        (httpx.ReadError("private"), Failure.AMBIGUOUS),
+        (httpx.WriteError("private"), Failure.AMBIGUOUS),
+    ],
+)
+async def test_failure_categories(fault: int | httpx.HTTPError, category: Failure) -> None:
+    def send(request: httpx.Request) -> httpx.Response:
+        if isinstance(fault, httpx.HTTPError):
+            raise fault
+        return httpx.Response(fault, text="private", headers={"Retry-After": "7"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as client:
+        with pytest.raises(ProviderUnavailable) as exc:
+            await OpenAIProvider(client, KEY, "test").complete(REQUEST)
+        assert exc.value.category == category
+        assert exc.value.retry_after == (7 if fault == 429 else None)
+        assert "private" not in str(exc.value)
+
+
+async def test_retry_after_dates(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(time, "time", lambda: 1)
+    assert retry_after("Thu, 01 Jan 1970 00:00:10 GMT") == 9
+    assert retry_after("Thu, 01 Jan 1970 00:00:00 GMT") == 0
+    assert retry_after("malformed") is None
+    assert retry_after("-1") is None
+    assert retry_after("Thu, 01 Jan 1970 00:00:10") is None
+
+
+@pytest.mark.parametrize(
+    ("value", "delay"),
+    [
+        ("Thu, 01 Jan 1970 00:02:01 GMT", 120),
+        ("Thursday, 01-Jan-70 00:02:01 GMT", 120),
+        ("Thu Jan  1 00:02:01 1970", 120),
+        ("Thu Jan 15 00:02:01 1970", 120 + 14 * 86400),
+    ],
+)
+async def test_retry_after_http_dates_enforce_deadline(
+    value: str, delay: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(time, "time", lambda: 1)
+    attempts = 0
+
+    def reject(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(429, headers={"Retry-After": value})
+
+    settings = Settings(
+        database_url=SecretStr("postgresql+asyncpg://localhost/test"),
+        redis_url=SecretStr("redis://localhost"),
+        provider_max_attempts=2,
+        breaker_threshold=5,
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(reject)) as client:
+        provider = OpenAIProvider(client, KEY, "test")
+        router = Router([provider], settings, Metrics())
+        with pytest.raises(GatewayError) as exc:
+            await router.generate((provider,), REQUEST, time.perf_counter() + 2, 1)
+        assert (exc.value.status, attempts) == (504, 1)
+        assert retry_after(value) == delay
+
+
+@pytest.mark.parametrize("adapter", ["openai", "ollama"])
+@pytest.mark.parametrize("field", ["error", "tool_calls", "function_call", "refusal", "audio"])
+async def test_contradictory_success_is_ambiguous(adapter: str, field: str) -> None:
+    message = {"role": "assistant", "content": "partial"}
+    raw: dict[str, object] = {"model": "test"}
+    if field == "error":
+        raw[field] = {"message": "private"}
+    else:
+        message[field] = "private"
+    if adapter == "ollama":
+        raw.update(done=True, done_reason="stop", message=message)
+    else:
+        raw.update(choices=[{"index": 0, "message": message, "finish_reason": "stop"}])
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=raw))
+    async with httpx.AsyncClient(transport=transport) as client:
+        provider = (
+            OllamaProvider(client, "test")
+            if adapter == "ollama"
+            else OpenAIProvider(client, KEY, "test")
+        )
+        with pytest.raises(ProviderUnavailable) as exc:
+            await provider.complete(REQUEST)
+        assert exc.value.category == Failure.AMBIGUOUS
+        assert "private" not in str(exc.value)
+
+
+async def test_provider_wire_logs_are_private(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+
+    def send(request: httpx.Request) -> httpx.Response:
+        logging.getLogger("httpcore.http11").debug("private-response-header")
+        return httpx.Response(503, extensions={"reason_phrase": b"private-reason"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as client:
+        with pytest.raises(ProviderUnavailable):
+            await OpenAIProvider(client, KEY, "configured-model").complete(REQUEST)
+        assert "private-" not in caplog.text
+        await client.get("https://example.org/unrelated")
+        assert "unrelated" in caplog.text
+
+
+async def test_connection_error_after_headers_is_ambiguous() -> None:
+    class Interrupted(httpx.AsyncByteStream):
+        closed = False
+
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            yield b'{"model":'
+            raise httpx.ConnectError("private")
+
+        async def aclose(self) -> None:
+            self.closed = True
+
+    body = Interrupted()
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, stream=body))
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(ProviderUnavailable) as exc:
+            await OpenAIProvider(client, KEY, "configured-model").complete(REQUEST)
+        assert body.closed
+        assert exc.value.category == Failure.AMBIGUOUS
+
+
+async def test_cancelled_response_closes_and_client_recovers() -> None:
+    started = asyncio.Event()
+
+    class Blocked(httpx.AsyncByteStream):
+        closed = False
+
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            started.set()
+            await asyncio.Event().wait()
+            yield b""
+
+        async def aclose(self) -> None:
+            self.closed = True
+
+    body = Blocked()
+
+    def send(request: httpx.Request) -> httpx.Response:
+        if started.is_set():
+            return httpx.Response(200, json=RESPONSE)
+        return httpx.Response(200, stream=body)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as client, asyncio.timeout(3):
+        provider = OpenAIProvider(client, KEY, "configured-model")
+        pending = asyncio.create_task(provider.complete(REQUEST))
+        await started.wait()
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        assert body.closed and not client.is_closed
+        assert (await provider.complete(REQUEST)).model == RESPONSE["model"]
+    assert client.is_closed
+
+
+@pytest.mark.parametrize("stage", ["complete", "error", "reading"])
+async def test_cancelled_real_pool_recovers(stage: str) -> None:
+    # A mock stream cannot detect a connection left active in HTTPcore.
+    requests = 0
+    reading = asyncio.Event()
+    body = json.dumps(OLLAMA).encode()
+
+    async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        nonlocal requests
+        try:
+            while True:
+                headers = await reader.readuntil(b"\r\n\r\n")
+                size = headers.lower().split(b"content-length: ")[1].split(b"\r")[0]
+                await reader.readexactly(int(size))
+                requests += 1
+                status = b"503 Busy" if requests == 1 and stage == "error" else b"200 OK"
+                head = b"HTTP/1.1 %s\r\nContent-Length: %d\r\n\r\n" % (status, len(body))
+                writer.write(head + (body[:1] if requests == 1 and stage == "reading" else body))
+                await writer.drain()
+        except (asyncio.IncompleteReadError, ConnectionError):
+            pass
+        finally:
+            writer.close()
+
+    async def interrupt(response: httpx.Response) -> None:
+        if requests == 1:
+            if stage == "reading":
+                reading.set()
+            else:
+                task = asyncio.current_task()
+                assert task is not None
+                asyncio.get_running_loop().call_soon(task.cancel)
+
+    async with (
+        asyncio.timeout(5),
+        await asyncio.start_server(serve, "127.0.0.1", 0) as server,
+        httpx.AsyncClient(
+            trust_env=False,
+            limits=httpx.Limits(max_connections=1),
+            timeout=1,
+            event_hooks={"response": [interrupt]},
+        ) as client,
+    ):
+        provider = OllamaProvider(client, "local:1b")
+        provider.url = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}/api/chat"
+        pending = asyncio.create_task(provider.complete(REQUEST))
+        if stage == "reading":
+            await reading.wait()
+            pending.cancel()
+            asyncio.get_running_loop().call_soon(pending.cancel)
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        for _ in range(2):
+            assert (await provider.complete(REQUEST)).model == "local:1b"
+        assert requests == 3
+
+
+@pytest.mark.parametrize("reason", ["cancel", "deadline"])
+async def test_stop_before_http_dispatch(reason: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+    now = time.perf_counter()
+    monkeypatch.setattr(time, "perf_counter", lambda: now)
+
+    def send(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json=OLLAMA)
+
+    def expire() -> None:
+        nonlocal now
+        now += 10
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as client:
+        provider = OllamaProvider(client, "local:1b")
+
+        async def generate() -> None:
+            async with deadline_timeout(now + 2):
+                task = asyncio.current_task()
+                assert task is not None
+                asyncio.get_running_loop().call_soon(task.cancel if reason == "cancel" else expire)
+                await provider.complete(REQUEST)
+
+        with pytest.raises(asyncio.CancelledError if reason == "cancel" else TimeoutError):
+            await asyncio.create_task(generate())
+        assert calls == 0
+
+
+@pytest.mark.parametrize("stalled", [False, True])
+async def test_close_is_joined_and_bounded(stalled: bool) -> None:
+    closing, release, finished = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    class DelayedClose(httpx.AsyncByteStream):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            yield json.dumps(OLLAMA).encode()
+
+        async def aclose(self) -> None:
+            closing.set()
+            try:
+                await release.wait()
+            finally:
+                finished.set()
+
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, stream=DelayedClose()))
+    async with httpx.AsyncClient(transport=transport) as client, asyncio.timeout(2):
+        provider = OllamaProvider(client, "local:1b")
+        pending = asyncio.create_task(provider.complete(REQUEST))
+        await closing.wait()
+        if stalled:
+            with pytest.raises(TimeoutError):
+                await pending
+        else:
+            for _ in range(2):
+                pending.cancel()
+                await asyncio.sleep(0)
+            assert not finished.is_set() and not pending.done()
+            release.set()
+            with pytest.raises(asyncio.CancelledError):
+                await pending
+        assert finished.is_set()
+
+
+@pytest.mark.parametrize("model", ["unapproved", "approved-2025-99-99", "approved-２０２５-01-01"])
+async def test_openai_rejects_unapproved_model(model: str) -> None:
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json=RESPONSE | {"model": model}))
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(ProviderUnavailable) as exc:
+            await OpenAIProvider(client, KEY, "approved").complete(REQUEST)
+        assert not exc.value.category.retryable

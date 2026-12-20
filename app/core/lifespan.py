@@ -2,21 +2,25 @@ import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.cache.exact import ExactCache
+from app.cache.semantic import APPROVED, SemanticCache
 from app.coordination.limiter import RateLimiter
 from app.coordination.singleflight import SingleFlight
 from app.core.config import Settings
 from app.db.identity import IDENTITY_QUERY, Authenticator
 from app.db.postgres import create_engine
 from app.db.redis import create_redis
+from app.embeddings import LocalEmbedding
 from app.gateway.service import Gateway
 from app.providers.base import Provider
 from app.providers.fake import FakeProvider
+from app.providers.ollama import OllamaProvider
 from app.providers.openai import OpenAIProvider
 from app.telemetry import Metrics
 
@@ -74,25 +78,46 @@ async def open_gateway(settings: Settings, resources: Resources) -> AsyncIterato
         providers: dict[str, Provider] = {
             "fake-chat": FakeProvider(settings.fake_latency_ms, settings.fake_failure)
         }
-        if settings.cacherelay_openai_api_key is not None:
-            client = await stack.enter_async_context(
+
+        async def http_client() -> httpx.AsyncClient:
+            return await stack.enter_async_context(
                 httpx.AsyncClient(
                     limits=httpx.Limits(max_connections=settings.provider_concurrency),
                     timeout=settings.provider_timeout_seconds,
                     trust_env=False,
                 )
             )
+
+        if settings.cacherelay_openai_api_key is not None:
             providers["openai-chat"] = OpenAIProvider(
-                client, settings.cacherelay_openai_api_key, settings.openai_model
+                await http_client(), settings.cacherelay_openai_api_key, settings.openai_model
+            )
+        if settings.ollama_model is not None:
+            providers["ollama-chat"] = OllamaProvider(
+                await http_client(), settings.ollama_model, settings.ollama_host
             )
         metrics = Metrics()
+        exact = ExactCache(resources.redis, settings, metrics)
+        semantic = None
+        if settings.semantic_model_dir and APPROVED:
+            model = LocalEmbedding(Path(settings.semantic_model_dir))
+            candidate = SemanticCache(exact, model, settings.embedding_timeout_seconds)
+            try:
+                async with asyncio.timeout(60):
+                    await model.start()
+                    await candidate.initialize()
+                stack.callback(model.close)
+                semantic = candidate
+            except Exception:
+                metrics.cache_errors.labels("semantic_startup").inc()
+            finally:
+                if semantic is None:
+                    model.close()
         yield Gateway(
             settings,
             Authenticator(resources.sessions),
             RateLimiter(resources.redis),
             providers,
             metrics,
-            SingleFlight(
-                ExactCache(resources.redis, settings, metrics), settings.cache_route_version
-            ),
+            SingleFlight(exact, settings.cache_route_version, semantic),
         )

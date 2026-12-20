@@ -23,11 +23,11 @@ from app.api.schemas import (
     InvalidateTenant,
     ModelList,
 )
-from app.core.deadline import remaining
+from app.core.deadline import deadline_timeout, remaining
 from app.core.errors import GatewayError, deadline_exceeded, unauthorized
 from app.core.json import decode_json
 from app.gateway.service import Gateway
-from app.telemetry import CacheObservation
+from app.telemetry import CacheObservation, request_context
 
 MAX_BODY_BYTES = 64 * 1024
 ERROR_TYPES = {
@@ -98,17 +98,24 @@ class GatewayRoute(APIRoute):
         handler = super().get_route_handler()
 
         async def dispatch(request: Request) -> Response:
+            request_id = uuid4().hex
+            context = request_context.set(request_id)
+            try:
+                return await handle(request, request_id)
+            finally:
+                request_context.reset(context)
+
+        async def handle(request: Request, request_id: str) -> Response:
             gateway: Gateway = request.app.state.gateway
             start = time.perf_counter()
             deadline = start + gateway.settings.request_timeout_seconds
             request.state.deadline = deadline
             observation = CacheObservation()
             request.state.cache_observation = observation
-            request_id = uuid4().hex
             try:
                 if gateway.requests.locked():
                     raise GatewayError(503, "gateway_busy", "Gateway capacity exhausted.")
-                async with gateway.requests, asyncio.timeout(remaining(deadline)):
+                async with gateway.requests, deadline_timeout(deadline):
                     with gateway.metrics.inflight.track_inprogress():
                         if request.query_params:
                             raise GatewayError(
@@ -116,7 +123,7 @@ class GatewayRoute(APIRoute):
                             )
                         modes = request.headers.getlist("x-cache-mode")
                         if modes not in ([], ["off"]) and not (
-                            self.name == "chat" and modes == ["exact"]
+                            self.name == "chat" and modes in (["exact"], ["semantic"])
                         ):
                             raise GatewayError(
                                 400, "invalid_cache_mode", "Unsupported or duplicate X-Cache-Mode."
@@ -220,7 +227,7 @@ async def chat(
     response: Response,
     body: ChatRequest,
     credentials: Bearer,
-    x_cache_mode: Annotated[Literal["off", "exact"], Header()] = "off",
+    x_cache_mode: Annotated[Literal["off", "exact", "semantic"], Header()] = "off",
 ) -> Completion:
     gateway: Gateway = request.app.state.gateway
     work = gateway.chat(
@@ -230,10 +237,7 @@ async def chat(
         x_cache_mode,
         request.state.cache_observation,
     )
-    if x_cache_mode == "exact" and body.temperature == 0:
-        completion, provider, status = await _while_connected(request, work)
-    else:
-        completion, provider, status = await work
+    completion, provider, status = await _while_connected(request, work)
     response.headers["X-Cache-Status"] = status
     response.headers["X-Model-Alias"] = body.model
     response.headers["X-Provider"] = provider

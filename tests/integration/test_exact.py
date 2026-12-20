@@ -45,7 +45,7 @@ class Case:
             REQUEST,
             self.provider,
             self.deadline,
-            lambda: self.provider.complete(REQUEST),
+            lambda _deadline, _check: self.provider.complete(REQUEST),
         )
 
     def metrics(self) -> str:
@@ -608,7 +608,7 @@ async def test_concurrent_read_timeouts_rejoin_singleflight(
             REQUEST,
             case.provider,
             case.deadline,
-            lambda: case.provider.complete(REQUEST),
+            lambda _deadline, _check: case.provider.complete(REQUEST),
         )
 
     case.provider.latency_ms = 80
@@ -649,6 +649,66 @@ async def test_follower_retry_preserves_initial_miss(
     assert 'event="lookup_hit"' not in case.metrics()
 
 
+@pytest.mark.parametrize("last_read", ["published", "invalidated", "unavailable"])
+async def test_follower_recovers_after_two_lost_replies(
+    case: Case, monkeypatch: pytest.MonkeyPatch, last_read: str
+) -> None:
+    cache, key = case.cache, case.key
+    assert await cache.acquire(key, "other", case.deadline)
+    answer = await FakeProvider().complete(REQUEST)
+    lookup = cache.lookup
+    reads = 0
+
+    async def race(key: CacheKey, deadline: float) -> tuple[Generation | None, int]:
+        nonlocal reads
+        reads += 1
+        if reads == 2:
+            assert await cache.publish(key, "other", answer, deadline)
+            await cache.release(key, "other", deadline)
+        if reads in (2, 3):
+            assert (await lookup(key, deadline))[0] == answer
+            raise CoordinationTimeout("lookup")
+        if reads == 4:
+            if last_read == "invalidated":
+                await cache.invalidate(case.identity.tenant_id, REQUEST.model, deadline)
+            elif last_read == "unavailable":
+                raise CoordinationTimeout("lookup")
+        return await lookup(key, deadline)
+
+    monkeypatch.setattr(cache, "lookup", race)
+    result, status = await case.run()
+    if last_read == "published":
+        assert (result, status) == (answer, "COALESCED")
+        assert case.provider.calls == 0
+    else:
+        assert status == "BYPASS" and case.provider.calls == 1
+    assert reads == 4
+    assert 'event="read_retry"} 1.0' in case.metrics()
+
+
+async def test_recovery_does_not_bypass_confirmed_owner(
+    case: Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache, key = case.cache, case.key
+    assert await cache.acquire(key, "other", case.deadline)
+    lookup = cache.lookup
+    reads = 0
+
+    async def race(key: CacheKey, deadline: float) -> tuple[Generation | None, int]:
+        nonlocal reads
+        reads += 1
+        if reads in (2, 3):
+            raise CoordinationTimeout("lookup")
+        return await lookup(key, deadline)
+
+    monkeypatch.setattr(cache, "lookup", race)
+    with pytest.raises(GatewayError) as exc:
+        await case.run()
+    assert exc.value.code == "coordination_busy"
+    assert reads == 4 and case.provider.calls == 0
+    assert await cache.redis.get(key.lease) == b"other"
+
+
 async def test_persistent_outage_bounds_bypass_and_cleans_up(
     case: Case, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -664,7 +724,9 @@ async def test_persistent_outage_bounds_bypass_and_cleans_up(
         raise AssertionError
 
     async def send() -> tuple[Generation, str]:
-        return await flight.run(case.identity, REQUEST, case.provider, case.deadline, hang)
+        return await flight.run(
+            case.identity, REQUEST, case.provider, case.deadline, lambda _deadline, _check: hang()
+        )
 
     down = AsyncMock(side_effect=TimeoutError)
     async with asyncio.timeout(3):
@@ -685,7 +747,7 @@ async def test_persistent_outage_bounds_bypass_and_cleans_up(
             REQUEST,
             case.provider,
             case.deadline,
-            lambda: case.provider.complete(REQUEST),
+            lambda _deadline, _check: case.provider.complete(REQUEST),
         )
     )[1] == "MISS"
 
@@ -705,7 +767,13 @@ async def test_local_waiters_wake_on_cancel_and_recheck_epoch(
 
     async with asyncio.timeout(3):
         leader = asyncio.create_task(
-            flight.run(case.identity, REQUEST, case.provider, case.deadline, hang)
+            flight.run(
+                case.identity,
+                REQUEST,
+                case.provider,
+                case.deadline,
+                lambda _deadline, _check: hang(),
+            )
         )
         await started.wait()
         signal = flight._pollers[case.key.fingerprint]
@@ -722,7 +790,7 @@ async def test_local_waiters_wake_on_cancel_and_recheck_epoch(
                 REQUEST,
                 case.provider,
                 case.deadline,
-                lambda: case.provider.complete(REQUEST),
+                lambda _deadline, _check: case.provider.complete(REQUEST),
             )
         )
         await waiting.wait()

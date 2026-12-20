@@ -26,11 +26,17 @@ def migrated() -> Settings:
         fake_latency_ms=0,
         fake_failure="none",
         cacherelay_openai_api_key=None,
+        ollama_model=None,
+        model_routes={},
+        provider_max_attempts=2,
+        breaker_threshold=5,
+        breaker_cooldown_seconds=15,
         metrics_token=None,
         provider_concurrency=8,
         max_inflight_requests=64,
         request_timeout_seconds=10,
         provider_timeout_seconds=5,
+        semantic_model_dir=None,
     )
 
 

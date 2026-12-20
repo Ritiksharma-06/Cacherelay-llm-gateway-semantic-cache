@@ -1,12 +1,14 @@
 # Development Status
 
-Updated: 18 December 2026 | Design revision 2
+Updated: 20 December 2026 | Design revision 2
 
 ## Current phase
 
-Phase 2 — Exact Cache & Distributed Coordination completed locally on
-18 December 2026. Exact caching requires both tenant approval and request
-opt-in. Phase 3 has not started.
+Phase 4 — Model Routing & Reliability passed local tests after the
+independent review fixes on 20 December 2026. Live provider verification
+and hosted CI are pending.
+Fallback and caching remain off by default. Semantic reuse stays limited to
+the [evaluated FAQ catalog](SEMANTIC_EVALUATION.md). Phase 5 has not started.
 
 Starting point on `feat/project-foundation` at `9a786f8` was a tracked README and .gitignore, with AGENTS.md and docs untracked. The Python 3.12.10 environment contained only pip 26.3.1. Both app/ and tests/ were empty. No manifest, routes, migrations, container configuration or workflows existed.
 
@@ -47,17 +49,17 @@ The local exit gate passed. See the verification record below for limits of the 
 Exit: one healthy burst generation and verified correctness; record actual measurements and failures.
 
 ### Phase 3 — Semantic cache & quality gate
-- [ ] Embedding adapter, fixed model/version/dimension and bounded inference; choose Redis FLAT vectors.
-- [ ] Filtered metadata search, fresh record validation, conservative guards and skip policy.
-- [ ] Build versioned labeled paraphrase + hard-negative dataset, split by intent/template to avoid leakage.
-- [ ] Sweep thresholds on tuning set; held-out precision, recall, hard-negative false acceptance, cost/latency.
-- [ ] Enable only if Requirements.md quality criteria pass; otherwise narrow scope or disable.
+- [x] Versioned MiniLM, 384 dimensions, bounded CPU inference and Redis FLAT cosine.
+- [x] Filtered metadata search, fresh record validation, conservative guards and skip policy.
+- [x] Versioned labeled paraphrases and hard negatives split by documentation area.
+- [x] Tuning-only threshold sweep, held-out accuracy, latency and resource assumptions.
+- [x] NFR-04 point targets met for the catalog only. Explicit opt-in remains required.
 Exit: reproducible eval and exact-first semantic pipeline with measured quality.
 
 ### Phase 4 — Routing & reliability
-- [ ] Add second real provider adapter, aliases, explicit capability-approved fallback.
-- [ ] Classify errors, bound retry/deadline, per-route circuit breaker.
-- [ ] Simulate 429, 5xx, timeout, invalid auth/request, provider outage; verify no fallback cache pollution and safe ambiguous-delivery behavior.
+- [x] Add second real provider adapter, aliases, explicit capability-approved fallback.
+- [x] Classify errors, bound retry/deadline, per-route circuit breaker.
+- [x] Simulate 429, 5xx, timeout, invalid auth/request, provider outage and verify fallback isolation and safe ambiguous-delivery behavior.
 Exit: failure test matrix and actual provider metadata verified.
 
 ### Phase 5 — Accounting & ops hardening
@@ -80,10 +82,320 @@ Exit: another developer can clone, run, reproduce and discuss the trade-offs.
 
 ## Current blockers / bugs
 
-No known local Phase 2 blockers. The OpenAI adapter has no live vendor verification.
+OpenAI and Ollama have controlled transport coverage only. Single-flight
+can duplicate work under repeated Redis timeouts. Generalization beyond
+the FAQ catalog is unverified.
 Hosted GitHub Actions has not run. Compose uses loopback ports and local-only
 database credentials. Redis state loss resets request quotas. Provider concurrency
 is bounded independently per process.
+
+## Phase 4 independent review follow-up — 20 December 2026
+
+The independent review found two merge blockers and an early retry.
+Before the fixes, 14 of 17 new targeted checks failed. The previous mock
+stream test did not exercise cleanup in a real HTTP connection pool.
+
+| Finding | Change and evidence |
+| --- | --- |
+| H1 · HTTP connection lost on cancellation | The shared adapter owns response close even at EOF, forwards cancellation once and joins cleanup before releasing capacity. A dedicated close task has a 100 ms limit. Request, leader and attempt deadlines are checked again before HTTP dispatch. Loopback tests use one pool connection and require two subsequent successful requests after cancellation during a success, a 503 or a partial body. Additional tests cover repeated cancellation and stalled cleanup. |
+| H2 · Contradictory upstream success | Reject errors, refusals, calls and non-text output before normalization. Both adapters returned 503 for injected errors and tool calls without retry, fallback, lease residue, exact entry or vector. A valid response then populated both stores and served an exact hit. The `text-v2` route component isolates older OpenAI and Ollama responses without a Redis flush. |
+| M1 · Premature retry | Interpret the legacy HTTP asctime format as UTC. All three HTTP-date formats now return 504 after one upstream 429 when the delay exceeds the request budget. |
+| L1 · Intermittent FAQ miss | The original miss had insufficient diagnostics to establish its cause. The gateway test checks seed publication and reports cache counters on failure. Metrics distinguish no candidate, invalid or rejected candidate, stage timeout and skipped publication. The timeout, quality threshold and expected hits are unchanged. |
+
+### Local verification
+
+Windows Python 3.12.10, local Redis Search and PostgreSQL `cacherelay_test`,
+offline pinned MiniLM snapshot as in the Phase 3 commands. Coverage data
+went to a temporary file. No dependency or database migration changes.
+
+- `python -m pytest -q tests/unit` passed 197 tests.
+- `python -m pytest -q -s -m "integration or not integration" --cov=app --cov-report=term-missing`
+  passed all 334 tests in 123.12 s with 96% combined statement and branch
+  coverage. The 560 held-out decisions matched, with 43 hits and zero false
+  accepts. Three two-replica bursts each returned one MISS and 99 COALESCED.
+  One burst recovered a Redis lookup timeout.
+- After adding explicit timeout and skipped-store counter assertions, three
+  fresh pytest processes each passed all 133 selected tests. Each of the
+  nine additional 100-request bursts returned one MISS and 99 COALESCED.
+  Two bursts recovered a lookup timeout. The original FAQ miss did not
+  recur in the full run or these repeats. Its cause remains unconfirmed.
+- Three runs of the original router probe with a loopback HTTP server
+  and a one-connection pool each recovered from cancellation. All three
+  subsequent requests per run reached the primary, the breaker stayed
+  closed and the backup received no calls.
+- Dependency checks, Ruff lint and formatting (69 files), strict mypy
+  (63 files), Compose configuration, Alembic current and check passed.
+  The test database is at revision `0004` with no drift.
+
+Repeat the targeted checks from the project root in the virtual environment.
+
+```powershell
+foreach ($round in 1..3) {
+    python -m pytest -q -s -m "integration or not integration" -k "routing or providers or failed_generation or fallback or openai_alias or faq_policy_and_reuse or concurrent or retry_rechecks_leader or leader_race or cancellation or disconnect or test_deadlines or follower_recovers_after_two or recovery_does_not_bypass or burst_100 or enclosing_timer or semantic_cold_burst or contradictory or late_optional or publication_fenced or legacy_http or deadline" --tb=short
+}
+```
+
+No live OpenAI or Ollama generation, image rebuild, deployment or hosted
+CI run. Run hosted CI before merging and verify real providers in a
+controlled environment before enabling them. Phase 5 has not started.
+
+## Phase 4 correctness review — 20 December 2026
+
+Reviewed the uncommitted routing branch based on `aef2be4` against the
+agent instructions, master context, requirements and architecture. No
+critical issue was confirmed. The following fixes have regression coverage.
+
+| Severity and finding | Root cause, correction and evidence |
+| --- | --- |
+| High · Ambiguous delivery | HTTP connection exceptions were retryable even after headers. A controlled stream interrupted after partial JSON now closes and raises an ambiguous failure. No retry or failover is eligible. |
+| High · Unapproved model | OpenAI accepted arbitrary returned names while cache validation only checked a date-shaped suffix. The adapter, exact reuse and logs now share a configured-name or valid dated snapshot check. Tests cover unrelated models, invalid dates and non-ASCII digits. |
+| High · Cancellation before dispatch | Uncached chat lacked disconnect monitoring and immediate failover could run without yielding. Watch every validated chat, yield and check cancellation before another dispatch. Real HTTP disconnects in both cache modes and a cancelled fake rejection verify cleanup and zero fallback calls. |
+| High · Stale owner retry | The lease and generations were checked only before the first attempt. A retry now inherits the leader work deadline and repeats the atomic read. Replacement, invalidation and Redis timeout stop the retry with 503. A valid owner retries once, stores and serves a hit. |
+| High · Duplicate generation after lost replies | Exhausting one restart could bypass a winner. A follower with a known miss now has one final validated read without election. Tests recover a published result, reject stale data, preserve bounded bypass on outage and refuse duplicate generation under a confirmed lease. |
+| Medium · Ambiguous routing policy | Settings decoded duplicate JSON fields with last-value precedence. Strict decoding rejects duplicate primary and fallback fields before building routes. |
+| Medium · Raw transport logs | HTTPX logged upstream reason text before error mapping. HTTPcore debug output can include headers. Context-local filtering suppresses these library records during provider I/O and preserves unrelated traffic logs. |
+| Medium · Late failure and timeout accounting | A ready error could beat the attempt timer. An enclosing request or leader timeout could look like cancellation. Check the monotonic deadline on errors and track actual enclosing timer expiry across tasks. Tests cover late 429, early timer firing and neutral caller cancellation. |
+
+The review also verified semantic hits while the primary circuit is open
+and HTTP response cleanup and client reuse after cancellation. No new
+dependency, migration, increased timeout or relaxed burst assertion.
+
+### Verification
+
+Windows Python 3.12.10, local Compose Redis Search and PostgreSQL
+`cacherelay_test`. The first targeted reproduction failed 14 of 50 checks.
+All 50 passed after the initial changes. The first ten 93-test rounds then
+had one failure in round 2. One replica published while the other recorded
+timeouts and degraded bypass, with two calls in one burst. A deterministic
+lost-reply test reproduced the bypass. The exact source of the Redis delays
+is unknown. After the recovery change all ten 97-test rounds passed.
+The next full coverage run passed 307 tests and failed timeout accounting.
+A frozen performance clock reproduced the missed breaker failure. Tracking
+timer expiry fixed it. The results below include the final full run.
+
+| Check | Result |
+| --- | --- |
+| `python -m pip check`, `python -m ruff check .`, `python -m ruff format --check .`, `python -m mypy` | Passed, 69 formatted and 63 strictly checked files |
+| `python -m pytest -q tests/unit --tb=short` | 174 passed |
+| First loop below, after follower recovery | 10 × 97 passed, including 30 cold bursts of 100 requests across two ASGI replicas |
+| Second loop, after timer correction | 10 × 36 passed with coverage enabled |
+| Full suite below, offline pinned MiniLM snapshot | 309 passed in 119.15 s, none skipped, 96% combined statement and branch coverage. 174 unit, 106 integration and 29 end-to-end. All three bursts returned one MISS and 99 COALESCED. Redis replay matched all 560 decisions, 43 hits and zero false accepts |
+| `docker compose config --quiet`, `python -m alembic current`, `python -m alembic check` | Valid Compose configuration, test database at 0004 without drift |
+
+Use the Phase 3 snapshot path below for `FAQ_EVAL_MODEL` and set `HF_HUB_OFFLINE=1`
+for the full run. Each repeat used a fresh pytest process.
+
+```powershell
+foreach ($round in 1..10) {
+    python -m pytest -q -m "integration or not integration" -k "routing or providers or failed_generation or fallback or openai_alias or faq_policy_and_reuse or concurrent or retry_rechecks_leader or leader_race or cancellation or disconnect or test_deadlines or follower_recovers_after_two or recovery_does_not_bypass or burst_100" --tb=short
+}
+foreach ($round in 1..10) {
+    python -m pytest -q -m "integration or not integration" -k "test_routing or deadline or enclosing_timer or cancellation or http_disconnect or retry_rechecks_leader" --cov=app --cov-report= --tb=short
+}
+python -m pytest -q -s -m "integration or not integration" --cov=app --cov-report=term-missing --tb=short
+```
+
+OpenAI and Ollama generation used controlled transports. No configured
+OpenAI credential or reachable loopback Ollama service was found. Hosted
+CI, a fresh image build and live generation remain pending. The breaker
+is per process. Leases cannot guarantee exactly-once generation. The
+tests are functional checks and make no sustained performance claim.
+Recommend hosted CI before merge and a live smoke test before enabling
+real traffic.
+
+## Phase 4 implementation and verification — 20 December 2026
+
+The clean local `feat/routing-reliability` branch started at Phase 2
+(`ede7184`). With approval, fast-forwarded only that branch to Phase 3
+(`aef2be4`). Before editing, `python -m pytest -q -m "integration or not integration" --tb=short -x`
+passed 244 tests with the optional real embedding replay skipped.
+
+### Implementation
+
+- `app/routing` resolves grants and capabilities, limits retries and failover
+  to a single deadline and attempt budget, and isolates circuit state per
+  process and provider/model pair. Concurrent probe tests rejected 20
+  other calls, ignored obsolete completions and recovered after cancellation.
+- `app/providers` adds Ollama and shared bounded HTTPX handling. OpenAI and
+  Ollama tests use controlled HTTP transports. The fake drives deterministic
+  faults. `app/core`, `app/db/provision.py`, Compose and the environment
+  example expose the [configuration](../README.MD#configure-routing).
+- `app/gateway`, `app/api`, `app/cache/exact.py`, `app/coordination/singleflight.py`
+  and `app/telemetry.py` preserve primary cache identity, exclude fallback
+  publication and record sanitized route outcomes. The Redis test used four
+  concurrent callers and identical primary and fallback model names. All
+  returned misses with no exact entry, vector or remaining lease. A later
+  primary generation restored semantic reuse.
+
+### Local validation
+
+Windows Python 3.12.10 from the project virtual environment, Compose Redis
+Search and PostgreSQL `cacherelay_test`. For the final suite set
+`HF_HUB_OFFLINE=1` and `FAQ_EVAL_MODEL` to the pinned local MiniLM snapshot
+shown in the Phase 3 commands below.
+
+| Command | Result |
+| --- | --- |
+| `python -m pip check`, `python -m ruff check .`, `python -m ruff format --check .`, `python -m mypy` | Passed, 69 formatted files and 63 strictly typed files |
+| `docker compose config --quiet`, `python -m alembic current`, `python -m alembic check` | Valid config, test schema at head 0004 without drift |
+| `python -m pytest -q tests/unit --tb=short` | 163 passed |
+| `python -m pytest -q -s -m integration tests/e2e -k burst_100 --tb=short --cov=app --cov-report=` | Three isolated bursts passed |
+| `python -m pytest -q -s -m "integration or not integration" --cov=app --cov-report=term-missing --tb=short` | Final run passed all 289 tests in 123.50 s with 96% combined statement and branch coverage. Real CPU and Redis replay matched all 560 decisions with 43 hits and no false accepts |
+| `python -m pytest -q -m "integration or not integration" -k "routing or fallback or providers or concurrent_read_timeouts or failed_generation or cancellation or openai_alias" --tb=short` | 67 passed on repeat |
+
+An earlier coverage run passed 278 and failed two cold bursts. Both
+recorded snapshot and lookup timeouts and a second provider call. One also
+returned a coordination_busy 503. The existing bounded retry was exhausted,
+permitting degraded bypass as documented in Phase 3. The cause of the
+Redis delays is unresolved. The three isolated bursts and three final suite
+bursts each produced one MISS and 99 COALESCED responses across two ASGI
+replicas. The 100 ms timeout, acquisition limits and assertions are unchanged.
+These functional checks give no exactly-once or throughput guarantee.
+
+No OpenAI credential or listening loopback Ollama service was available.
+No live generation, paid call, new Compose build, hosted CI or sustained
+benchmark was run. Recommend review and hosted CI before merge, followed by
+a controlled live smoke test before enabling either real provider.
+
+## Phase 3 correctness review — 19 December 2026
+
+Reviewed the uncommitted Phase 3 tree on `feat/semantic-cache` at `ede7184`.
+The application still authenticates the key, loads its tenant policy, authorizes
+the alias and admits quota before cache lookup. The semantic family retains
+the v1 scope, key, role, policy, TTL, provider, model, route version, settings
+and both generations. The candidate read validates expiry and current epochs
+in Lua, then checks the original request digest, response and guards. A hit
+returns before lease election. Only the current owner after a successful
+exact store can write evidence. No Phase 4 changes.
+
+### Findings, fixes and regression evidence
+
+| Finding and reproduced cause | Resolution and test |
+| --- | --- |
+| Wrong answer after partial restore. A vector and its vector-only checksum copied from an export record to an import record passed validation. | Bind the checksum to family and original exact fingerprint. Include the release in the family to isolate old entries. `test_cross_record_vector_swap` now misses. This detects accidental mixing, with Redis still trusted. |
+| A failed report still allowed reuse. Approval previously hashed just catalog text, model, workload and threshold. | Pin the reviewed evaluation decisions, dataset digest and catalog guard signatures too. Check at process startup. `test_failed_quality_report_disables_reuse` covers missing, malformed, failed and inconsistent reports. |
+| The evaluator accepted edits to labels, duplicated or missing pairs and split contamination. | Match the versioned source and validate disjoint areas, question sets, catalog and unordered pairs before tuning. `test_invalid_evaluation_input_is_rejected` covers all four mutations. |
+| An existing L2 index passed the KNN probe. The syntax was compatible with cosine. | Check FT.INFO for HASH, prefix, metadata fields and FLAT FLOAT32 cosine dimension 384. `test_incompatible_existing_index` rejects L2. `test_nearest_with_competing_seeds` checks ranking and scores on either side of 0.94. |
+| A late embedding or search response could beat the asyncio timeout callback. Only the shared budget was checked explicitly. | Check each monotonic stage deadline on return, including before candidate fetch. Both `test_late_optional_result_is_discarded` cases use a controlled clock. A cancelled embedding never reaches the provider in `test_semantic_cancellation_before_search`. |
+| Search startup failure kept the worker and loaded encoder until gateway shutdown. | Close immediately on initialization failure or cancellation and clear the encoder reference. `test_failed_search_startup_releases_embedding` verifies one close before serving. An already running native job may finish. |
+
+### Evaluation verification
+
+The authored CSV and catalog were unchanged. Each split contains 16 areas,
+352 distinct questions, 192 positives and 368 negatives including 112 mandatory
+fixtures. No area or question overlaps. Shared sentence frames and assumed
+synonyms limit independence. An independent local calculation using NumPy
+float64 normalization and dot products on the same MiniLM vectors, with the
+serving guard signatures, matched the 51 tuning points, 0.94 selection,
+149 held-out misses and zero unlabelled accepts. The official rerun reported
+43/43 precision, 43/192 recall, 0/368 false accepts and 0/112 mandatory hits.
+The revised Redis replay checked that every seed was indexed and all 517
+non-hits reached the rejection checks. Both full runs matched 560/560 decisions.
+See [Evaluation v1](SEMANTIC_EVALUATION.md) for latency and confidence limits.
+
+### Commands and outcomes
+
+Executed on Windows with the project's Python 3.12.10 virtual environment.
+The commands below use `python` for `.\.venv\Scripts\python.exe`. The model
+was already cached. The Alembic commands used the loopback Compose URLs
+from `tests/conftest.py` targeting `cacherelay_test` and Redis database zero.
+
+```powershell
+$env:HF_HUB_OFFLINE = '1'
+$env:FAQ_EVAL_MODEL = "$HOME\.cache\huggingface\hub\models--sentence-transformers--all-MiniLM-L6-v2\snapshots\1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+python -m benchmarks.evaluate "$env:FAQ_EVAL_MODEL"
+python -m pip check
+python -m alembic current
+python -m alembic check
+python -m ruff check .
+python -m ruff format --check .
+python -m mypy
+python -m pytest -q
+python -m pytest -q -s -m "integration or not integration" --cov=app --cov-report=term-missing --tb=short
+python -m pytest -q -s -m integration tests/e2e -k burst_100 --tb=short
+python -m pytest -q -s -m integration tests/e2e -k burst_100 --tb=short --cov=app --cov-report=
+python -m pytest -q -m integration tests/integration/test_exact.py tests/integration/test_semantic.py -k "not real_held_out_replay" --tb=short
+```
+
+- Pip, lint, formatting and strict mypy passed. Alembic reported `0004` at
+  head without drift. The unit run passed 122 tests. The repeated exact
+  and semantic integration run passed 91 with the real replay deselected.
+- The first full run overlapped other local checks. It passed 243 and failed
+  two `test_burst_100` rounds. Both saw snapshot and lookup timeouts, three
+  degraded attempts, one duplicate provider call and two `coordination_busy`
+  503 responses. The metrics show exhausted retries. They cannot identify
+  the source of the delay. This is a known limitation of bounded bypass.
+- Repeated the three bursts alone with and without coverage. All six passed.
+  The isolated full rerun passed **245 tests**, none skipped, in 112.73 s
+  with 96% combined statement and branch coverage. Its three bursts each
+  made one call, with 90, 99 and 75 coalesced responses respectively. Two
+  rounds recovered from read timeouts. The default 100 ms timeout, retry
+  limits, exact coordination and burst assertions are unchanged.
+- A separate in-process ASGI smoke probe used the pinned CPU adapter, the
+  test database, a temporary Redis index and a newly provisioned FAQ key.
+  The README backup requests returned 200 MISS, 200 EXACT_HIT and 200
+  SEMANTIC_HIT with one fake generation. The probe removed its temporary
+  tenant and index. Git diff whitespace checks passed.
+- Review recommendation is hosted CI before merge. Keep broader workloads
+  disabled. Isolate Redis pool wait, server latency and event-loop delays
+  under contention before making capacity claims. Hosted CI, paid provider
+  calls, a fresh Compose build and a sustained benchmark were outside this
+  local review.
+
+## Phase 3 implementation and verification — 18 December 2026
+
+Started clean on `feat/semantic-cache` at `ede7184`, the Phase 2 merge.
+Reviewed H1–H2, M1–M3 and L1–L2 below against the code and regression
+fixtures. Before editing, `python -m pytest -q -s -m "integration or not integration" --tb=short --maxfail=2`
+passed 198 tests in 38.50 s. All three two-replica bursts made one fake call
+each. No unresolved material prerequisite was found.
+
+- `app/db`, Alembic `0004`, `app/api`, `app/core` and `app/gateway` add trusted
+  FAQ approval, request opt-in, optional adapter startup and degradation.
+  Existing tenant rows have no approval. The v1 exact fingerprint is unchanged.
+- `app/embeddings`, `app/cache` and `app/coordination` implement one CPU job
+  per process, exact-first lookup, filtered KNN, checked replay and fenced
+  index writes. The semantic hash references the authoritative exact entry
+  to avoid a second response copy. See [Architecture](Architecture.md).
+- `benchmarks/` contains the synthetic source, CSV, evaluator, threshold sweep
+  and error records. The runtime uses an unlabelled catalog. The separate
+  `requirements-semantic.lock` keeps the base runtime and CI free of Torch.
+  Tests exercise cancellation, capacity, policy, scope isolation, guards,
+  expiry, missing or malformed metadata, dependency faults, stale owners,
+  invalidation, concurrent cold requests and absence of replay publication.
+
+### Commands and observed results
+
+Windows 11, Python 3.12.10 in the project virtual environment. Local Compose
+Redis with Search module version 81201 and PostgreSQL `cacherelay_test`.
+For replay set `FAQ_EVAL_MODEL` to the cached snapshot directory and
+`HF_HUB_OFFLINE=1`. The optional packages were installed with
+`python -m pip install --only-binary=:all: --disable-pip-version-check torch==2.10.0 transformers==4.57.6`.
+
+| Command | Observed result |
+| --- | --- |
+| `python -m pip check`, `python -m pip install --dry-run --no-index -r requirements-semantic.lock` | No broken requirements, optional pins satisfied |
+| `python -m ruff check .`, `python -m ruff format --check .`, `python -m mypy` | Passed, 61 formatted files and 56 strictly typed files |
+| `docker compose config --quiet`, `docker compose exec -T redis redis-cli MODULE LIST` | Configuration valid, Search loaded. Real FLAT queries passed |
+| `python -m alembic current`, `python -m alembic check` against the test database | `0004` at head, no drift |
+| `python -m pytest -q` | 117 passed, 116 integration tests deselected |
+| `python -m benchmarks.dataset`, `python -m benchmarks.evaluate "$env:FAQ_EVAL_MODEL"` | 1,120 pairs, 704 strings. Threshold 0.94, held-out precision 43/43, recall 43/192, 0/368 false accepts and 0/112 mandatory hits. No unlabelled accepts |
+| `python -m pytest -q -s -m integration tests/integration/test_semantic.py -k real_held_out --tb=short` | Real CPU + Redis matched 560/560 offline decisions. Query p50/p95/p99 33.81/49.89/65.03 ms |
+| `python -m pytest -q -s -m "integration or not integration" --cov=app --cov-report=term-missing --tb=short` | 233 passed, none skipped, 101.05 s, 95% combined statement and branch coverage. Each of three 100-request bursts produced one MISS and 99 COALESCED |
+
+An additional local ASGI probe used normal lifespan startup, the real snapshot,
+a temporary index prefix and a newly provisioned approved test tenant. The
+README backup questions returned HTTP 200 MISS, EXACT_HIT and SEMANTIC_HIT
+with one fake call. The test tenant and index were removed. The development
+gateway and application database were left unchanged.
+
+The gate applies only to this synthetic catalog. The low recall, small sample
+and correlated phrasing limit confidence. Busy workers skip embedding, and
+cancelled native CPU work can continue occupying the sole slot. The ordinary
+CI path skips the optional replay without model files. No hosted CI, fresh
+Compose gateway build, paid provider validation or sustained load run was
+performed in Phase 3. Next recommended task is review and hosted CI before
+merge, with independent labeling before any workload expansion.
 
 ## Phase 2 correctness review and hardening — 18 December 2026
 
@@ -345,7 +657,8 @@ After dependency changes, regenerate the runtime lock first, then the developmen
 
 ## Benchmark status
 
-No runs performed; all targets in Requirements.md are initial goals. Never report them as achievements.
+The [Phase 3 quality evaluation](SEMANTIC_EVALUATION.md) includes serial local
+latencies. The Phase 6 load and cost benchmarks have not run.
 
 ## Working log template (append after each milestone)
 

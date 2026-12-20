@@ -4,7 +4,7 @@ A distributed LLM gateway and semantic caching platform
 focused on reliability, scalability, concurrency,
 and inference cost optimization.
 
-## Run the Phase 2 gateway
+## Run the Phase 4 gateway
 
 Use Docker with Linux containers and a Compose plugin supporting
 `--wait`. From the repository root, run
@@ -19,8 +19,8 @@ curl -fsS http://127.0.0.1:8000/health/ready
 The first build downloads the pinned images and Python dependencies.
 Compose works without an `.env` file or provider credentials. The one-shot
 `migrate` service should exit with code 0. The gateway, Redis and PostgreSQL
-should be healthy. Alembic revision `0003` adds opt-in exact caching to
-the tenant policies. The default provider is deterministic and runs locally.
+should be healthy. Alembic revision `0004` adds optional FAQ workload approval
+to tenant policies. The default provider is deterministic and runs locally.
 Existing and newly provisioned tenants default to caching off.
 
 | Endpoint | Expected behavior |
@@ -77,7 +77,7 @@ See `/docs` for the generated schema.
 - Optional fields are `temperature` (0–2, default 1), `top_p` (above 0
   through 1, default 1), `max_tokens` (1–4096, default 256) and
   `stream` (false only). Omit `X-Cache-Mode` or set it to `off` for fresh output.
-  See below for `exact`. Duplicate modes and semantic mode return 400.
+  See below for `exact` and `semantic`. Duplicate and unknown modes return 400.
   Unsupported fields, tools, multimodal content and query settings return 400.
 - The response includes `id`, `object`, `created`, the actual `model`,
   one assistant choice and `usage` (null if unknown). Successful chat
@@ -94,7 +94,7 @@ See `/docs` for the generated schema.
   Change the policy and increment its version together. New versions start
   with full buckets. Revocation takes effect on the next authentication.
 - Each process accepts up to 64 API requests and 8 concurrent calls per
-  provider by default. Saturation fails immediately. A provider slot
+  provider by default. Saturated routes are skipped without queuing. A provider slot
   rejection after Redis admission still consumes quota. The 30-second
   request deadline includes body parsing, authentication and admission.
   Each provider gets at most 25 seconds within that deadline.
@@ -133,6 +133,7 @@ Old entries expire naturally. Requests already in progress can finish.
 | BYPASS | Caching off, ineligible, rejected before lookup, or cache coordination unavailable |
 | MISS | Lookup missed and no result was reused. Generation or storage may fail |
 | EXACT_HIT | Reused a validated result on the initial lookup |
+| SEMANTIC_HIT | Reused a validated primary result for an approved FAQ paraphrase |
 | COALESCED | Reused another request's result after waiting or rechecking |
 
 Each hit has fresh IDs and a new timestamp. Usage describes the original
@@ -145,25 +146,119 @@ Redis operation and `CACHE_ROUTE_VERSION=1`. Increment the route version across
 replicas for upstream configuration changes that can affect answers.
 
 Rate limiting fails closed if Redis is unavailable. After admission, a slow
-cache read or lease acquisition allows one fresh election. Persistent cache
+cache read or lease acquisition allows one fresh election. After a miss and
+another coordination timeout, one last read can recover a published result.
+A confirmed active owner with no result at that point returns 503.
+Before each extra generation attempt the leader rechecks ownership and
+generations. Losing that check stops the request with 503. Persistent cache
 failure permits one concurrent uncached generation per matching request
 scope on each replica. Overlapping duplicates on that replica receive 503
 (`coordination_busy`). A failed cache write never retries the provider.
+
+### Optional static FAQ reuse
+
+The default Compose image keeps local inference disabled. The host checks
+the reviewed `benchmarks/faq_v1.json` at process startup. Missing or failed
+evidence disables semantic reuse. Restart after a release change. For a host demo
+use the [evaluation setup](docs/SEMANTIC_EVALUATION.md) to install the
+optional lock and obtain the pinned model. Set the database and Redis URLs
+as in `.env.example`, migrate the host's target database, and run in PowerShell.
+
+```powershell
+$env:SEMANTIC_MODEL_DIR = $env:FAQ_EVAL_MODEL
+python -m alembic upgrade head
+$key = python -m app.db.provision --name faq --exact-ttl-seconds 600 --approve-faq
+python -m uvicorn app.main:app --port 8001 --no-access-log
+```
+
+Use the issued key privately with the chat endpoint on port 8001. Send
+`X-Cache-Mode: semantic`, `model=fake-chat`, `temperature=0`, default
+`top_p=1` and a single user message. Try “How do I start a backup?” twice,
+then “How can I begin a backup?”. With healthy dependencies expect `MISS`,
+`EXACT_HIT`, then `SEMANTIC_HIT`. The synthetic provider returns a digest.
+
+Only the [approved questions](app/cache/faq_v1.txt) can reach the model.
+The server enforces `workspace-faq-v1`, a positive exact TTL, and the
+[evaluated release](docs/SEMANTIC_EVALUATION.md). Unauthorized semantic
+opt-in returns 403. Approved callers also opt into ordinary exact caching
+for other deterministic requests. Use `off` for anything sensitive or dynamic.
+Redis stores approved question text, vectors and outputs until expiry.
+Increment the policy version when changing approval. Removing approval
+blocks new semantic requests after authentication.
+
+Embedding saturation, timeouts or Search errors fall back to exact
+coordination. Startup failures leave the adapter disabled until restart.
+Inspect `cacherelay_cache_errors_total` for `semantic_startup`, `embedding`
+and `semantic_search`. The embedding timeout defaults to one second.
 
 ### Providers and metrics
 
 `fake-chat` returns a deterministic one-word digest and synthetic
 whitespace-token counts. Set `FAKE_LATENCY_MS` (0–60000) or `FAKE_FAILURE`
-(`none`, `timeout`, `unavailable`, `rejected`) to exercise failure handling.
+(`none`, `connect`, `rate_limit`, `auth`, `rejected`, `server`, `timeout`,
+`ambiguous`, `unavailable`) to exercise failure handling.
 
 To enable the optional [OpenAI Chat Completions adapter](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create),
 set `CACHERELAY_OPENAI_API_KEY` privately and select a compatible
 `OPENAI_MODEL` (default `gpt-4o-mini`). Recreate the gateway with
 `docker compose up -d --wait gateway`. Add `--allow-openai` to the provisioning
 command to grant the new tenant access to `openai-chat`. Requests to that
-alias send text to OpenAI and can incur charges. The gateway uses one
-attempt, a fixed HTTPS destination and a bounded response. Cancellation
-cannot guarantee that provider processing or billing stopped.
+alias send text to OpenAI and can incur charges.
+
+For [Ollama chat](https://docs.ollama.com/api/chat), run a trusted local
+server with a compatible text model already installed. Set `OLLAMA_MODEL`
+to its exact tag and provision with `--allow-ollama` for `ollama-chat`.
+Host mode uses `127.0.0.1:11434`. Compose uses `host.docker.internal:11434`
+and requires the host service to be reachable from the container. Keep
+the unauthenticated HTTP service private. Use only approved local models.
+Both adapters disable redirects and cookie persistence and cap responses at 512 KiB.
+The returned model must match the configured model. OpenAI can also return
+the configured alias with a valid `-YYYY-MM-DD` snapshot suffix.
+The text adapters reject upstream errors, refusals, tool calls and non-text
+attachments even on HTTP 200. These failures return 503 without retry,
+failover or cache publication. The stricter response checks give OpenAI
+and Ollama a fresh cache namespace. Upgrade all replicas together and
+expect initial misses for those providers. Old records expire by TTL.
+
+### Configure routing
+
+Direct aliases have no fallback by default. With both adapters enabled,
+this optional environment setting defines a new alias with one alternative.
+
+```dotenv
+MODEL_ROUTES='{"support":{"primary":"openai-chat","fallbacks":["ollama-chat"],"max_tokens":512,"system_messages":false}}'
+```
+
+Restart the gateway and provision with `--allow-openai --allow-ollama
+--allow-alias support`. The tenant must have access to the alias and its
+primary. Only authorized fallback destinations may receive the prompt.
+Omit `--allow-ollama` to exclude that alternative for a new tenant.
+Duplicate JSON fields are rejected at startup. Targets must be configured
+direct aliases. A direct alias can set limits
+or fallbacks by naming itself as primary. Rules can restrict `max_tokens`,
+`system_messages` and `multi_turn` (false allows a single message).
+Increment `CACHE_ROUTE_VERSION` when changing generation behavior or replacing
+a model behind an unchanged tag. Apply consistent settings across replicas.
+
+`PROVIDER_MAX_ATTEMPTS` defaults to 2 across all routes (range 1–5).
+Known outages before dispatch, connection failures before delivery and explicit
+429s permit failover to the next approved route. Retries on the final route
+after connection failures or 429s use jittered exponential
+backoff and respect Retry-After. Other upstream errors stop the request,
+including 5xx, invalid requests, authentication failures and read timeouts.
+Cancellation cannot guarantee that provider processing or billing stopped.
+The process-local breaker opens after `BREAKER_THRESHOLD` failures (default
+5) and admits one probe after `BREAKER_COOLDOWN_SECONDS` (default 15).
+Healthy cache hits remain available. Fallback output is never stored.
+See the [failure policy](docs/Architecture.md#6-reliability-and-routing).
+
+### Inspect metrics
+
+Check `cacherelay_provider_failures_total`, `cacherelay_provider_retries_total`,
+`cacherelay_failovers_total` by outcome, `cacherelay_selections_total`,
+`cacherelay_circuit_state`, `cacherelay_circuit_transitions_total`,
+`cacherelay_circuit_rejected_total` and `cacherelay_deadline_exhausted_total`.
+Model labels use configured tags. The completion body carries the returned model.
 
 By default, scrape metrics inside the gateway container with
 `docker compose exec -T gateway python -c "import httpx; print(httpx.get('http://127.0.0.1:8000/metrics').text)"`.
@@ -177,6 +272,11 @@ Group requests by `cache` for outcomes. Check `cacherelay_cache_duration_seconds
 `cacherelay_cache_errors_total`, `cacherelay_cache_events_total`,
 `cacherelay_singleflight_total` and `cacherelay_singleflight_wait_seconds`
 for operation latency, failures, write results, contention and follower waits.
+For unexpected FAQ misses, check `cacherelay_cache_events_total` for
+`semantic_stored`, `semantic_store_skipped`, `semantic_write_failed`,
+`embedding_timeout`, `semantic_search_timeout`, `semantic_no_candidate`
+and `semantic_candidate_miss`. A guard or similarity rejection also
+increments `semantic_rejected`.
 The `lookup_hit` and `lookup_miss` cache events count the first valid lookup
 per request. A follower can record a lookup miss and finish as `COALESCED`.
 `cacherelay_cache_read_queue_seconds` measures local waiting separately

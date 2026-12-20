@@ -1,13 +1,106 @@
 # Architecture — LLM Gateway & Semantic Caching Platform
 
-Design revision 2 | 18 December 2026 | Target design, not a claim of existing code.
+Design revision 2 | 20 December 2026 | Target design, not a claim of existing code.
 Follow MASTER_CONTEX.md decisions and Requirements.md acceptance criteria.
+
+## Phase 4 implementation boundary
+
+See [routing configuration](../README.MD#configure-routing) and section 6.
+The registry uses PostgreSQL grants for the requested alias and its direct
+primary. Apply both sets of limits before admission. Filter each ordered
+fallback by its own grant and capabilities. Reject unknown targets, repeated
+targets and redirection of built-in aliases at startup. Never recurse.
+
+Exact and semantic lookup use the resolved primary even if its circuit is
+open. Only generation checks capacity and breaker state. A fallback carries
+an internal marker even when models have identical names. It bypasses both
+stores and follows ordinary token-checked release. Each waiting request
+can elect a new leader under the existing polling, acquisition and deadline
+limits. No follower receives another caller's unvalidated fallback. This
+can produce several independent generations during an outage.
+
+The leader passes its reduced work deadline to the router. Before any
+additional provider call it repeats the token, expiry, entry and generation
+checks. A failed check ends the request without a new election or budget.
+After a miss and a second coordination timeout, one read-only lookup may
+recover a winner before degraded bypass. Wait for a local poller first if
+present. A confirmed live owner without a result at that point returns 503.
+This final read never acquires a lease or extends the deadline.
+
+All chat requests watch for disconnect after body validation. The router
+yields before another attempt so pending cancellation can stop dispatch.
+Enclosing request and leader timers expose expiry to the provider task.
+An expired timer counts as a timeout while actual caller cancellation is
+neutral for the breaker. The HTTP adapters restrict model metadata to the
+configured model or a dated OpenAI snapshot. Connection exceptions after
+response headers are ambiguous. HTTPX and HTTPcore wire logs are filtered
+only during provider I/O.
+
+The HTTP exchange rechecks cancellation and the monotonic budgets before
+dispatch. The request forwards cancellation once and joins the exchange.
+The adapter reads the identity-encoded stream directly so that it owns
+the close even at EOF. A separate close task has a 100 ms cleanup limit.
+The provider permit stays occupied until cleanup finishes. Cancellation
+can therefore take additional time to unwind. Cleanup never authorizes
+another generation or extends the deadline for accepting a result.
+
+Both adapters reject contradictory successes before normalization can
+discard an error, refusal, tool call or non-text attachment. Harmless
+provider metadata is allowed. The route component of the v1 fingerprint
+includes `text-v2` for OpenAI and Ollama. This isolates exact entries,
+leases and semantic families from older responses whose discarded fields
+cannot be checked. The configured route version still applies.
+
+## Phase 3 implementation boundary
+
+Alembic `0004` adds nullable `semantic_workload`. Client mode `semantic`
+requires tenant approval for `workspace-faq-v1` and exact permission.
+The [quality report](SEMANTIC_EVALUATION.md) limits approval to a versioned
+catalog of single user messages, temperature zero and top_p one. There is
+no user-supplied context or prompt override for this workload. Exact-only
+requests retain the v1 fingerprint and skip all embedding work.
+
+- Each process checks the [reviewed report](../benchmarks/faq_v1.json)
+  against the pinned release at import. Missing, failed or inconsistent
+  evidence disables semantic reuse. Restart replicas after changing the
+  release. The base Compose image omits both model and report.
+- The optional host CPU adapter validates local model files, loads on a
+  dedicated worker and admits one job with no queue. On timeout the worker
+  retains capacity until native inference finishes. Startup gets 60 seconds.
+  Requests give embedding and search together at most half their remaining
+  budget, capped separately by the embedding and cache timeouts. Explicit
+  monotonic checks reject late replies even before timeout callbacks run.
+  A startup failure closes the worker and drops the model reference.
+- On an initial exact miss per snapshot, query the Redis HASH index
+  `cacherelay_faq_v1`, FLAT cosine over 384 float32 values. Filter on
+  absolute expiry and a SHA-256 family derived from the v1 exact identity
+  with only the eligible text replaced, plus workload, model version and
+  threshold and release digest. This retains all scope, role, alias, model,
+  route, generation settings, TTL, policy and epoch boundaries. Startup
+  verifies the HASH prefix, field types and vector parameters via FT.INFO
+  before probing KNN. Incompatible indexes remain untouched.
+- Each `cache:semantic:v1:<exact digest>` stores the family, expiry, question,
+  vector and checksum. The checksum binds the vector to the family and exact
+  fingerprint to detect accidental mixing. Redis remains a trusted dependency.
+  The exact record remains the sole response payload.
+  This refines the proposed duplicate payload below and avoids divergent
+  copies. Search returns only the nearest ID. One Lua read checks current
+  generations, types, dimensions, sizes, matching positive expirations and
+  family while fetching both records. Recompute cosine, apply guards,
+  reconstruct the original exact digest and validate the complete record.
+  A bad candidate costs a miss. No second candidate or sliding TTL.
+- Only after a successful exact store, a second Lua script checks owner,
+  generations and live absolute expiry before indexing. Loss of this write
+  leaves exact reuse intact. Failures never trigger an additional provider
+  call. A semantic hit exits before election and never creates evidence.
+  Ordinary exact coalescing remains best effort. Concurrent misses can
+  duplicate embeddings across replicas or produce an exact-only leader.
 
 ## Phase 2 implementation boundary
 
 The [runbook](../README.MD) covers policy, headers, provisioning and
-invalidation. Phase 2 extends the Phase 1 path below. Semantic lookup,
-embeddings, provider failover and durable accounting remain future work.
+invalidation. Phase 2 extends the Phase 1 path below. Provider failover
+and durable accounting remain future work.
 
 - Alembic `0003` adds `tenant_policies.exact_ttl_seconds`. Zero denies
   opt-in. Positive values approve a tenant's stable workloads for reuse
@@ -169,7 +262,6 @@ Key examples (logical layout; use high-entropy/opaque scope IDs):
 - lease:v1:{same identity digest} -> random token, PX TTL
 - epoch:tenant:{tenant_id}, epoch:model:{tenant_id}:{alias} -> random non-expiring generation
 - rl:{tenant_id}:tenant, rl:{tenant_id}:key:{key_id} (same cluster hash tag if cluster adopted)
-- breaker:{provider_route_id} -> bounded state/cooldown TTL.
 
 Exact value: response payload, primary route/model, canonical fingerprint, scope+epoch/version metadata, created/expires timestamps, usage snapshot. Use Redis SET with TTL and jitter bounded by policy ceiling (initial configured TTL e.g. 10 minutes). Cache hits do not extend lifetime. Enforce max entry size. Response and matching metadata validated on read; malformed entry treated as miss and metric. No raw request payload required for exact record.
 
@@ -190,6 +282,37 @@ Single-flight: SET lease token NX PX (random unique token), bounded leader deadl
 Token bucket: Redis Lua atomically compute tokens for tenant and key from Redis TIME and last update; cap at capacity, refill at configured rate, deduct both only if both permit. TTL at least refill horizon; clamp backwards clock. Key scopes server-derived, policy changes use versioned bucket semantics; report reset behavior. Return Retry-After bounded/rounded upward. This is distributed request quota; provider-specific concurrency semaphore process-local means global concurrency roughly number of replicas times limit; if needed later, implement shared admission rather than claim hard global concurrency. No hard spend budget initially. Lua keys can be placed in same tenant hash slot if moving to Redis Cluster; cluster not assumed/tested in core.
 
 ## 6. Reliability and routing
+
+Phase 4 uses one HTTPX pool per enabled real adapter and one generation
+semaphore per provider. HTTP clients do not retry. The router counts actual
+calls across all routes (default two, maximum five). Open circuits and busy
+providers consume no attempts. After a safe rejection prefer the next
+approved provider. Retry only the final eligible route with full jitter
+from zero to 50 ms times 2^(attempts − 1). A larger Retry-After delay
+(seconds or HTTP date, including legacy UTC asctime dates) is a floor for
+the rejecting route. No slot is held during backoff. If the delay cannot
+fit, return 504 without another call.
+
+| Observation | Decision for this request |
+| --- | --- |
+| Connection establishment or pool timeout, connect failure, explicit 429 | Eligible for another attempt within the budget |
+| Adapter reports a known outage before dispatch | Skip to an approved alternative only |
+| Invalid input or provider 400/413/422 | Sanitized 400, no further attempts |
+| Provider 401/403 | Sanitized 503, no further attempts |
+| Read/write timeout, 408 or 504 | 504, delivery uncertain |
+| Remaining 5xx, interrupted transport, malformed response, unknown availability | 503, no reliable evidence of non-delivery |
+| Caller cancellation | Propagate, release capacity and any owned lease |
+
+The breaker is keyed by configured provider and model. Synchronous changes
+on one asyncio loop admit one half-open probe. A generation counter fences
+late completions from previous states. Success resets failures, unhealthy
+attempts count toward the threshold, and authentication, request rejection
+and cancellation are neutral. A neutral probe releases its slot for the
+next probe. A failed probe starts a new cooldown. Replicas may disagree
+about health and each can probe. Restarts reset state. This avoids Redis
+on the provider path and leaves no cluster-wide probe limit.
+
+### Design constraints
 
 Rule-based alias registry -> configured provider route with capability, model/version, timeout, priority and explicitly approved alternative list. Adapter interface maps provider request, response, usage and error taxonomy. No client-selected endpoint URLs, secrets, or arbitrary model fallback.
 - Invalid request/unsupported capability or provider auth: do not retry or fallback; map sanitized error.
