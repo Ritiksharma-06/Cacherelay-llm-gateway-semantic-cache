@@ -1,11 +1,24 @@
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, ValidationInfo, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationInfo, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from app.api.schemas import Alias
+from app.core.json import decode_json
 
 Timeout = Annotated[float, Field(gt=0, le=60, allow_inf_nan=False)]
 PoolSize = Annotated[int, Field(ge=1, le=256)]
+
+
+class RouteRule(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    primary: Alias
+    fallbacks: tuple[Alias, ...] = Field(default=(), max_length=4)
+    max_tokens: int = Field(default=4096, ge=1, le=4096)
+    system_messages: bool = True
+    multi_turn: bool = True
 
 
 class Settings(BaseSettings):
@@ -25,6 +38,12 @@ class Settings(BaseSettings):
     request_timeout_seconds: Timeout = 30
     provider_timeout_seconds: Timeout = 25
     provider_concurrency: PoolSize = 8
+    model_routes: Annotated[dict[Alias, RouteRule], NoDecode] = Field(
+        default_factory=dict, max_length=64
+    )
+    provider_max_attempts: int = Field(default=2, ge=1, le=5)
+    breaker_threshold: int = Field(default=5, ge=1, le=100)
+    breaker_cooldown_seconds: Timeout = 15
     max_inflight_requests: PoolSize = 64
     cache_timeout_seconds: float = Field(default=0.1, gt=0, le=2, allow_inf_nan=False)
     cache_max_entry_bytes: int = Field(default=131072, ge=1024, le=524288)
@@ -32,10 +51,28 @@ class Settings(BaseSettings):
     semantic_model_dir: str | None = None
     embedding_timeout_seconds: Timeout = 1
     fake_latency_ms: int = Field(default=0, ge=0, le=60000)
-    fake_failure: Literal["none", "unavailable", "timeout", "rejected"] = "none"
+    fake_failure: Literal[
+        "none",
+        "unavailable",
+        "timeout",
+        "rejected",
+        "connect",
+        "rate_limit",
+        "auth",
+        "server",
+        "ambiguous",
+    ] = "none"
+    ollama_model: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+    ollama_host: Literal["127.0.0.1", "host.docker.internal"] = "127.0.0.1"
     cacherelay_openai_api_key: SecretStr | None = None
     openai_model: str = Field(default="gpt-4o-mini", pattern=r"^[A-Za-z0-9._-]{1,128}$")
     metrics_token: SecretStr | None = None
+
+    @field_validator("model_routes", mode="before")
+    @classmethod
+    def decode_routes(cls, value: object) -> object:
+        # A duplicate rule or destination must not silently override policy.
+        return decode_json(value.encode()) if isinstance(value, str) else value
 
     @field_validator("cacherelay_openai_api_key", "metrics_token")
     @classmethod

@@ -1,7 +1,55 @@
 # Architecture — LLM Gateway & Semantic Caching Platform
 
-Design revision 2 | 19 December 2026 | Target design, not a claim of existing code.
+Design revision 2 | 20 December 2026 | Target design, not a claim of existing code.
 Follow MASTER_CONTEX.md decisions and Requirements.md acceptance criteria.
+
+## Phase 4 implementation boundary
+
+See [routing configuration](../README.MD#configure-routing) and section 6.
+The registry uses PostgreSQL grants for the requested alias and its direct
+primary. Apply both sets of limits before admission. Filter each ordered
+fallback by its own grant and capabilities. Reject unknown targets, repeated
+targets and redirection of built-in aliases at startup. Never recurse.
+
+Exact and semantic lookup use the resolved primary even if its circuit is
+open. Only generation checks capacity and breaker state. A fallback carries
+an internal marker even when models have identical names. It bypasses both
+stores and follows ordinary token-checked release. Each waiting request
+can elect a new leader under the existing polling, acquisition and deadline
+limits. No follower receives another caller's unvalidated fallback. This
+can produce several independent generations during an outage.
+
+The leader passes its reduced work deadline to the router. Before any
+additional provider call it repeats the token, expiry, entry and generation
+checks. A failed check ends the request without a new election or budget.
+After a miss and a second coordination timeout, one read-only lookup may
+recover a winner before degraded bypass. Wait for a local poller first if
+present. A confirmed live owner without a result at that point returns 503.
+This final read never acquires a lease or extends the deadline.
+
+All chat requests watch for disconnect after body validation. The router
+yields before another attempt so pending cancellation can stop dispatch.
+Enclosing request and leader timers expose expiry to the provider task.
+An expired timer counts as a timeout while actual caller cancellation is
+neutral for the breaker. The HTTP adapters restrict model metadata to the
+configured model or a dated OpenAI snapshot. Connection exceptions after
+response headers are ambiguous. HTTPX and HTTPcore wire logs are filtered
+only during provider I/O.
+
+The HTTP exchange rechecks cancellation and the monotonic budgets before
+dispatch. The request forwards cancellation once and joins the exchange.
+The adapter reads the identity-encoded stream directly so that it owns
+the close even at EOF. A separate close task has a 100 ms cleanup limit.
+The provider permit stays occupied until cleanup finishes. Cancellation
+can therefore take additional time to unwind. Cleanup never authorizes
+another generation or extends the deadline for accepting a result.
+
+Both adapters reject contradictory successes before normalization can
+discard an error, refusal, tool call or non-text attachment. Harmless
+provider metadata is allowed. The route component of the v1 fingerprint
+includes `text-v2` for OpenAI and Ollama. This isolates exact entries,
+leases and semantic families from older responses whose discarded fields
+cannot be checked. The configured route version still applies.
 
 ## Phase 3 implementation boundary
 
@@ -214,7 +262,6 @@ Key examples (logical layout; use high-entropy/opaque scope IDs):
 - lease:v1:{same identity digest} -> random token, PX TTL
 - epoch:tenant:{tenant_id}, epoch:model:{tenant_id}:{alias} -> random non-expiring generation
 - rl:{tenant_id}:tenant, rl:{tenant_id}:key:{key_id} (same cluster hash tag if cluster adopted)
-- breaker:{provider_route_id} -> bounded state/cooldown TTL.
 
 Exact value: response payload, primary route/model, canonical fingerprint, scope+epoch/version metadata, created/expires timestamps, usage snapshot. Use Redis SET with TTL and jitter bounded by policy ceiling (initial configured TTL e.g. 10 minutes). Cache hits do not extend lifetime. Enforce max entry size. Response and matching metadata validated on read; malformed entry treated as miss and metric. No raw request payload required for exact record.
 
@@ -235,6 +282,37 @@ Single-flight: SET lease token NX PX (random unique token), bounded leader deadl
 Token bucket: Redis Lua atomically compute tokens for tenant and key from Redis TIME and last update; cap at capacity, refill at configured rate, deduct both only if both permit. TTL at least refill horizon; clamp backwards clock. Key scopes server-derived, policy changes use versioned bucket semantics; report reset behavior. Return Retry-After bounded/rounded upward. This is distributed request quota; provider-specific concurrency semaphore process-local means global concurrency roughly number of replicas times limit; if needed later, implement shared admission rather than claim hard global concurrency. No hard spend budget initially. Lua keys can be placed in same tenant hash slot if moving to Redis Cluster; cluster not assumed/tested in core.
 
 ## 6. Reliability and routing
+
+Phase 4 uses one HTTPX pool per enabled real adapter and one generation
+semaphore per provider. HTTP clients do not retry. The router counts actual
+calls across all routes (default two, maximum five). Open circuits and busy
+providers consume no attempts. After a safe rejection prefer the next
+approved provider. Retry only the final eligible route with full jitter
+from zero to 50 ms times 2^(attempts − 1). A larger Retry-After delay
+(seconds or HTTP date, including legacy UTC asctime dates) is a floor for
+the rejecting route. No slot is held during backoff. If the delay cannot
+fit, return 504 without another call.
+
+| Observation | Decision for this request |
+| --- | --- |
+| Connection establishment or pool timeout, connect failure, explicit 429 | Eligible for another attempt within the budget |
+| Adapter reports a known outage before dispatch | Skip to an approved alternative only |
+| Invalid input or provider 400/413/422 | Sanitized 400, no further attempts |
+| Provider 401/403 | Sanitized 503, no further attempts |
+| Read/write timeout, 408 or 504 | 504, delivery uncertain |
+| Remaining 5xx, interrupted transport, malformed response, unknown availability | 503, no reliable evidence of non-delivery |
+| Caller cancellation | Propagate, release capacity and any owned lease |
+
+The breaker is keyed by configured provider and model. Synchronous changes
+on one asyncio loop admit one half-open probe. A generation counter fences
+late completions from previous states. Success resets failures, unhealthy
+attempts count toward the threshold, and authentication, request rejection
+and cancellation are neutral. A neutral probe releases its slot for the
+next probe. A failed probe starts a new cooldown. Replicas may disagree
+about health and each can probe. Restarts reset state. This avoids Redis
+on the provider path and leaves no cluster-wide probe limit.
+
+### Design constraints
 
 Rule-based alias registry -> configured provider route with capability, model/version, timeout, priority and explicitly approved alternative list. Adapter interface maps provider request, response, usage and error taxonomy. No client-selected endpoint URLs, secrets, or arbitrary model fallback.
 - Invalid request/unsupported capability or provider auth: do not retry or fallback; map sanitized error.

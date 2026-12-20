@@ -32,6 +32,16 @@ def test_provider_and_scrape_secrets_redacted(monkeypatch: pytest.MonkeyPatch) -
     assert "test-private" not in repr(settings) + settings.model_dump_json()
 
 
+def test_route_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(
+        "MODEL_ROUTES",
+        '{"support":{"primary":"fake-chat","fallbacks":["ollama-chat"],"max_tokens":128}}',
+    )
+    rule = Settings().model_routes["support"]
+    assert rule.primary == "fake-chat" and rule.fallbacks == ("ollama-chat",)
+    assert rule.max_tokens == 128
+
+
 @pytest.mark.parametrize("name", ["REDIS_URL", "DATABASE_URL"])
 def test_missing_endpoint(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     monkeypatch.delenv(name)
@@ -55,6 +65,17 @@ def test_missing_endpoint(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
         ("DATABASE_URL", "postgresql+asyncpg://user:example-secret@extra@host/db"),
         ("DATABASE_URL", "postgresql+asyncpg://host:/db"),
         ("DB_POOL_SIZE", "0"),
+        ("PROVIDER_MAX_ATTEMPTS", "6"),
+        ("BREAKER_THRESHOLD", "0"),
+        ("BREAKER_COOLDOWN_SECONDS", "nan"),
+        ("OLLAMA_HOST", "untrusted.example"),
+        ("MODEL_ROUTES", '{"bad/alias":{"primary":"fake-chat"}}'),
+        ("MODEL_ROUTES", '{"chat":{"primary":"fake-chat","primary":"openai-chat"}}'),
+        (
+            "MODEL_ROUTES",
+            '{"chat":{"primary":"fake-chat","fallbacks":[],"fallbacks":["openai-chat"]}}',
+        ),
+        ("MODEL_ROUTES", '{"chat":{"primary":"fake-chat","url":"test"}}'),
         ("DB_MAX_OVERFLOW", "-1"),
         ("REDIS_MAX_CONNECTIONS", "0"),
         ("HEALTH_CHECK_TIMEOUT_SECONDS", "0"),

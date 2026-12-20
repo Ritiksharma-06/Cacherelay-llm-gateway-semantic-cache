@@ -83,6 +83,19 @@ def test_scope_policy_route_and_generations() -> None:
     assert cache_key(USER, REQUEST, provider, 1, EPOCHS).fingerprint != digest()
 
 
+@pytest.mark.parametrize(
+    ("name", "old_fingerprint"),
+    [
+        ("openai", "42010047f35e3ac946ef5ab5cbcab18e08819366ea47c3baf763ef754a2e4add"),
+        ("ollama", "6e66720c026e25538a422377dfcc09f412aa19c96140b97d4ae49cb770172abd"),
+    ],
+)
+def test_legacy_http_responses_are_unreachable(name: str, old_fingerprint: str) -> None:
+    provider = FakeProvider()
+    provider.name = name
+    assert cache_key(USER, REQUEST, provider, 1, EPOCHS).fingerprint != old_fingerprint
+
+
 def test_requires_both_permissions() -> None:
     assert eligible(USER, REQUEST, "exact")
     assert not eligible(USER, REQUEST, "off")

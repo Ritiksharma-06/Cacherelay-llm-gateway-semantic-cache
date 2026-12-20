@@ -24,7 +24,7 @@ from app.core.config import Settings
 from app.core.lifespan import Resources, open_gateway
 from app.db.identity import Identity
 from app.embeddings import DIM, VECTOR, VERSION, LocalEmbedding
-from app.providers.base import Generation, ProviderUnavailable
+from app.providers.base import FallbackGeneration, Generation, ProviderUnavailable
 from app.providers.fake import FakeProvider
 from app.telemetry import Metrics
 from benchmarks.dataset import DATA
@@ -70,7 +70,7 @@ class Demo:
             body,
             self.fake,
             self.deadline,
-            lambda: self.fake.complete(body),
+            lambda _deadline, _check: self.fake.complete(body),
             semantic=True,
         )
 
@@ -108,6 +108,42 @@ async def test_real_search_and_no_replay_publication(demo: Demo) -> None:
     assert demo.fake.calls == 1 and demo.model.calls == 3
     key = demo.key(B)
     assert not await demo.semantic.redis.exists(key.entry, demo.semantic.prefix + key.fingerprint)
+
+
+async def test_fallback_never_publishes_even_with_identical_model(demo: Demo) -> None:
+    body = demo.body(A)
+    key = demo.key(A)
+    calls = 0
+
+    async def fallback() -> Generation:
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.03)
+        result = await demo.fake.complete(body)
+        return FallbackGeneration(
+            provider="alternate", configured_model=result.model, **result.model_dump()
+        )
+
+    async def run() -> tuple[Generation, str]:
+        return await demo.flight.run(
+            demo.identity,
+            body,
+            demo.fake,
+            demo.deadline,
+            lambda _deadline, _check: fallback(),
+            semantic=True,
+        )
+
+    async with asyncio.timeout(3):
+        responses = await asyncio.gather(*(run() for _ in range(4)))
+    assert calls == len(responses) == 4
+    assert all(isinstance(r, FallbackGeneration) and s == "MISS" for r, s in responses)
+    assert not demo.flight._pollers
+    assert not await demo.semantic.redis.exists(
+        key.entry, key.lease, demo.semantic.prefix + key.fingerprint
+    )
+    assert (await demo.run(A))[1] == "MISS"
+    assert (await demo.run(B))[1] == "SEMANTIC_HIT"
 
 
 async def test_incompatible_existing_index(demo: Demo) -> None:
@@ -182,6 +218,13 @@ async def test_late_optional_result_is_discarded(
 
     monkeypatch.setattr(target, stage, late)
     assert (await demo.run(B))[1] == "MISS"
+    event = "embedding_timeout" if stage == "embed" else "semantic_search_timeout"
+    assert (
+        demo.semantic.cache.metrics.registry.get_sample_value(
+            "cacherelay_cache_events_total", {"event": event}
+        )
+        == 1
+    )
     assert not await demo.semantic.redis.exists(demo.semantic.prefix + demo.key(B).fingerprint)
 
 
@@ -365,6 +408,12 @@ async def test_publication_fenced(demo: Demo, monkeypatch: pytest.MonkeyPatch, r
     monkeypatch.setattr(semantic, "publish", rotate)
     assert (await demo.run(A))[1] == "MISS"
     assert called and not await semantic.redis.exists(semantic.prefix + key.fingerprint)
+    assert (
+        semantic.cache.metrics.registry.get_sample_value(
+            "cacherelay_cache_events_total", {"event": "semantic_store_skipped"}
+        )
+        == 1
+    )
     if race == "owner":
         assert await semantic.redis.get(key.lease) == b"successor"
 

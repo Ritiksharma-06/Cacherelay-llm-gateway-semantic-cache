@@ -16,7 +16,7 @@ from app.cache.identity import FORMAT, CacheKey, epoch_keys
 from app.core.config import Settings
 from app.core.deadline import remaining
 from app.core.json import decode_json
-from app.providers.base import Generation
+from app.providers.base import FallbackGeneration, Generation, matches_model
 from app.telemetry import Metrics
 
 SNAPSHOT = """
@@ -118,11 +118,9 @@ class Entry(BaseModel):
 
 
 def complete(key: CacheKey, result: Generation) -> bool:
-    # OpenAI may resolve a configured alias to its dated snapshot.
-    if result.model != key.model and not (
-        key.provider == "openai"
-        and re.fullmatch(re.escape(key.model) + r"-\d{4}-\d{2}-\d{2}", result.model)
-    ):
+    if isinstance(result, FallbackGeneration):
+        return False
+    if not matches_model(key.provider, key.model, result.model):
         return False
     choice = result.choices[0]
     usage = result.usage

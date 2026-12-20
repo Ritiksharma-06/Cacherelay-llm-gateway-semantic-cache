@@ -240,10 +240,17 @@ class SemanticCache:
                     fingerprint = await self.nearest(evidence)
                     remaining(search_end)
                     if fingerprint is None or fingerprint == key.fingerprint:
+                        self.cache.metrics.cache_events.labels("semantic_no_candidate").inc()
                         return None, evidence
                     hit = await self.fetch(context, key, evidence, fingerprint, search_end)
                     remaining(search_end)
+                    if hit is None:
+                        self.cache.metrics.cache_events.labels("semantic_candidate_miss").inc()
                     return hit, evidence
+        except TimeoutError:
+            self.cache.metrics.cache_errors.labels(stage).inc()
+            self.cache.metrics.cache_events.labels(f"{stage}_timeout").inc()
+            return None, None
         except Exception:
             # Optional dependencies may raise backend-specific exceptions.
             # Never log text or swallow CancelledError.
@@ -311,5 +318,7 @@ class SemanticCache:
                 )
             if stored == 1:
                 self.cache.metrics.cache_events.labels("semantic_stored").inc()
+            else:
+                self.cache.metrics.cache_events.labels("semantic_store_skipped").inc()
         except Exception:
             self.cache.metrics.cache_events.labels("semantic_write_failed").inc()

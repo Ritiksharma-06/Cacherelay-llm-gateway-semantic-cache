@@ -57,6 +57,11 @@ def cache_key(
 ) -> CacheKey:
     # Policy version also versions the approved workload/data. All system
     # prompts are currently part of the validated, ordered message history.
+    route: list[str | int] = [provider.name, provider.model, route_version]
+    if provider.name in {"openai", "ollama"}:
+        # Older responses discarded error/tool fields before publication.
+        # Their normalized text cannot be revalidated, including FAQ seeds.
+        route.append("text-v2")
     canonical = json.dumps(
         {
             "format": FORMAT,
@@ -65,7 +70,7 @@ def cache_key(
             "role": identity.role,
             "policy": identity.version,
             "ttl": identity.exact_ttl_seconds,
-            "route": [provider.name, provider.model, route_version],
+            "route": route,
             "generations": generations,
             "request": request.model_dump(mode="json"),
         },

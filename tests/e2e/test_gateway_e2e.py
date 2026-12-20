@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import socket
+import time
 from collections import Counter
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -21,11 +23,12 @@ from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.api.schemas import ChatRequest
+from app.cache.exact import CoordinationTimeout
 from app.cache.faq import WORKLOAD
-from app.cache.identity import CacheKey, epoch_keys
+from app.cache.identity import CacheKey, cache_key, epoch_keys
 from app.cache.semantic import SemanticCache
 from app.coordination.limiter import RateLimiter, bucket_keys
-from app.core.config import Settings
+from app.core.config import RouteRule, Settings
 from app.core.lifespan import Resources
 from app.db.identity import Authenticator, Identity, issue_key
 from app.db.models import ApiKey, Tenant, TenantPolicy
@@ -35,8 +38,9 @@ from app.db.redis import create_redis
 from app.embeddings import DIM, VECTOR, VERSION
 from app.gateway.service import Gateway
 from app.main import create_app
-from app.providers.base import Generation
+from app.providers.base import Failure, Generation, ProviderUnavailable
 from app.providers.fake import FakeProvider
+from app.providers.ollama import OllamaProvider
 from app.providers.openai import OpenAIProvider
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
@@ -362,7 +366,7 @@ async def test_openai_alias_policy_and_transport(
             200,
             headers={"Set-Cookie": "session=first-tenant; Path=/; Secure"},
             json={
-                "model": "provider-model-version",
+                "model": configured.openai_model + "-2026-01-01",
                 "choices": [
                     {
                         "index": 0,
@@ -391,7 +395,7 @@ async def test_openai_alias_policy_and_transport(
         success = await client.post(PATH, headers=first.headers, json=body)
         assert success.status_code == 200
         assert success.headers["x-provider"] == "openai"
-        assert success.json()["model"] == "provider-model-version"
+        assert success.json()["model"] == configured.openai_model + "-2026-01-01"
         assert success.json()["usage"] is None
         async with resources.sessions.begin() as session:
             await session.execute(
@@ -400,8 +404,9 @@ async def test_openai_alias_policy_and_transport(
                 .values(allowed_models=["openai-chat"], version=2)
             )
         failure = await client.post(PATH, headers=other.headers, json=body)
-        assert failure.status_code == 503 and attempts == 2
-        assert cookies == [None, None]
+        # One successful call, then one rate-limited call plus its bounded retry.
+        assert failure.status_code == 503 and attempts == 3
+        assert cookies == [None, None, None]
         assert not provider.client.cookies
         assert "private" not in failure.text
     assert provider.client.is_closed
@@ -410,6 +415,129 @@ async def test_openai_alias_policy_and_transport(
 INVALIDATE = "/v1/cache/invalidate"
 EXACT = {"X-Cache-Mode": "exact"}
 COLD = BODY | {"temperature": 0}
+
+
+async def test_provision_configured_alias(migrated: Settings, resources: Resources) -> None:
+    config = migrated.model_copy(
+        update={
+            "ollama_model": "local:1b",
+            "model_routes": {"support": RouteRule(primary="ollama-chat")},
+        }
+    )
+    with pytest.raises(ValueError, match="primary provider"):
+        await provision(config, "invalid", False, allow_alias=("support",))
+    token = await provision(config, "test", False, allow_alias=("support",), allow_ollama=True)
+    identity = await Authenticator(resources.sessions).authenticate(token)
+    try:
+        assert identity.allowed_models == {"fake-chat", "ollama-chat", "support"}
+    finally:
+        async with resources.sessions.begin() as session:
+            await session.execute(delete(Tenant).where(Tenant.id == identity.tenant_id))
+
+
+async def test_routing_outage_and_cache(
+    migrated: Settings,
+    resources: Resources,
+    approved: tuple[Account, Account, Account],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    first, _, other = approved
+    caplog.set_level(logging.INFO)
+    config = migrated.model_copy(
+        update={
+            "ollama_model": "local:1b",
+            "breaker_threshold": 1,
+            "model_routes": {
+                "support": RouteRule(
+                    primary="fake-chat", fallbacks=("ollama-chat",), max_tokens=256
+                )
+            },
+        }
+    )
+    attempts = 0
+
+    async def upstream(
+        transport: httpx.AsyncHTTPTransport, request: httpx.Request
+    ) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        assert request.url.path == "/api/chat" and "authorization" not in request.headers
+        return httpx.Response(
+            200,
+            json={
+                "model": "local:1b",
+                "message": {"role": "assistant", "content": "backup"},
+                "done": True,
+                "done_reason": "stop",
+                "eval_count": 2,
+                "prompt_eval_count": 5,
+            },
+        )
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", upstream)
+    async with resources.sessions.begin() as session:
+        for account, extra in [(first, ["ollama-chat"]), (other, [])]:
+            await session.execute(
+                update(TenantPolicy)
+                .where(TenantPolicy.tenant_id == account.identity.tenant_id)
+                .values(allowed_models=["fake-chat", "support", *extra])
+            )
+    warm = COLD | {"model": "support"}
+    cold = warm | {"max_tokens": 64}
+    headers = first.headers | EXACT
+    try:
+        async with replica(config) as (app, client):
+            service: Gateway = app.state.gateway
+            main = service.providers["fake-chat"]
+            local = service.providers["ollama-chat"]
+            assert isinstance(main, FakeProvider) and isinstance(local, OllamaProvider)
+            aliases = (await client.get("/v1/models", headers=other.headers)).json()["data"]
+            assert [m["id"] for m in aliases] == ["fake-chat", "support"]
+            invalid: list[tuple[dict[str, object], int]] = [
+                ({"max_tokens": 257}, 400),
+                ({"model": "unknown"}, 403),
+                ({"model": "ollama-chat"}, 403),
+            ]
+            for update_body, status in invalid:
+                assert (
+                    await client.post(PATH, headers=other.headers, json=warm | update_body)
+                ).status_code == status
+            assert main.calls == attempts == 0
+            assert (await client.post(PATH, headers=headers, json=warm)).headers[
+                "x-cache-status"
+            ] == "MISS"
+            main.failure = "connect"
+            for _ in range(2):
+                fallback = await client.post(PATH, headers=headers, json=cold)
+                assert fallback.status_code == 200
+                assert fallback.headers["x-cache-status"] == "MISS"
+                assert fallback.headers["x-provider"] == "ollama"
+                assert fallback.headers["x-model-alias"] == "support"
+                assert fallback.json()["model"] == "local:1b"
+                assert fallback.json()["usage"]["total_tokens"] == 7
+            denied = await client.post(PATH, headers=other.headers, json=cold)
+            assert (
+                denied.status_code == 503
+                and denied.json()["error"]["code"] == "provider_unavailable"
+            )
+            cached = await client.post(PATH, headers=headers, json=warm)
+            assert cached.headers["x-cache-status"] == "EXACT_HIT"
+            assert cached.headers["x-provider"] == "fake"
+            assert main.calls == attempts == 2
+            metrics = (await client.get("/metrics")).text
+            assert 'cacherelay_cache_events_total{event="fallback_skipped"} 2.0' in metrics
+            assert (
+                'cacherelay_failovers_total{model="local:1b",'
+                'outcome="success",provider="ollama"} 2.0' in metrics
+            )
+            assert 'category="connect"' in metrics and 'state="open"' in metrics
+            assert '"actual_model": "local:1b"' in caplog.text
+            assert first.token not in caplog.text + metrics
+            assert "same prompt" not in caplog.text + metrics
+        assert local.client.is_closed
+    finally:
+        await resources.redis.delete(epoch_keys(first.identity.tenant_id, "support")[1])
 
 
 async def test_missing_faq_model_preserves_exact(
@@ -422,6 +550,98 @@ async def test_missing_faq_model_preserves_exact(
             response = await client.post(PATH, headers=approved[0].headers | EXACT, json=COLD)
             assert response.headers["x-cache-status"] == expected
         assert calls(app) == 1
+
+
+@pytest.mark.parametrize("alias", ["ollama-chat", "openai-chat"])
+async def test_contradictory_success_never_publishes(
+    migrated: Settings,
+    approved: tuple[Account, Account, Account],
+    resources: Resources,
+    monkeypatch: pytest.MonkeyPatch,
+    alias: str,
+) -> None:
+    account = approved[0]
+    config = migrated.model_copy(
+        update={
+            "cacherelay_openai_api_key": SecretStr("test-upstream-credential"),
+            "ollama_model": "test",
+            "openai_model": "test",
+            "model_routes": {alias: RouteRule(primary=alias, fallbacks=("fake-chat",))},
+        }
+    )
+    async with resources.sessions.begin() as session:
+        await session.execute(
+            update(TenantPolicy)
+            .where(TenantPolicy.tenant_id == account.identity.tenant_id)
+            .values(allowed_models=[alias, "fake-chat"], semantic_workload=WORKLOAD)
+        )
+    attempts = 0
+
+    async def upstream(
+        transport: httpx.AsyncHTTPTransport, request: httpx.Request
+    ) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        message: dict[str, object] = {"role": "assistant", "content": "answer"}
+        raw: dict[str, object] = {"model": "test", "error": None}
+        if attempts == 1:
+            raw["error"] = {"message": "private"}
+        elif attempts == 2:
+            message["tool_calls"] = [{"function": {"name": "private", "arguments": {}}}]
+        if alias == "ollama-chat":
+            raw.update(done=True, done_reason="stop", message=message)
+        else:
+            raw.update(choices=[{"index": 0, "message": message, "finish_reason": "stop"}])
+        return httpx.Response(200, json=raw)
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", upstream)
+    model = AsyncMock(version=VERSION)
+    model.embed.return_value = VECTOR.pack(1, *([0.0] * (DIM - 1)))
+    index = "test" + account.identity.tenant_id.hex
+    body = ChatRequest.model_validate(
+        {
+            "model": alias,
+            "temperature": 0,
+            "messages": [{"role": "user", "content": "How do I export a report?"}],
+        }
+    )
+    headers = account.headers | {"X-Cache-Mode": "semantic"}
+    async with replica(config) as (app, client):
+        gateway: Gateway = app.state.gateway
+        cache = gateway.flight.cache
+        semantic = SemanticCache(cache, model, 1, index, index + ":")
+        await semantic.initialize()
+        gateway.flight.semantic = semantic
+        try:
+            identity = await gateway.auth.authenticate(account.token)
+            epochs = await cache.snapshot(identity.tenant_id, alias, time.perf_counter() + 2)
+            key = cache_key(
+                identity, body, gateway.providers[alias], config.cache_route_version, epochs
+            )
+            document = semantic.prefix + key.fingerprint
+            for expected in (1, 2):
+                failed = await client.post(PATH, headers=headers, json=body.model_dump())
+                assert failed.status_code == 503 and "private" not in failed.text
+                assert attempts == expected and calls(app) == 0
+                assert not await resources.redis.exists(key.entry, key.lease, document)
+            for status in ("MISS", "EXACT_HIT"):
+                result = await client.post(PATH, headers=headers, json=body.model_dump())
+                assert result.status_code == 200 and result.headers["x-cache-status"] == status
+            assert attempts == 3 and calls(app) == 0
+            assert await resources.redis.exists(key.entry, document) == 2
+        finally:
+            await resources.redis.ft(index).dropindex(delete_documents=True)
+            await resources.redis.delete(epoch_keys(account.identity.tenant_id, alias)[1])
+
+
+def cache_diagnostics(service: Gateway) -> dict[str, float]:
+    return {
+        str(sample.labels): sample.value
+        for metric in (service.metrics.cache_errors, service.metrics.cache_events)
+        for family in metric.collect()
+        for sample in family.samples
+        if sample.name.endswith("_total")
+    }
 
 
 async def test_faq_policy_and_reuse(
@@ -458,10 +678,16 @@ async def test_faq_policy_and_reuse(
             await semantic.initialize()
             service.flight.semantic = semantic
             seed = await send(first, a)
-            assert seed.headers["x-cache-status"] == "MISS"
+            assert seed.headers["x-cache-status"] == "MISS", cache_diagnostics(service)
+            assert (
+                service.metrics.registry.get_sample_value(
+                    "cacherelay_cache_events_total", {"event": "semantic_stored"}
+                )
+                == 1
+            ), cache_diagnostics(service)
             assert (await send(first, a)).headers["x-cache-status"] == "EXACT_HIT"
             hit = await send(first, b)
-            assert hit.headers["x-cache-status"] == "SEMANTIC_HIT"
+            assert hit.headers["x-cache-status"] == "SEMANTIC_HIT", cache_diagnostics(service)
             assert hit.json()["choices"] == seed.json()["choices"]
             assert hit.json()["id"] != seed.json()["id"] and calls(app) == 1
             assert (await send(first, b, "off")).headers["x-cache-status"] == "BYPASS"
@@ -470,6 +696,17 @@ async def test_faq_policy_and_reuse(
             assert model.embed.await_count == 2
             assert (await send(second, b)).headers["x-cache-status"] == "MISS"
             assert (await send(other, b)).headers["x-cache-status"] == "MISS"
+            # A different paraphrase must still hit while generation is blocked.
+            breaker = service.router.breakers[("fake", "fake-v1")]
+            for _ in range(migrated.breaker_threshold):
+                ticket = breaker.enter()
+                assert ticket is not None
+                breaker.finish(ticket, False)
+            before = calls(app)
+            assert (await send(first, b, "off")).status_code == 503
+            blocked = await send(second, a)
+            assert blocked.headers["x-cache-status"] == "SEMANTIC_HIT", cache_diagnostics(service)
+            assert calls(app) == before
             async with resources.sessions.begin() as session:
                 await session.execute(
                     update(TenantPolicy)
@@ -835,11 +1072,70 @@ async def test_parent_cancellation_joins_disconnect_watcher(
         assert calls(app) == 1
 
 
+@pytest.mark.parametrize("loss", ["replacement", "invalidation", "read_failure", "none"])
+async def test_retry_rechecks_leader(
+    migrated: Settings,
+    approved: tuple[Account, Account, Account],
+    monkeypatch: pytest.MonkeyPatch,
+    loss: str,
+) -> None:
+    async with replica(migrated) as (app, client):
+        gateway: Gateway = app.state.gateway
+        cache = gateway.flight.cache
+        provider = gateway.providers["fake-chat"]
+        acquire = cache.acquire
+        leases: list[CacheKey] = []
+        attempts = 0
+
+        async def capture(key: CacheKey, token: str, deadline: float) -> bool:
+            leases.append(key)
+            return await acquire(key, token, deadline)
+
+        async def reject(body: ChatRequest) -> Generation:
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                if loss == "replacement":
+                    await cache.redis.set(leases[0].lease, "successor", px=5000)
+                elif loss == "invalidation":
+                    await cache.redis.set(leases[0].epochs[1], "0" * 32)
+                elif loss == "read_failure":
+                    monkeypatch.setattr(
+                        cache, "lookup", AsyncMock(side_effect=CoordinationTimeout("lookup"))
+                    )
+            elif loss == "none":
+                return await FakeProvider().complete(body)
+            raise ProviderUnavailable(Failure.CONNECT)
+
+        monkeypatch.setattr(cache, "acquire", capture)
+        monkeypatch.setattr(provider, "complete", reject)
+        response = await client.post(PATH, headers=approved[0].headers | EXACT, json=COLD)
+        assert len(leases) == 1
+        key = leases[0]
+        if loss == "none":
+            assert response.status_code == 200 and response.headers["x-cache-status"] == "MISS"
+            hit = await client.post(PATH, headers=approved[0].headers | EXACT, json=COLD)
+            assert hit.status_code == 200 and hit.headers["x-cache-status"] == "EXACT_HIT"
+            assert attempts == 2 and not await cache.redis.exists(key.lease)
+            return
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "coordination_busy"
+        if loss == "replacement":
+            assert await cache.redis.get(key.lease) == b"successor"
+            await cache.redis.delete(key.lease)
+        assert not await cache.redis.exists(key.entry, key.lease)
+        assert attempts == 1
+
+
+@pytest.mark.parametrize("mode", ["off", "exact"])
 async def test_http_disconnect_cancels_leader(
-    migrated: Settings, approved: tuple[Account, Account, Account], monkeypatch: pytest.MonkeyPatch
+    migrated: Settings,
+    approved: tuple[Account, Account, Account],
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
 ) -> None:
     started, cancelled, released = asyncio.Event(), asyncio.Event(), asyncio.Event()
-    headers = approved[0].headers | EXACT
+    headers = approved[0].headers | {"X-Cache-Mode": mode}
 
     async def hang(body: ChatRequest) -> Generation:
         started.set()
@@ -887,7 +1183,8 @@ async def test_http_disconnect_cancels_leader(
                         pending.cancel()
                         await asyncio.gather(pending, return_exceptions=True)
                     await cancelled.wait()
-                    await released.wait()
+                    if mode == "exact":
+                        await released.wait()
             finally:
                 server.should_exit = True
                 await serving
@@ -895,8 +1192,12 @@ async def test_http_disconnect_cancels_leader(
         assert not gateway.flight._pollers
         metrics = (await local.get("/metrics")).text
         assert "cacherelay_inflight 0.0" in metrics
-        assert 'cacherelay_requests_total{cache="MISS",route="chat",status="499"} 1.0' in metrics
+        expected = "MISS" if mode == "exact" else "BYPASS"
+        assert (
+            f'cacherelay_requests_total{{cache="{expected}",route="chat",status="499"}} 1.0'
+            in metrics
+        )
         assert (await local.post(PATH, headers=headers, json=COLD)).headers[
             "x-cache-status"
-        ] == "MISS"
+        ] == expected
         assert calls(app) == 1

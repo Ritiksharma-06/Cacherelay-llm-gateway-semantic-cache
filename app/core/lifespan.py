@@ -20,6 +20,7 @@ from app.embeddings import LocalEmbedding
 from app.gateway.service import Gateway
 from app.providers.base import Provider
 from app.providers.fake import FakeProvider
+from app.providers.ollama import OllamaProvider
 from app.providers.openai import OpenAIProvider
 from app.telemetry import Metrics
 
@@ -77,16 +78,23 @@ async def open_gateway(settings: Settings, resources: Resources) -> AsyncIterato
         providers: dict[str, Provider] = {
             "fake-chat": FakeProvider(settings.fake_latency_ms, settings.fake_failure)
         }
-        if settings.cacherelay_openai_api_key is not None:
-            client = await stack.enter_async_context(
+
+        async def http_client() -> httpx.AsyncClient:
+            return await stack.enter_async_context(
                 httpx.AsyncClient(
                     limits=httpx.Limits(max_connections=settings.provider_concurrency),
                     timeout=settings.provider_timeout_seconds,
                     trust_env=False,
                 )
             )
+
+        if settings.cacherelay_openai_api_key is not None:
             providers["openai-chat"] = OpenAIProvider(
-                client, settings.cacherelay_openai_api_key, settings.openai_model
+                await http_client(), settings.cacherelay_openai_api_key, settings.openai_model
+            )
+        if settings.ollama_model is not None:
+            providers["ollama-chat"] = OllamaProvider(
+                await http_client(), settings.ollama_model, settings.ollama_host
             )
         metrics = Metrics()
         exact = ExactCache(resources.redis, settings, metrics)
