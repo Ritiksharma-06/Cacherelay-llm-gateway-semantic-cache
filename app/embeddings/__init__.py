@@ -21,6 +21,14 @@ FILES = {
 }
 
 
+class EmbeddingBusy(RuntimeError):
+    pass
+
+
+class EncodedVector(bytes):
+    tokens: int
+
+
 class Embedder(Protocol):
     @property
     def version(self) -> str: ...
@@ -66,7 +74,9 @@ def load_minilm(directory: Path) -> Callable[[str], bytes]:
         with torch.inference_mode():
             pooled = model(torch.tensor([ids])).last_hidden_state.mean(dim=1)
             normalized = torch.nn.functional.normalize(pooled, dim=1)
-            return VECTOR.pack(*normalized[0].tolist())
+            result = EncodedVector(VECTOR.pack(*normalized[0].tolist()))
+            result.tokens = len(ids)
+            return result
 
     return encode
 
@@ -85,7 +95,7 @@ class LocalEmbedding:
         # Cancellation cannot stop native inference. Keep the slot occupied
         # until the underlying job finishes, even after the caller times out.
         if not self._idle.is_set():
-            raise RuntimeError("Embedding capacity exhausted")
+            raise EmbeddingBusy("Embedding capacity exhausted")
         job = asyncio.get_running_loop().run_in_executor(self._executor, func)
         self._idle.clear()
 

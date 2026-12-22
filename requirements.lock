@@ -21,10 +21,15 @@ certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
+    #   requests
+charset-normalizer==3.5.3
+    # via requests
 click==8.5.1
     # via uvicorn
 fastapi==0.168.3
     # via cacherelay (pyproject.toml)
+googleapis-common-protos==1.76.0
+    # via opentelemetry-exporter-otlp-proto-http
 greenlet==3.5.6
     # via sqlalchemy
 h11==0.16.0
@@ -39,14 +44,43 @@ idna==3.22
     # via
     #   anyio
     #   httpx
+    #   requests
 mako==1.4.3
     # via alembic
 markupsafe==3.0.4
     # via mako
 opentelemetry-api==1.46.2
-    # via fastapi
+    # via
+    #   fastapi
+    #   opentelemetry-exporter-http-transport
+    #   opentelemetry-exporter-otlp-proto-http
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
+opentelemetry-exporter-http-transport==0.67b2
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-common==0.67b2
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-common==1.46.2
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-http==1.46.2
+    # via cacherelay (pyproject.toml)
+opentelemetry-proto==1.46.2
+    # via
+    #   opentelemetry-exporter-otlp-proto-common
+    #   opentelemetry-exporter-otlp-proto-http
+opentelemetry-sdk==1.46.2
+    # via
+    #   cacherelay (pyproject.toml)
+    #   opentelemetry-exporter-otlp-common
+    #   opentelemetry-exporter-otlp-proto-http
+opentelemetry-semantic-conventions==0.67b2
+    # via opentelemetry-sdk
 prometheus-client==0.27.0
     # via cacherelay (pyproject.toml)
+protobuf==7.37.1
+    # via
+    #   googleapis-common-protos
+    #   opentelemetry-proto
 pydantic==2.14.4
     # via
     #   cacherelay (pyproject.toml)
@@ -60,6 +94,10 @@ python-dotenv==1.2.4
     # via pydantic-settings
 redis==8.2.1
     # via cacherelay (pyproject.toml)
+requests==2.34.2
+    # via
+    #   opentelemetry-exporter-http-transport
+    #   opentelemetry-exporter-otlp-proto-http
 sqlalchemy==2.1.10
     # via
     #   alembic
@@ -73,6 +111,9 @@ typing-extensions==4.16.0
     #   anyio
     #   fastapi
     #   opentelemetry-api
+    #   opentelemetry-exporter-otlp-proto-http
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
     #   pydantic
     #   pydantic-core
     #   pydantic-settings
@@ -84,5 +125,7 @@ typing-inspection==0.4.5
     #   fastapi
     #   pydantic
     #   pydantic-settings
+urllib3==2.8.1
+    # via requests
 uvicorn==0.58.0
     # via cacherelay (pyproject.toml)

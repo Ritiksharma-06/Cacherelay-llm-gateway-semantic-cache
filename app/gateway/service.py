@@ -4,6 +4,8 @@ import time
 from collections.abc import Mapping
 from uuid import uuid4
 
+from opentelemetry.trace import Tracer
+
 from app.api.schemas import ChatRequest, Completion, Model, ModelList
 from app.cache.exact import CacheUnavailable
 from app.cache.identity import eligible
@@ -12,11 +14,14 @@ from app.coordination.singleflight import Recheck, SingleFlight
 from app.core.config import Settings
 from app.core.deadline import remaining
 from app.core.errors import GatewayError, forbidden
-from app.db.identity import Authenticator
+from app.db.identity import Authenticator, Identity
 from app.providers.base import FallbackGeneration, Generation, Provider, matches_model
 from app.routing.registry import Registry
 from app.routing.router import Router
-from app.telemetry import CacheObservation, Metrics, logger, route_event
+from app.telemetry import CacheObservation, Metrics, log_info, request_context, route_event
+from app.tracing import span
+from app.usage.events import identify, recording
+from app.usage.store import Repository, Writer
 
 
 class Gateway:
@@ -28,8 +33,14 @@ class Gateway:
         providers: Mapping[str, Provider],
         metrics: Metrics,
         flight: SingleFlight,
+        writer: Writer | None = None,
+        repository: Repository | None = None,
+        tracer: Tracer | None = None,
     ) -> None:
         self.settings = settings
+        self.writer = writer
+        self.repository = repository
+        self.tracer = tracer
         self.auth = auth
         self.limiter = limiter
         self.providers = providers
@@ -40,11 +51,21 @@ class Gateway:
         self.registry = Registry(providers, settings.model_routes)
         self.router = Router(providers.values(), settings, metrics)
 
+    async def authenticate(self, token: str) -> Identity:
+        with span("auth.authenticate"):
+            identity = await self.auth.authenticate(token)
+        identify(identity)
+        return identity
+
+    async def admit(self, identity: Identity) -> None:
+        with span("admission"):
+            await self.limiter.admit(identity)
+
     async def list_models(self, token: str, deadline: float) -> ModelList:
         remaining(deadline)
-        identity = await self.auth.authenticate(token)
+        identity = await self.authenticate(token)
         remaining(deadline)
-        await self.limiter.admit(identity)
+        await self.admit(identity)
         aliases = [
             alias
             for alias in self.registry.rules
@@ -54,13 +75,13 @@ class Gateway:
 
     async def invalidate(self, token: str, alias: str | None, deadline: float) -> None:
         remaining(deadline)
-        identity = await self.auth.authenticate(token)
+        identity = await self.authenticate(token)
         if identity.role != "admin" or (
             alias is not None and not self.registry.authorized(alias, identity.allowed_models)
         ):
             raise forbidden()
         remaining(deadline)
-        await self.limiter.admit(identity)
+        await self.admit(identity)
         remaining(deadline)
         acknowledged = False
         try:
@@ -69,10 +90,11 @@ class Gateway:
         except CacheUnavailable:
             raise GatewayError(503, "cache_unavailable", "Invalidation unavailable.") from None
         finally:
-            logger.info(
+            log_info(
                 json.dumps(
                     {
                         "event": "cache_invalidation",
+                        "request_id": request_context.get(),
                         "tenant_id": identity.tenant_id.hex,
                         "actor_id": identity.key_id.hex,
                         "model": alias,
@@ -90,18 +112,21 @@ class Gateway:
         observation: CacheObservation | None = None,
     ) -> tuple[Completion, str, str]:
         remaining(deadline)
-        identity = await self.auth.authenticate(token)
+        identity = await self.authenticate(token)
         remaining(deadline)
         routes = self.registry.resolve(request, identity.allowed_models)
+        if recorder := recording.get():
+            recorder.event.route_alias = request.model
         provider = routes[0]
         reuse = eligible(identity, request, mode)
-        await self.limiter.admit(identity)
+        await self.admit(identity)
         remaining(deadline)
 
         async def generate(work_deadline: float, recheck: Recheck | None) -> Generation:
-            return await self.router.generate(
-                routes, request, work_deadline, self.settings.provider_timeout_seconds, recheck
-            )
+            with span("provider.route"):
+                return await self.router.generate(
+                    routes, request, work_deadline, self.settings.provider_timeout_seconds, recheck
+                )
 
         if reuse:
             result, status = await self.flight.run(
@@ -131,6 +156,9 @@ class Gateway:
         self.metrics.selections.labels(selected, model, source).inc()
         # Never accept arbitrary upstream data as log fields or metric labels.
         actual = result.model if matches_model(selected, model, result.model) else "unrecognized"
+        if recorder:
+            recorder.event.provider = selected
+            recorder.event.model = actual
         route_event(
             "response_selected",
             selected,

@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
 
@@ -21,8 +22,19 @@ from app.cache.identity import FORMAT, CacheKey, cache_key
 from app.core.deadline import remaining
 from app.core.json import decode_json
 from app.db.identity import Identity
-from app.embeddings import DIM, VECTOR, VERSION, Embedder, cosine, unpack
+from app.embeddings import (
+    DIM,
+    VECTOR,
+    VERSION,
+    Embedder,
+    EmbeddingBusy,
+    EncodedVector,
+    cosine,
+    unpack,
+)
 from app.providers.base import Generation, Provider
+from app.tracing import span
+from app.usage.events import capture
 
 # Reviewed release only. See benchmarks/faq_v1.json. No caller/config threshold.
 THRESHOLD = 0.94
@@ -210,6 +222,39 @@ class SemanticCache:
             raise ValueError("Invalid search document")
         return name[len(self.prefix) :]
 
+    async def _embed(self, text: str, end: float) -> bytes:
+        start = perf_counter()
+        stamp = datetime.now(UTC)
+        dispatched = False
+        outcome = "cancelled"
+        tokens = None
+        try:
+            async with asyncio.timeout(remaining(end)):
+                dispatched = True
+                vector = await self.embedder.embed(text)
+                if isinstance(vector, EncodedVector):
+                    tokens = vector.tokens
+                unpack(vector)
+                remaining(end)
+                outcome = "success"
+                return vector
+        except EmbeddingBusy:
+            outcome = "busy"
+            raise
+        except TimeoutError:
+            outcome = "timeout"
+            raise
+        except Exception:
+            outcome = "failure"
+            raise
+        finally:
+            self.cache.metrics.embedding.labels(outcome).inc()
+            with capture() as recorder:
+                if dispatched and outcome != "busy" and recorder:
+                    recorder.attempt(
+                        "embedding", "local", VERSION, outcome, stamp, start, tokens, 0
+                    )
+
     async def lookup(
         self, context: Context, key: CacheKey, deadline: float
     ) -> tuple[Generation | None, Evidence | None]:
@@ -219,6 +264,7 @@ class SemanticCache:
             or not eligible_faq(context.request)
             or self.embedder.version != VERSION
         ):
+            self.cache.metrics.semantic.labels("ineligible").inc()
             return None, None
         text = context.request.messages[0].content
         stage = "embedding"
@@ -227,25 +273,25 @@ class SemanticCache:
             start = perf_counter()
             end = start + remaining(deadline) / 2
             embed_end = min(end, start + self.timeout)
-            with self.cache.metrics.cache_duration.labels(stage).time():
-                async with asyncio.timeout(remaining(embed_end)):
-                    vector = await self.embedder.embed(text)
-                    unpack(vector)
-                    remaining(embed_end)
+            with span("embedding"), self.cache.metrics.cache_duration.labels(stage).time():
+                vector = await self._embed(text, embed_end)
             evidence = Evidence(context.family(key, self.embedder.version), text, vector)
             stage = "semantic_search"
             search_end = min(end, perf_counter() + self.cache.timeout)
-            with self.cache.metrics.cache_duration.labels(stage).time():
+            with span("semantic.search"), self.cache.metrics.cache_duration.labels(stage).time():
                 async with asyncio.timeout(remaining(search_end)):
                     fingerprint = await self.nearest(evidence)
                     remaining(search_end)
                     if fingerprint is None or fingerprint == key.fingerprint:
+                        self.cache.metrics.semantic.labels("no_candidate").inc()
                         self.cache.metrics.cache_events.labels("semantic_no_candidate").inc()
                         return None, evidence
                     hit = await self.fetch(context, key, evidence, fingerprint, search_end)
                     remaining(search_end)
                     if hit is None:
                         self.cache.metrics.cache_events.labels("semantic_candidate_miss").inc()
+                    if hit is not None:
+                        self.cache.metrics.semantic.labels("hit").inc()
                     return hit, evidence
         except TimeoutError:
             self.cache.metrics.cache_errors.labels(stage).inc()
@@ -288,7 +334,9 @@ class SemanticCache:
         ):
             return None
         seed = raw.decode()
-        if not accept(seed, evidence.text, cosine(evidence.vector, vector), THRESHOLD):
+        score = cosine(evidence.vector, vector)
+        if not accept(seed, evidence.text, score, THRESHOLD):
+            self.cache.metrics.semantic.labels("similarity" if score < THRESHOLD else "guard").inc()
             self.cache.metrics.cache_events.labels("semantic_rejected").inc()
             return None
         original = context.key_for(seed, key)

@@ -42,9 +42,9 @@ class InvalidateModel(Input):
 
 class Usage(BaseModel):
     model_config = ConfigDict(strict=True)
-    prompt_tokens: int = Field(ge=0)
-    completion_tokens: int = Field(ge=0)
-    total_tokens: int = Field(ge=0)
+    prompt_tokens: int = Field(ge=0, le=2147483647)
+    completion_tokens: int = Field(ge=0, le=2147483647)
+    total_tokens: int = Field(ge=0, le=4294967294)
 
 
 class AssistantMessage(BaseModel):

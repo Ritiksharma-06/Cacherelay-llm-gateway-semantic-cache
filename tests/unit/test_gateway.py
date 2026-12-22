@@ -336,3 +336,202 @@ async def test_redaction_and_metrics(
     assert (
         await client.get("/metrics", headers={"Authorization": "Bearer private"})
     ).status_code == 200
+
+
+async def test_trace_propagation_and_privacy(
+    client: AsyncClient, gateway: Gateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from app.tracing import headers
+    from app.usage.store import Writer
+
+    provider = TracerProvider()
+    sink = InMemorySpanExporter()
+    provider.add_span_processor(SimpleSpanProcessor(sink))
+    gateway.tracer = provider.get_tracer("test")
+    gateway.writer = Writer(AsyncMock(), gateway.metrics, 2)
+    fake = gateway.providers["fake-chat"]
+    original = fake.complete
+    propagated: dict[str, str] = {}
+
+    async def complete(body: ChatRequest) -> Generation:
+        propagated.update(headers())
+        return await original(body)
+
+    monkeypatch.setattr(fake, "complete", complete)
+    trace_id = "1" * 32
+    response = await client.post(
+        PATH,
+        json=BODY,
+        headers={"traceparent": f"00-{trace_id}-1234567890123456-01", "baggage": TOKEN},
+    )
+    await gateway.writer.close()
+    provider.shutdown()
+    assert response.status_code == 200
+    assert trace_id in propagated["traceparent"] and "baggage" not in propagated
+    spans = sink.get_finished_spans()
+    assert {s.name for s in spans} >= {
+        "gateway.request",
+        "auth.authenticate",
+        "admission",
+        "provider.route",
+        "provider.attempt",
+        "usage.persist",
+    }
+    assert all(s.context and s.context.trace_id == int(trace_id, 16) for s in spans)
+    root = next(s for s in spans if s.name == "gateway.request")
+    write = next(s for s in spans if s.name == "usage.persist")
+    assert root.parent and root.parent.span_id == int("1234567890123456", 16)
+    assert write.parent and root.context and write.parent.span_id == root.context.span_id
+    text = "".join(s.to_json() for s in spans)
+    assert response.headers["x-request-id"] in text
+    for sensitive in (TOKEN, PROMPT, response.json()["choices"][0]["message"]["content"]):
+        assert sensitive not in text
+
+
+async def test_broken_telemetry(
+    client: AsyncClient, gateway: Gateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from prometheus_client import Counter, Histogram
+
+    failure = Mock(side_effect=RuntimeError("private contents"))
+    gateway.tracer = Mock(start_span=failure)
+    monkeypatch.setattr(Counter, "inc", failure)
+    monkeypatch.setattr(Histogram, "observe", failure)
+    monkeypatch.setattr("app.api.gateway.generate_latest", failure)
+    assert (await client.post(PATH, json=BODY)).status_code == 200
+    assert (await client.get("/metrics")).status_code == 503
+
+
+async def test_untrusted_alias_cardinality(client: AsyncClient, gateway: Gateway) -> None:
+    for i in range(20):
+        body = BODY | {"model": f"private-model-{i}"}
+        assert (await client.post(PATH, json=body)).status_code == 403
+    metrics = (await client.get("/metrics")).text
+    assert "private-model" not in metrics
+    requests = [
+        line for line in metrics.splitlines() if line.startswith("cacherelay_requests_total{")
+    ]
+    assert len(requests) == 1 and requests[0].endswith(" 20.0")
+
+
+@pytest.mark.parametrize("reply", [b"200 OK", b"400 private-collector-marker"])
+async def test_otlp_batches_to_loopback(
+    client: AsyncClient, gateway: Gateway, reply: bytes, caplog: pytest.LogCaptureFixture
+) -> None:
+    from app import tracing
+
+    received: asyncio.Queue[bytes] = asyncio.Queue(4)
+
+    async def collect(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            async with asyncio.timeout(3):
+                lines = (await reader.readuntil(b"\r\n\r\n")).lower().splitlines()
+                assert lines[0].startswith(b"post /v1/traces ")
+                size = int(
+                    next(line for line in lines if line.startswith(b"content-length:")).split(b":")[
+                        1
+                    ]
+                )
+                received.put_nowait(await reader.readexactly(size))
+                writer.write(
+                    b"HTTP/1.1 " + reply + b"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                )
+                await writer.drain()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async with await asyncio.start_server(collect, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        endpoint = f"http://127.0.0.1:{port}/v1/traces"
+        provider = tracing.configure(
+            gateway.settings.model_copy(
+                update={"trace_endpoint": endpoint, "trace_sample_ratio": 1.0}
+            )
+        )
+        assert provider
+        gateway.tracer = provider.get_tracer("test")
+        try:
+            response = await client.post(PATH, json=BODY)
+            assert response.status_code == 200
+            async with asyncio.timeout(4):
+                data = await received.get()
+            assert b"provider.attempt" in data and b"gateway.request" in data
+            assert TOKEN.encode() not in data and PROMPT.encode() not in data
+        finally:
+            await tracing.shutdown(provider)
+        assert "private-collector-marker" not in caplog.text
+
+
+async def test_accounting_capture_failure_keeps_provider_success(
+    client: AsyncClient, gateway: Gateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.usage.events import Recorder
+    from app.usage.store import Writer
+
+    def fail(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("private")
+
+    persist = AsyncMock()
+    gateway.writer = Writer(persist, gateway.metrics, 1)
+    monkeypatch.setattr(Recorder, "attempt", fail)
+    try:
+        assert (await client.post(PATH, json=BODY)).status_code == 200
+        assert (
+            gateway.metrics.registry.get_sample_value(
+                "cacherelay_accounting_dropped_total", {"reason": "capture"}
+            )
+            == 1
+        )
+        persist.assert_not_awaited()
+        assert (
+            gateway.metrics.registry.get_sample_value("cacherelay_successful_chat_attempts_total")
+            == 1
+        )
+    finally:
+        await gateway.writer.close()
+
+
+async def test_span_context_failure_isolated(
+    client: AsyncClient, gateway: Gateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from opentelemetry.sdk.trace import TracerProvider
+
+    provider = TracerProvider()
+    gateway.tracer = provider.get_tracer("test")
+    monkeypatch.setattr("app.tracing.trace.use_span", Mock(side_effect=RuntimeError("private")))
+    try:
+        assert (await client.post(PATH, json=BODY)).status_code == 200
+    finally:
+        provider.shutdown()
+
+
+async def test_remote_parent_cannot_force_sampling(
+    gateway: Gateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app import tracing
+
+    endpoint = "http://127.0.0.1:1/v1/traces"
+    provider = tracing.configure(
+        gateway.settings.model_copy(update={"trace_endpoint": endpoint, "trace_sample_ratio": 0.5})
+    )
+    assert provider
+    try:
+        # This caller-controlled ID always passed the old ratio test.
+        monkeypatch.setattr("app.tracing.secrets.randbits", lambda bits: (1 << bits) - 1)
+        remote = "00-00000000000000000000000000000001-abcdef1234567890-01"
+        with tracing.request_span(provider.get_tracer("test"), "id", "chat", remote) as root:
+            assert root and not root.is_recording()
+            with tracing.span("provider.attempt") as attempt:
+                assert attempt and not attempt.is_recording()
+                assert tracing.headers()["traceparent"].endswith("-00")
+    finally:
+        await tracing.shutdown(provider)

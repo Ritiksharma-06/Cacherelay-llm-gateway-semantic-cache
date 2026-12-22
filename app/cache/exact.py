@@ -18,6 +18,7 @@ from app.core.deadline import remaining
 from app.core.json import decode_json
 from app.providers.base import FallbackGeneration, Generation, matches_model
 from app.telemetry import Metrics
+from app.tracing import span
 
 SNAPSHOT = """
 for i = 1, 2 do
@@ -180,7 +181,7 @@ class ExactCache:
             self._reads.release()
 
     async def _command(self, deadline: float, operation: str, *args: EncodableT) -> object:
-        with self.metrics.cache_duration.labels(operation).time():
+        with span("cache." + operation), self.metrics.cache_duration.labels(operation).time():
             try:
                 async with asyncio.timeout(min(self.timeout, remaining(deadline))):
                     # redis-py 8.2.1 leaves the raw command dispatcher untyped.

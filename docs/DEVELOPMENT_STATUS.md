@@ -1,14 +1,13 @@
 # Development Status
 
-Updated: 20 December 2026 | Design revision 2
+Updated: 22 December 2026 | Design revision 2
 
 ## Current phase
 
-Phase 4 — Model Routing & Reliability passed local tests after the
-independent review fixes on 20 December 2026. Live provider verification
-and hosted CI are pending.
-Fallback and caching remain off by default. Semantic reuse stays limited to
-the [evaluated FAQ catalog](SEMANTIC_EVALUATION.md). Phase 5 has not started.
+Phase 5 accounting, observability and operational hardening passed local
+correctness review on 22 December 2026. See [operations](Operations.md) and the
+verification record below. Delivery to PostgreSQL is best effort.
+Caching and fallback remain opt-in. Phase 6 has not started.
 
 Starting point on `feat/project-foundation` at `9a786f8` was a tracked README and .gitignore, with AGENTS.md and docs untracked. The Python 3.12.10 environment contained only pip 26.3.1. Both app/ and tests/ were empty. No manifest, routes, migrations, container configuration or workflows existed.
 
@@ -63,10 +62,10 @@ Exit: reproducible eval and exact-first semantic pipeline with measured quality.
 Exit: failure test matrix and actual provider metadata verified.
 
 ### Phase 5 — Accounting & ops hardening
-- [ ] Durable PostgreSQL request/attempt events, pricing snapshots, usage query, idempotent event recording.
-- [ ] Usage outage/drop handling and tests; separate actual/estimated and unknown costs.
-- [ ] Prometheus metrics, Grafana dashboard, OTel spans; logs sanitized.
-- [ ] Bound resource usage, rate limits/auth controls, admin endpoints, retention/secrets review.
+- [x] Durable PostgreSQL request/attempt events, pricing snapshots, usage query, idempotent event recording.
+- [x] Usage outage/drop handling and tests; separate actual/estimated and unknown costs.
+- [x] Prometheus metrics, Grafana dashboard, OTel spans; logs sanitized.
+- [x] Bound resource usage, rate limits/auth controls, admin endpoints, retention/secrets review.
 Exit: operational demo incl. failures, metrics, tenant isolation and redaction tests.
 
 ### Phase 6 — Portfolio benchmark & release
@@ -88,6 +87,108 @@ the FAQ catalog is unverified.
 Hosted GitHub Actions has not run. Compose uses loopback ports and local-only
 database credentials. Redis state loss resets request quotas. Provider concurrency
 is bounded independently per process.
+
+## Phase 5 correctness review | 22 December 2026
+
+The review started with the uncommitted Phase 5 implementation on
+`feat/phase5-accounting-observability`. Eleven of twelve initial targeted
+checks failed before fixes. Further testing reproduced an authentication
+503 while a usage insert was blocked on a row lock. A driver that
+translated cancellation into a connection failure also stalled shutdown.
+
+| Area | Resolution and verification |
+| --- | --- |
+| Tenant ownership | Migration 0006 replaces the independent key reference with a tenant/key foreign key. A direct mismatched insert now fails. Deleting a key retains the request and clears only the actor. No HTTP cross-tenant disclosure was observed. |
+| Tenant admin reports | A joined, bounded parent page and its children share one statement snapshot. Tests cover a foreign cursor, role removal and revocation. |
+| Accounting isolation | A dedicated pool permits one writer and one reader. The single-connection authentication regression now succeeds under a real row lock. Both engines are disposed once. |
+| Durability | Snapshot queued IDs and attempts, reject invalid capacity, retry child cancellation, honor worker cancellation even after driver translation. Replaying a lost commit reply leaves one attempt. Invalid child insertion rolls back its parent. |
+| Pricing | Decode JSON rates directly as decimals so underflow and excess precision cannot bypass validation. Tests cover unknown, partial, priced and unpriced attempts, including embedding-only semantic hits. |
+| Metrics | Record semantic unavailability only after exact misses. Track successful chat attempts independently of accounting capture and use a paired denominator. The smoke now waits for committed burst data before deleting the test tenant. |
+| Tracing and redaction | Remote trace IDs no longer control the sampling draw. Children inherit the local decision. Span activation failures leave application execution intact. Collector reason text is excluded from logs. Tests verify OTLP, actual outbound HTTP trace headers, retry, fallback, embedding, search, lease acquisition and persistence parentage. |
+
+### Verification
+
+Windows Python 3.12.10, the same offline MiniLM snapshot and local
+PostgreSQL 17 and Redis Search as in the first verification. `$tempPath`
+was a new directory name under the Windows temp directory. The full run
+used `HF_HUB_OFFLINE=1`, `FAQ_EVAL_MODEL` and a temporary coverage file.
+
+| Command or check | Observed result |
+| --- | --- |
+| `python -m pytest -q -m "integration or not integration" --cov=app --cov-report=term --tb=short -ra --basetemp=$tempPath -p no:cacheprovider` | 361 passed in 125.34 seconds, none skipped. 214 unit, 106 integration and 41 end-to-end. 95% combined statement and branch coverage |
+| `python -m pytest -q tests/unit --tb=short` | 214 passed separately |
+| `python -m pip check`, `python -m ruff check .`, `python -m ruff format --check .`, `python -m mypy` | All passed, 79 formatted files and 72 strictly checked |
+| `python -m alembic upgrade head`, `current`, `check` | Test DB upgraded from 0005 to 0006 with no drift. Clean profile also migrated with no drift |
+| Phase 0 through 4 regression | Three 100-request ASGI bursts passed. All 560 offline decisions matched, including 43 hits, 517 explicit rejections and zero false accepts |
+| [Compose and dashboard smoke](Operations.md#run-locally) | Fresh isolated `cacherelayp5review` project. Each of two HTTP bursts recorded 100 request rows, one generation attempt, one MISS and 99 EXACT_HIT. Internal scraping, datasource, 20 panels and 27 queries verified. Gateway log marker scan clean |
+| Numerical dashboard checks | Seven promtool assertions passed for errors, cache outcomes, coalescing, invocation reduction, negative reduction and idle traffic. Whole events per second avoided synthetic floating-point rounding and allowed strict comparison |
+| Dependency recovery | Stopped Redis and PostgreSQL separately. Liveness stayed 200 and readiness returned 503. PostgreSQL loss returned 503 for usage auth. Both restarts restored readiness 200 and unknown-key denial 401. Repeated smokes passed before stopping the review stack |
+
+Local checks support pull-request review. Allow two extra database
+connections per replica and plan for migration validation against existing
+history. Accounting remains best effort. Hosted CI, paid provider calls
+and a production collector remain unverified. The earlier intermittent
+semantic rejection shortfall did not recur during this isolated run.
+
+## Phase 5 implementation and validation | 22 December 2026
+
+The initial clean branch ended at Phase 2. Work started from the existing
+Phase 4 merge at `origin/main` (`d7f2cd5`) on a separate local branch.
+Before changes, 197 unit tests and four real foundation tests passed.
+The original Compose application database was at revision 0002 and was
+left untouched. Use the normal migration service before running this code.
+
+- Alembic 0005 adds tenant-scoped request and attempt records. The
+  asynchronous writer commits a complete bundle or rolls it back. Tests
+  cover concurrent duplicate submission, partial and unknown usage,
+  cache replays, retry, fallback, cancellation, a closed PostgreSQL port
+  after authentication, subsequent recovery, overflow and shutdown.
+- Admin reports have bounded time ranges, keyset pagination, decimal
+  estimates and page totals. The API test exposed an unstable upper bound
+  that could include the query itself on a later page. The default end
+  now precedes the read and equals request start. Authenticated errors
+  remain visible to the tenant. Usage delivery can lag.
+- Request and attempt metrics have separate denominators. OpenTelemetry
+  tests cover trace propagation, content redaction, failure isolation
+  and a loopback HTTP OTLP receiver. CI now runs the dashboard smoke
+  with temporary secrets. Hosted execution is pending.
+
+### Local evidence
+
+Windows Python 3.12.10, Docker Desktop, loopback PostgreSQL and Redis
+Search, the pinned offline MiniLM snapshot described under Phase 3.
+The tests use fake generation and controlled provider transports.
+
+| Command or check | Result |
+| --- | --- |
+| `python -m pip check`, `python -m ruff check .`, `python -m ruff format --check .`, `python -m mypy` | Passed, 77 formatted files and 71 strictly checked |
+| `python -m alembic current` and `python -m alembic check` | Test DB at 0005, no drift. Clean isolated Compose database also migrated and passed the drift check |
+| `python -m pytest -q -m "integration or not integration" --cov=app --cov-report=term --tb=short -ra --basetemp=$tempPath -p no:cacheprovider` | 346 passed in 156.88 seconds, none skipped, 95% statement and branch coverage combined |
+| Two-replica bursts in the suite | Three rounds of 100 requests. One generation attempt and 100 request summaries per round |
+| Held-out CPU and Redis replay | 560 decisions, 43 hits, 517 explicit rejections, zero false accepts |
+| `docker compose config --quiet` and observability profile startup with `--build -d --wait` | Default config valid. Isolated profile healthy, migration completed, promtool validated configuration |
+| [Runbook smoke commands](Operations.md#run-locally) | Two-process HTTP smoke passed with one provider call in the burst. Authenticated scraping, persisted traffic, provisioned dashboard and 27 queries across 20 panels verified |
+
+On the final build the 100-request HTTP burst produced one MISS, 98
+EXACT_HIT and one COALESCED. The log scan found no smoke prompt or key
+markers. Stopping PostgreSQL in `cacherelayphase5` left liveness at 200
+and returned 503 for readiness and authentication. After restart,
+readiness recovered to 200 and an unknown key returned 401. The isolated
+stack was stopped without removing its volume.
+
+Use a fresh GUID under the Windows temp directory for `$tempPath`.
+The first combined run hit shared directory permissions and the pagination
+failure above. A later run overlapping local Docker work matched all
+semantic hits but counted 515 of 517 required explicit rejections.
+The two missing rejections remain unexplained. The test now prints
+diagnostic counters on failure. The final isolated run passed without
+changing deadlines or relaxing assertions. Repeat in isolation if it
+recurs and check embedding, search, publication and Redis errors.
+
+No live paid generation, production trace collector, backup retention
+job, performance benchmark or payment-grade delivery was verified.
+Review the [runbook](Operations.md) before changing prices or exposing a
+gateway behind a proxy.
 
 ## Phase 4 independent review follow-up — 20 December 2026
 

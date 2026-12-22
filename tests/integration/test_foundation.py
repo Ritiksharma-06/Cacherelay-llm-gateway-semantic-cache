@@ -36,7 +36,7 @@ def test_migrations_are_repeatable(settings: Settings, monkeypatch: pytest.Monke
     async def verify() -> None:
         async with open_resources(settings) as resources, resources.sessions() as session:
             assert await session.scalar(text("SELECT current_database()")) == "cacherelay_test"
-            assert await session.scalar(text("SELECT version_num FROM alembic_version")) == "0004"
+            assert await session.scalar(text("SELECT version_num FROM alembic_version")) == "0006"
 
     asyncio.run(verify())
 

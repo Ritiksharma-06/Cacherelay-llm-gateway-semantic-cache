@@ -13,8 +13,8 @@ class _Response(BaseModel):
     done: bool
     done_reason: Literal["stop", "length"]
     message: AssistantMessage
-    prompt_eval_count: int | None = Field(default=None, ge=0)
-    eval_count: int | None = Field(default=None, ge=0)
+    prompt_eval_count: int | None = Field(default=None, ge=0, le=2147483647)
+    eval_count: int | None = Field(default=None, ge=0, le=2147483647)
 
 
 class OllamaProvider(HTTPProvider):
@@ -54,8 +54,11 @@ class OllamaProvider(HTTPProvider):
             usage = Usage(
                 prompt_tokens=prompt, completion_tokens=output, total_tokens=prompt + output
             )
-        return Generation(
+        result = Generation(
             model=response.model,
             choices=[Choice(index=0, finish_reason=response.done_reason, message=response.message)],
             usage=usage,
         )
+        if usage is None:
+            result._partial_tokens = (prompt, output)
+        return result

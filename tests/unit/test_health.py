@@ -34,11 +34,18 @@ def clients(monkeypatch: pytest.MonkeyPatch) -> tuple[AsyncMock, MagicMock]:
 
 
 async def test_health_and_recovery(
-    settings: Settings, clients: tuple[AsyncMock, MagicMock]
+    settings: Settings, clients: tuple[AsyncMock, MagicMock], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     redis, engine = clients
+    accounting = MagicMock()
+    accounting.dispose = AsyncMock()
+    factory = MagicMock(side_effect=[engine, accounting])
+    monkeypatch.setattr(lifespan, "create_engine", factory)
     app = create_app(settings)
     async with app.router.lifespan_context(app):
+        writer = app.state.gateway.writer
+        config = factory.call_args_list[1].args[0]
+        assert (config.db_pool_size, config.db_max_overflow) == (2, 0)
         redis.ping.reset_mock()
         engine.connect.reset_mock()
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
@@ -62,6 +69,8 @@ async def test_health_and_recovery(
                 }
     engine.dispose.assert_awaited_once()
     redis.aclose.assert_awaited_once()
+    accounting.dispose.assert_awaited_once()
+    assert writer.closed and writer.worker.done()
     assert not hasattr(app.state, "resources")
 
 

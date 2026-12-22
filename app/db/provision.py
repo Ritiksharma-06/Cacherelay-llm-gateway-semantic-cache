@@ -74,7 +74,9 @@ if __name__ == "__main__":
     parser.add_argument("--allow-ollama", action="store_true")
     parser.add_argument("--allow-alias", action="append", default=[])
     parser.add_argument("--exact-ttl-seconds", type=int, default=0, help="0 disables reuse")
-    parser.add_argument("--admin", action="store_true", help="Allow tenant cache invalidation")
+    parser.add_argument(
+        "--admin", action="store_true", help="Allow tenant cache invalidation and usage reports"
+    )
     parser.add_argument("--approve-faq", action="store_true", help=f"Approve {WORKLOAD}")
     args = parser.parse_args()
     try:

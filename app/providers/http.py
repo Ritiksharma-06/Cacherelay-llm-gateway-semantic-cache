@@ -16,6 +16,7 @@ import httpx
 from app.core.deadline import check_dispatch_deadline
 from app.core.json import decode_json
 from app.providers.base import Failure, ProviderRejected, ProviderUnavailable
+from app.tracing import headers as trace_headers
 
 MAX_RESPONSE_BYTES = 512 * 1024
 CLOSE_TIMEOUT = 0.1
@@ -127,7 +128,7 @@ class HTTPProvider:
                 "POST",
                 url,
                 json=payload,
-                headers={"Accept-Encoding": "identity", **(headers or {})},
+                headers={"Accept-Encoding": "identity", **trace_headers(), **(headers or {})},
             )
             if owner.cancelling():
                 raise asyncio.CancelledError

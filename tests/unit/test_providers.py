@@ -207,6 +207,8 @@ async def test_ollama_contract_and_unknown_usage() -> None:
         assert first.model == "local:1b" and first.choices[0].message.content == "answer"
         second = await adapter.complete(REQUEST)
         assert second.usage is None and second.choices[0].finish_reason == "length"
+        assert second._partial_tokens == (4, None)
+        assert "_partial_tokens" not in second.model_dump()
 
 
 @pytest.mark.parametrize(

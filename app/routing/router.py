@@ -4,6 +4,7 @@ import asyncio
 import random
 import time
 from collections.abc import Awaitable, Callable, Iterable
+from datetime import UTC, datetime
 
 from app.api.schemas import ChatRequest
 from app.core.config import Settings
@@ -15,9 +16,12 @@ from app.providers.base import (
     Generation,
     Provider,
     ProviderUnavailable,
+    matches_model,
 )
 from app.routing.breaker import CircuitBreaker, State
 from app.telemetry import Metrics, route_event
+from app.tracing import span
+from app.usage.events import capture, recording
 
 
 class Router:
@@ -119,9 +123,10 @@ class Router:
                     raise deadline_exceeded()
                 route_event("retry_scheduled", *route, delay_seconds=delay)
                 # asyncio timers can wake slightly early. Respect the monotonic floor.
-                resume = time.perf_counter() + delay
-                while (wait := resume - time.perf_counter()) > 0:  # noqa: ASYNC110
-                    await asyncio.sleep(min(wait, remaining(deadline)))
+                with span("provider.backoff"):
+                    resume = time.perf_counter() + delay
+                    while (wait := resume - time.perf_counter()) > 0:  # noqa: ASYNC110
+                        await asyncio.sleep(min(wait, remaining(deadline)))
                 retry = True
         if busy and not attempts:
             raise GatewayError(503, "provider_busy", "Provider capacity exhausted.")
@@ -140,6 +145,9 @@ class Router:
     ) -> Generation:
         start = time.perf_counter()
         route = (provider.name, provider.model)
+        started_at = datetime.now(UTC)
+        dispatched = False
+        result: Generation | None = None
         outcome = "cancelled"
         health: bool | None = None
         try:
@@ -148,7 +156,17 @@ class Router:
                 if retry:
                     self.metrics.retries.labels(*route).inc()
                 try:
-                    result = await provider.complete(request)
+                    with span(
+                        "provider.attempt",
+                        provider=provider.name,
+                        attempt=attempt,
+                        retry=retry,
+                        fallback=fallback,
+                    ):
+                        if counter := recording.get():
+                            counter.generation_calls += 1
+                        dispatched = True
+                        result = await provider.complete(request)
                 except ProviderUnavailable:
                     # A ready failure can also beat the timeout callback.
                     remaining(deadline)
@@ -176,7 +194,32 @@ class Router:
             health = False
             self.metrics.failures.labels(*route, outcome).inc()
             raise deadline_exceeded() from None
+        except Exception:
+            outcome = "error"
+            self.metrics.failures.labels(*route, outcome).inc()
+            raise
         finally:
+            with capture() as recorder:
+                if dispatched and recorder:
+                    usage = result.usage if result else None
+                    partial = result._partial_tokens if result else (None, None)
+                    model = (
+                        result.model
+                        if result and matches_model(*route, result.model)
+                        else provider.model
+                    )
+                    recorder.attempt(
+                        "generation",
+                        provider.name,
+                        model,
+                        outcome,
+                        started_at,
+                        start,
+                        usage.prompt_tokens if usage else partial[0],
+                        usage.completion_tokens if usage else partial[1],
+                        retry=retry,
+                        fallback=fallback,
+                    )
             breaker.finish(epoch, health)
             elapsed = time.perf_counter() - start
             self.metrics.provider_duration.labels(provider.name, outcome).observe(elapsed)
