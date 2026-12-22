@@ -5,18 +5,18 @@ import subprocess
 import sys
 from collections import Counter
 from dataclasses import replace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 from prometheus_client.parser import text_string_to_metric_families
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 
 from app.cache.identity import epoch_keys
 from app.coordination.limiter import bucket_keys
 from app.core.config import Settings
 from app.core.lifespan import open_resources
 from app.db.identity import Authenticator
-from app.db.models import Tenant, TenantPolicy
+from app.db.models import Tenant, TenantPolicy, UsageAttempt, UsageRequest
 from app.main import create_app
 
 
@@ -146,6 +146,37 @@ async def smoke(token: str, name: str) -> None:
                         "/v1/cache/invalidate", headers=headers, json={"scope": "tenant"}
                     )
                     assert invalidated.status_code == 204
+                    # Wait for both writers before removing the temporary tenant.
+                    # A response can precede its commit on the other process.
+                    ids = {UUID(r.headers["x-request-id"]) for r in burst}
+                    expected = ids | {UUID(invalidated.headers["x-request-id"])}
+                    while True:
+                        async with db.sessions() as session:
+                            rows = (
+                                await session.execute(
+                                    select(
+                                        UsageRequest.request_id, UsageRequest.cache_outcome
+                                    ).where(
+                                        UsageRequest.tenant_id == identity.tenant_id,
+                                        UsageRequest.request_id.in_(expected),
+                                    )
+                                )
+                            ).all()
+                            if len(rows) == len(expected):
+                                assert (
+                                    Counter(outcome for key, outcome in rows if key in ids)
+                                    == statuses
+                                )
+                                attempt = (
+                                    await session.scalars(
+                                        select(UsageAttempt).where(UsageAttempt.request_id.in_(ids))
+                                    )
+                                ).one()
+                                assert attempt.kind == "generation" and attempt.status == "success"
+                                assert attempt.tokens_in == attempt.tokens_out == 1
+                                print("PostgreSQL burst: 100 requests, one generation")
+                                break
+                        await asyncio.sleep(0.05)
         finally:
             async with db.sessions.begin() as session:
                 await session.execute(

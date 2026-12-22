@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
@@ -21,7 +22,24 @@ class RouteRule(BaseModel):
     multi_turn: bool = True
 
 
+class Price(BaseModel):
+    """USD per million tokens. The operator owns version uniqueness."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    version: Alias
+    input: Decimal = Field(ge=0, max_digits=14, decimal_places=6)
+    output: Decimal = Field(ge=0, max_digits=14, decimal_places=6)
+
+
 class Settings(BaseSettings):
+    usage_prices: Annotated[dict[str, Price], NoDecode] = Field(
+        default_factory=dict, max_length=128
+    )
+    usage_queue_size: int = Field(default=1024, ge=1, le=8192)
+    trace_sample_ratio: float = Field(default=0.05, ge=0, le=1, allow_inf_nan=False)
+    trace_endpoint: str | None = Field(
+        default=None, pattern=r"^https?://[a-zA-Z0-9_.-]+(:[0-9]{1,5})?/v1/traces$"
+    )
     model_config = SettingsConfigDict(
         env_file=".env", extra="ignore", frozen=True, hide_input_in_errors=True
     )
@@ -68,11 +86,30 @@ class Settings(BaseSettings):
     openai_model: str = Field(default="gpt-4o-mini", pattern=r"^[A-Za-z0-9._-]{1,128}$")
     metrics_token: SecretStr | None = None
 
-    @field_validator("model_routes", mode="before")
+    @field_validator("usage_prices")
     @classmethod
-    def decode_routes(cls, value: object) -> object:
+    def check_prices(cls, prices: dict[str, Price]) -> dict[str, Price]:
+        for key in prices:
+            parts = key.split("/", 2)
+            if (
+                len(parts) != 3
+                or parts[0] not in {"generation", "embedding"}
+                or not 1 <= len(parts[1]) <= 32
+                or not 1 <= len(parts[2]) <= 256
+                or not key.isascii()
+                or not key.isprintable()
+                or " " in key
+            ):
+                raise ValueError("Expected kind/provider/model price keys")
+        return prices
+
+    @field_validator("model_routes", "usage_prices", mode="before")
+    @classmethod
+    def decode_mapping(cls, value: object, info: ValidationInfo) -> object:
         # A duplicate rule or destination must not silently override policy.
-        return decode_json(value.encode()) if isinstance(value, str) else value
+        if not isinstance(value, str):
+            return value
+        return decode_json(value.encode(), decimal_numbers=info.field_name == "usage_prices")
 
     @field_validator("cacherelay_openai_api_key", "metrics_token")
     @classmethod

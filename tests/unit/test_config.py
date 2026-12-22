@@ -100,3 +100,15 @@ def test_invalid_settings(monkeypatch: pytest.MonkeyPatch, name: str, value: str
     with pytest.raises(ValidationError) as exc:
         Settings()
     assert "example-secret" not in str(exc.value)
+
+
+@pytest.mark.parametrize("literal", ["-1e-999", "1.00000000000000001"])
+def test_price_precision_cannot_be_rounded_away(
+    literal: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(
+        "USAGE_PRICES",
+        '{"generation/fake/fake-v1":{"version":"example","input":' + literal + ',"output":0}}',
+    )
+    with pytest.raises(ValidationError):
+        Settings()

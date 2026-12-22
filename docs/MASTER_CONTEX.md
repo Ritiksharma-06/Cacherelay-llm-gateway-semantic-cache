@@ -1,6 +1,6 @@
 # LLM Gateway & Semantic Caching Platform — Master Context
 
-Updated: 20 December 2026 | Design revision 2
+Updated: 22 December 2026 | Design revision 2
 
 ## 1. Mission and positioning
 
@@ -19,7 +19,17 @@ Build an independent, production-oriented LLM gateway that reduces redundant mod
 
 ## 3. Current state
 
-**Phase 4 — Model Routing & Reliability passed local tests after independent review fixes on 20 December 2026.** Caching and fallback remain opt-in. Phase 5 has not started.
+**Phase 5 accounting and observability passed local correctness review on 22 December 2026.**
+Caching and failover remain opt-in. Phase 6 has not started.
+
+- Alembic `0005` separates authenticated requests from generation and embedding attempts. Revision `0006` enforces tenant ownership of the recorded key. The bounded writer uses stable IDs and one short transaction per request. Crashes, saturation and outages can lose events. Versioned decimal costs are estimates and missing evidence remains unknown.
+- Admin `GET /v1/usage` returns tenant history and page totals. The [operations guide](Operations.md) covers pricing, retention, private Prometheus scraping, Grafana provisioning and optional sampled OTLP export.
+- Accounting uses a separate pool capped at two connections per process. History reads join the bounded request page and its attempts in a single PostgreSQL snapshot.
+- The isolated review suite passed 361 tests with 95% combined statement and branch coverage. The Compose smoke verified two processes, PostgreSQL persistence, scraping, 27 queries in 20 panels and seven numerical checks with fixed counter series. A prior overlapping run had two unexplained missing semantic rejections. See [verification and limitations](DEVELOPMENT_STATUS.md). Hosted CI and live external generation remain unverified.
+
+### Phase 4 baseline
+
+**Phase 4 — Model Routing & Reliability passed local tests after independent review fixes on 20 December 2026.**
 
 - The [alias registry](../README.MD#configure-routing) checks tenant grants, message capabilities and output limits. Optional OpenAI and Ollama adapters share bounded HTTP handling. The deterministic fake remains the default. No migration or dependency change was required.
 - One router owns the request-wide attempt budget (default two), deadline-aware jitter and Retry-After. Only pre-delivery failures and explicit 429s can trigger another provider call. Treat all current 5xx as uncertain. Process-local provider/model circuits allow one recovery probe per replica.

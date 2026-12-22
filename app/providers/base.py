@@ -2,7 +2,7 @@ from datetime import date
 from enum import StrEnum
 from typing import Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 from app.api.schemas import ChatRequest, Choice, Usage
 
@@ -24,6 +24,8 @@ class Generation(BaseModel):
     model: str = Field(min_length=1, max_length=256)
     choices: list[Choice] = Field(min_length=1, max_length=1)
     usage: Usage | None = None
+    # Preserve partial provider reports without changing the public/cache contract.
+    _partial_tokens: tuple[int | None, int | None] = PrivateAttr(default=(None, None))
 
 
 class FallbackGeneration(Generation):

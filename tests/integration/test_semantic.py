@@ -480,7 +480,12 @@ async def test_real_held_out_replay(demo: Demo) -> None:
             "cacherelay_cache_events_total", {"event": "semantic_rejected"}
         )
         assert len(elapsed) == report["held"]["pairs"]
-        assert rejected == len(elapsed) - hits
+        assert rejected == len(elapsed) - hits, {
+            (sample.name, str(sample.labels)): sample.value
+            for family in demo.semantic.cache.metrics.registry.collect()
+            for sample in family.samples
+            if sample.name.endswith("_total")
+        }
         percentiles = statistics.quantiles(elapsed, n=100, method="inclusive")
         print(
             "Held-out Redis replay",

@@ -17,7 +17,7 @@ services:
     environment:
       POSTGRES_PASSWORD: local-admin-only
     ports:
-      - "127.0.0.1:15432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -32,7 +32,7 @@ services:
     command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
     mem_limit: 384m
     ports:
-      - "127.0.0.1:16379:6379"
+      - "127.0.0.1:${REDIS_PORT:-16379}:6379"
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -q PONG && redis-cli -e FT._LIST >/dev/null"]
       interval: 3s
@@ -68,8 +68,12 @@ services:
       CACHERELAY_OPENAI_API_KEY:
       OPENAI_MODEL:
       METRICS_TOKEN:
+      USAGE_QUEUE_SIZE:
+      USAGE_PRICES:
+      TRACE_ENDPOINT:
+      TRACE_SAMPLE_RATIO:
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${GATEWAY_PORT:-8000}:8000"
     stop_grace_period: 20s
     depends_on:
       migrate:
@@ -81,6 +85,54 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=7d", "--storage.tsdb.retention.size=512MB"]
+    secrets: [metrics_token]
+    volumes:
+      - ./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.2.1@sha256:35c41e0fd0295f5d0ee5db7e780cf33506abfaf47686196f825364889dee878b
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    secrets: [grafana_password]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+secrets:
+  metrics_token:
+    environment: METRICS_TOKEN
+  grafana_password:
+    environment: GRAFANA_PASSWORD
 
 volumes:
   pgdata:

@@ -22,6 +22,7 @@ from app.core.errors import GatewayError
 from app.db.identity import Identity
 from app.providers.base import FallbackGeneration, Generation, Provider
 from app.telemetry import CacheObservation
+from app.tracing import span
 
 type Recheck = Callable[[], Awaitable[None]]
 type Generate = Callable[[float, Recheck | None], Awaitable[Generation]]
@@ -107,7 +108,8 @@ class SingleFlight:
         current = self._pollers.get(key.fingerprint)
         if current is not None:
             async with asyncio.timeout(remaining(deadline)):
-                await current.wait()
+                with span("singleflight.wait"):
+                    await current.wait()
         try:
             result, lease_ms = await self.cache.lookup(key, deadline)
         except (CacheUnavailable, GenerationChanged):
@@ -145,10 +147,13 @@ class SingleFlight:
                     return result, "COALESCED" if observation.status == "MISS" else "EXACT_HIT"
                 if lease_ms == -1:  # A lease without expiry cannot recover.
                     raise CacheUnavailable
-                if poll == 0 and context is not None and self.semantic is not None:
-                    hit, evidence = await self.semantic.lookup(context, key, deadline)
-                    if hit is not None:
-                        return hit, "SEMANTIC_HIT"
+                if poll == 0 and context is not None:
+                    if self.semantic is None:
+                        self.metrics.semantic.labels("disabled").inc()
+                    else:
+                        hit, evidence = await self.semantic.lookup(context, key, deadline)
+                        if hit is not None:
+                            return hit, "SEMANTIC_HIT"
                 if signal is None:
                     current = self._pollers.get(key.fingerprint)
                     if current is not None:
@@ -156,7 +161,8 @@ class SingleFlight:
                             waiting = perf_counter()
                             self.metrics.coordination.labels("local_follower").inc()
                         async with asyncio.timeout(remaining(deadline)):
-                            await current.wait()
+                            with span("singleflight.wait"):
+                                await current.wait()
                         # Spread rechecks across the bounded Redis pool. Always
                         # validate epochs and TTL again after a local wakeup.
                         await asyncio.sleep(min(random.uniform(0, 0.025), remaining(deadline)))
@@ -173,7 +179,8 @@ class SingleFlight:
                     # definitive NX rejection proves we have nothing to release.
                     may_own = True
                     try:
-                        may_own = await self.cache.acquire(key, token, work)
+                        with span("singleflight.acquire"):
+                            may_own = await self.cache.acquire(key, token, work)
                         if may_own:
                             if waiting is not None:
                                 self.metrics.wait.observe(perf_counter() - waiting)
@@ -195,7 +202,8 @@ class SingleFlight:
                 delay = random.uniform(0.04, 0.10)
                 if lease_ms > 0:
                     delay = min(delay, lease_ms / 1000 + random.uniform(0.001, 0.01))
-                await asyncio.sleep(min(delay, remaining(deadline)))
+                with span("singleflight.wait"):
+                    await asyncio.sleep(min(delay, remaining(deadline)))
             raise GatewayError(503, "coordination_busy", "Cache coordination exhausted.")
         finally:
             if signal is not None:

@@ -1,15 +1,17 @@
 import asyncio
 import time
 from collections.abc import Callable, Coroutine
+from contextlib import suppress
 from secrets import compare_digest
 from typing import Annotated, Any, Literal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from opentelemetry import trace
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from starlette.exceptions import HTTPException
 from starlette.types import Message
@@ -24,10 +26,13 @@ from app.api.schemas import (
     ModelList,
 )
 from app.core.deadline import deadline_timeout, remaining
-from app.core.errors import GatewayError, deadline_exceeded, unauthorized
+from app.core.errors import GatewayError, deadline_exceeded, forbidden, unauthorized
 from app.core.json import decode_json
 from app.gateway.service import Gateway
 from app.telemetry import CacheObservation, request_context
+from app.tracing import request_span
+from app.usage.events import Event, Recorder, recording
+from app.usage.report import Page, Window, report
 
 MAX_BODY_BYTES = 64 * 1024
 ERROR_TYPES = {
@@ -101,7 +106,39 @@ class GatewayRoute(APIRoute):
             request_id = uuid4().hex
             context = request_context.set(request_id)
             try:
-                return await handle(request, request_id)
+                gateway: Gateway = request.app.state.gateway
+                with request_span(
+                    gateway.tracer, request_id, self.name, request.headers.get("traceparent", "")
+                ) as active:
+                    event = Event(UUID(request_id), self.name)
+                    request.state.started_at = event.created_at
+                    recorder = Recorder(event, gateway.settings.usage_prices, gateway.metrics)
+                    token_id = recording.set(recorder)
+                    start = time.perf_counter()
+                    try:
+                        response = await handle(request, request_id)
+                        event.status = response.status_code
+                        event.cache_outcome = response.headers["X-Cache-Status"]
+                        return response
+                    finally:
+                        recording.reset(token_id)
+                        event.latency_ms = (time.perf_counter() - start) * 1000
+                        if event.status == 499:
+                            event.cache_outcome = request.state.cache_observation.status
+                        if event.route == "chat" and event.status == 200:
+                            gateway.metrics.successful_attempts.inc(recorder.generation_calls)
+                            gateway.metrics.successful_chats.inc()
+                        if event.tenant_id and gateway.writer:
+                            if event.incomplete:
+                                gateway.metrics.dropped.labels("capture").inc()
+                            else:
+                                gateway.writer.submit(event)
+                        if active is not None:
+                            with suppress(Exception):
+                                active.set_attribute("http.response.status_code", event.status)
+                                active.set_attribute("cache", event.cache_outcome)
+                                if event.status >= 500:
+                                    active.set_status(trace.StatusCode.ERROR)
             finally:
                 request_context.reset(context)
 
@@ -117,7 +154,11 @@ class GatewayRoute(APIRoute):
                     raise GatewayError(503, "gateway_busy", "Gateway capacity exhausted.")
                 async with gateway.requests, deadline_timeout(deadline):
                     with gateway.metrics.inflight.track_inprogress():
-                        if request.query_params:
+                        if (
+                            len(request.scope["query_string"]) > 512
+                            or (self.name != "usage" and request.query_params)
+                            or len(request.query_params.multi_items()) != len(request.query_params)
+                        ):
                             raise GatewayError(
                                 400, "unsupported_query", "Query settings are unsupported."
                             )
@@ -141,6 +182,8 @@ class GatewayRoute(APIRoute):
                 )
                 if self.name == "invalidate":
                     message = 'Supply {"scope":"tenant"} or a single model alias in "model".'
+                if self.name == "usage":
+                    message = "Supply a valid time window, limit and cursor."
                 response = error_response(GatewayError(400, "invalid_request", message))
             except HTTPException as exc:
                 message = "Body exceeds 64 KiB." if exc.status_code == 413 else "Invalid JSON body."
@@ -150,7 +193,8 @@ class GatewayRoute(APIRoute):
             except TimeoutError:
                 response = error_response(deadline_exceeded())
             except asyncio.CancelledError:
-                gateway.metrics.record(request_id, self.name, 499, start, observation.status)
+                with suppress(Exception):
+                    gateway.metrics.record(request_id, self.name, 499, start, observation.status)
                 raise
             except Exception:
                 response = error_response(
@@ -159,7 +203,8 @@ class GatewayRoute(APIRoute):
             response.headers["X-Request-ID"] = request_id
             cache = response.headers.setdefault("X-Cache-Status", observation.status)
             response.headers["Cache-Control"] = "no-store"
-            gateway.metrics.record(request_id, self.name, response.status_code, start, cache)
+            with suppress(Exception):
+                gateway.metrics.record(request_id, self.name, response.status_code, start, cache)
             return response
 
         return dispatch
@@ -254,6 +299,32 @@ async def invalidate(
     return Response(status_code=204)
 
 
+@router.get("/usage")
+async def usage(request: Request, credentials: Bearer, window: Annotated[Window, Query()]) -> Page:
+    """Tenant-scoped request history with page totals. Reuse start/end for later pages."""
+    gateway: Gateway = request.app.state.gateway
+    identity = await gateway.authenticate(token(request, credentials))
+    if identity.role != "admin":
+        raise forbidden()
+    await gateway.admit(identity)
+    try:
+        start, end, before = window.bounds(request.state.started_at)
+    except (ValueError, OverflowError):
+        raise GatewayError(
+            400, "invalid_window", "Use a valid cursor and at most 31 days."
+        ) from None
+    try:
+        if gateway.repository is None:
+            raise RuntimeError
+        async with asyncio.timeout(min(2, remaining(request.state.deadline))):
+            rows = await gateway.repository.page(
+                identity.tenant_id, start, end, window.limit, before
+            )
+    except Exception:
+        raise GatewayError(503, "usage_unavailable", "Usage unavailable.") from None
+    return report(rows, start, end, window.limit)
+
+
 @internal.get("/metrics", include_in_schema=False)
 async def metrics(request: Request) -> Response:
     gateway: Gateway = request.app.state.gateway
@@ -267,4 +338,7 @@ async def metrics(request: Request) -> Response:
             supplied, f"Bearer {secret.get_secret_value()}".encode()
         ):
             return Response(status_code=403)
-    return Response(generate_latest(gateway.metrics.registry), media_type=CONTENT_TYPE_LATEST)
+    try:
+        return Response(generate_latest(gateway.metrics.registry), media_type=CONTENT_TYPE_LATEST)
+    except Exception:
+        return Response(status_code=503)

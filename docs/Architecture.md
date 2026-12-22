@@ -1,7 +1,56 @@
 # Architecture — LLM Gateway & Semantic Caching Platform
 
-Design revision 2 | 20 December 2026 | Target design, not a claim of existing code.
+Design revision 2 | 22 December 2026 | Target design, not a claim of existing code.
 Follow MASTER_CONTEX.md decisions and Requirements.md acceptance criteria.
+
+## Phase 5 implementation boundary
+
+The [operations runbook](Operations.md) covers configuration, query semantics,
+failure handling, metric denominators, secrets and retention. Earlier phase
+boundaries below describe the state at their respective milestones.
+
+- The API assigns a request UUID and UTC start time before validation.
+  A request-local recorder follows child tasks via a context variable.
+  Only a verified identity can set tenant and key IDs. Authentication
+  failures and early validation failures contribute to operational metrics
+  only. Authenticated denials and cancellations remain visible in usage.
+- The router records actual adapter calls, including retries and fallback
+  destinations. It does not infer delivery or payment from a timeout.
+  Breaker and local capacity denials make no attempt. Each semantic
+  embedding dispatch is independent. A cache replay may have embedding
+  attempts but never inherits generation charges from the cached result.
+  Cost uses decimal component rates per million tokens and keeps missing
+  usage and unmatched prices unknown. One event holds at most two
+  embeddings across snapshots and five generation calls.
+- The API finishes the event after response selection or cancellation.
+  The writer snapshots the attempt list and identity on enqueue.
+  It owns the database transaction. It inserts the
+  request with conflict suppression and only inserts attempts for a new
+  parent. A failed child rolls back the parent. Concurrent replay or an
+  uncertain commit uses the same IDs. No transaction spans provider I/O.
+  A durable outbox would require a synchronous durable write before
+  acknowledgement. This design accepts loss to isolate request latency.
+- Migration `0005` introduces `usage_requests` and `usage_attempts`.
+  Tenant, time and UUID form the page index. Each attempt has a UUID and
+  unique request ordinal. Timestamps are timezone-aware and estimates
+  use NUMERIC(26,12). Revision `0006` binds tenant and actor with a
+  composite foreign key. PostgreSQL clears just the actor on key deletion.
+  A bounded parent subquery joins attempts in one statement. Both share
+  a snapshot even during retention cleanup. Each tenant-admin read gets
+  up to two seconds including semaphore wait inside the gateway deadline.
+  Page totals avoid full-window scans.
+- A separate accounting pool allows two connections per process with no
+  overflow. One permit serializes history reads and leaves capacity for
+  the single writer. This limits concurrent report throughput and protects
+  authentication capacity from a blocked usage insert. All pools still
+  depend on the same PostgreSQL instance. During shutdown, drain or cancel
+  the writer before disposing its pool and stopping trace export.
+- Tracing is opt-in per process. A sampled gateway span parents auth,
+  admission, cache and lease operations, embedding, search, routing,
+  backoff, provider attempts with retry/fallback flags, and asynchronous
+  persistence. The queue retains only the parent span context and safe
+  accounting fields. The internal Prometheus registry counts attempts
+  separately from successful request outcomes.
 
 ## Phase 4 implementation boundary
 

@@ -9,7 +9,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
 from unittest.mock import AsyncMock
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -18,8 +21,11 @@ import uvicorn
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from openai import AsyncOpenAI, AuthenticationError, BadRequestError
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pydantic import SecretStr
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.api.schemas import ChatRequest
@@ -28,20 +34,23 @@ from app.cache.faq import WORKLOAD
 from app.cache.identity import CacheKey, cache_key, epoch_keys
 from app.cache.semantic import SemanticCache
 from app.coordination.limiter import RateLimiter, bucket_keys
-from app.core.config import RouteRule, Settings
+from app.core.config import Price, RouteRule, Settings
 from app.core.lifespan import Resources
 from app.db.identity import Authenticator, Identity, issue_key
-from app.db.models import ApiKey, Tenant, TenantPolicy
+from app.db.models import ApiKey, Tenant, TenantPolicy, UsageAttempt, UsageRequest
 from app.db.postgres import create_engine
 from app.db.provision import provision
 from app.db.redis import create_redis
-from app.embeddings import DIM, VECTOR, VERSION
+from app.embeddings import DIM, VECTOR, VERSION, EncodedVector
 from app.gateway.service import Gateway
 from app.main import create_app
 from app.providers.base import Failure, Generation, ProviderUnavailable
 from app.providers.fake import FakeProvider
 from app.providers.ollama import OllamaProvider
 from app.providers.openai import OpenAIProvider
+from app.telemetry import Metrics
+from app.usage.events import Event, Recorder
+from app.usage.store import Repository
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
 PATH = "/v1/chat/completions"
@@ -435,7 +444,17 @@ async def test_provision_configured_alias(migrated: Settings, resources: Resourc
             await session.execute(delete(Tenant).where(Tenant.id == identity.tenant_id))
 
 
+@pytest.fixture
+def traces(monkeypatch: pytest.MonkeyPatch) -> InMemorySpanExporter:
+    sink = InMemorySpanExporter()
+    provider = TracerProvider(shutdown_on_exit=False)
+    provider.add_span_processor(SimpleSpanProcessor(sink))
+    monkeypatch.setattr("app.core.lifespan.tracing.configure", lambda settings: provider)
+    return sink
+
+
 async def test_routing_outage_and_cache(
+    traces: InMemorySpanExporter,
     migrated: Settings,
     resources: Resources,
     approved: tuple[Account, Account, Account],
@@ -463,6 +482,8 @@ async def test_routing_outage_and_cache(
         nonlocal attempts
         attempts += 1
         assert request.url.path == "/api/chat" and "authorization" not in request.headers
+        assert request.headers["traceparent"].split("-")[1] == "e" * 32
+        assert "baggage" not in request.headers and "tracestate" not in request.headers
         return httpx.Response(
             200,
             json={
@@ -485,7 +506,15 @@ async def test_routing_outage_and_cache(
             )
     warm = COLD | {"model": "support"}
     cold = warm | {"max_tokens": 64}
-    headers = first.headers | EXACT
+    headers = (
+        first.headers
+        | EXACT
+        | {
+            "traceparent": f"00-{'e' * 32}-1234567890123456-01",
+            "baggage": "demo=private-baggage",
+            "tracestate": "demo=private-state",
+        }
+    )
     try:
         async with replica(config) as (app, client):
             service: Gateway = app.state.gateway
@@ -525,6 +554,12 @@ async def test_routing_outage_and_cache(
             assert cached.headers["x-cache-status"] == "EXACT_HIT"
             assert cached.headers["x-provider"] == "fake"
             assert main.calls == attempts == 2
+            page = await history(app, client, first)
+            assert page["generation"]["fallback_attempts"] == 2
+            assert page["generation"]["statuses"] == {"success": 3, "connect": 1}
+            assert page["generation"]["tokens_in"] is None
+            assert page["requests"][0]["attempts"] == []
+            assert page["requests"][1]["attempts"][0]["provider"] == "ollama"
             metrics = (await client.get("/metrics")).text
             assert 'cacherelay_cache_events_total{event="fallback_skipped"} 2.0' in metrics
             assert (
@@ -536,6 +571,17 @@ async def test_routing_outage_and_cache(
             assert first.token not in caplog.text + metrics
             assert "same prompt" not in caplog.text + metrics
         assert local.client.is_closed
+        spans = traces.get_finished_spans()
+        backups = [
+            s
+            for s in spans
+            if s.name == "provider.attempt" and s.attributes and s.attributes["fallback"]
+        ]
+        assert len(backups) == 2
+        assert all(s.context and s.context.trace_id == int("e" * 32, 16) for s in backups)
+        serialized = "".join(s.to_json() for s in spans)
+        for marker in ("private-baggage", "private-state", first.token, "same prompt", "backup"):
+            assert marker not in serialized
     finally:
         await resources.redis.delete(epoch_keys(first.identity.tenant_id, "support")[1])
 
@@ -645,7 +691,10 @@ def cache_diagnostics(service: Gateway) -> dict[str, float]:
 
 
 async def test_faq_policy_and_reuse(
-    migrated: Settings, approved: tuple[Account, Account, Account], resources: Resources
+    traces: InMemorySpanExporter,
+    migrated: Settings,
+    approved: tuple[Account, Account, Account],
+    resources: Resources,
 ) -> None:
     first, second, other = approved
     a = "How do I export a report?"
@@ -689,11 +738,33 @@ async def test_faq_policy_and_reuse(
             hit = await send(first, b)
             assert hit.headers["x-cache-status"] == "SEMANTIC_HIT", cache_diagnostics(service)
             assert hit.json()["choices"] == seed.json()["choices"]
+            page = await history(app, client, first)
+            assert page["generation"]["count"] == 1
+            names = Counter(s.name for s in traces.get_finished_spans())
+            assert names["embedding"] == names["semantic.search"] == 2
+            assert names["cache.lookup"] >= 3
+            assert names["singleflight.acquire"] == names["provider.attempt"] == 1
+            assert page["embedding"]["count"] == 2
+            assert page["embedding"]["estimated_usd"] is None
+            assert [a["kind"] for a in page["requests"][0]["attempts"]] == ["embedding"]
+            assert page["requests"][1]["attempts"] == []
             assert hit.json()["id"] != seed.json()["id"] and calls(app) == 1
             assert (await send(first, b, "off")).headers["x-cache-status"] == "BYPASS"
             assert (await send(first, b, "exact")).headers["x-cache-status"] == "MISS"
             assert (await send(first, "unapproved")).headers["x-cache-status"] == "MISS"
             assert model.embed.await_count == 2
+            counted = EncodedVector(model.embed.return_value)
+            counted.tokens = 7
+            model.embed.return_value = counted
+            service.settings = service.settings.model_copy(
+                update={
+                    "usage_prices": {
+                        f"embedding/local/{VERSION}": Price(
+                            version="demo-embed", input=Decimal("0.25"), output=Decimal(0)
+                        )
+                    }
+                }
+            )
             assert (await send(second, b)).headers["x-cache-status"] == "MISS"
             assert (await send(other, b)).headers["x-cache-status"] == "MISS"
             # A different paraphrase must still hit while generation is blocked.
@@ -706,6 +777,13 @@ async def test_faq_policy_and_reuse(
             assert (await send(first, b, "off")).status_code == 503
             blocked = await send(second, a)
             assert blocked.headers["x-cache-status"] == "SEMANTIC_HIT", cache_diagnostics(service)
+            priced = await history(app, client, first)
+            assert priced["embedding"]["unknown_costs"] == 2
+            assert Decimal(priced["embedding"]["known_estimated_usd"]) == Decimal("0.00000350")
+            assert priced["embedding"]["estimated_usd"] is None
+            (only,) = priced["requests"][0]["attempts"]
+            assert only["kind"] == "embedding" and only["price_version"] == "demo-embed"
+            assert only["tokens_in"] == 7 and only["tokens_out"] == 0
             assert calls(app) == before
             async with resources.sessions.begin() as session:
                 await session.execute(
@@ -874,6 +952,14 @@ async def test_burst_100(
         assert len({r.headers["x-request-id"] for r in responses}) == 100
         assert len({r.json()["id"] for r in responses}) == 100
         assert all(r.json()["choices"] == responses[0].json()["choices"] for r in responses)
+        await asyncio.gather(
+            a.state.gateway.writer.queue.join(), b.state.gateway.writer.queue.join()
+        )
+        page = await history(a, left, approved[0])
+        assert page["request_count"] == 100
+        assert page["generation"]["count"] == 1
+        assert page["cache_outcomes"] == dict(outcomes)
+        assert all(not r["attempts"] for r in page["requests"] if r["cache_outcome"] != "MISS")
         print(f"Round {round_number + 1}, calls {(calls(a), calls(b))}, outcomes {dict(outcomes)}")
 
 
@@ -1066,6 +1152,9 @@ async def test_parent_cancellation_joins_disconnect_watcher(
             assert work is not None and work.cancelled()
             assert not gateway.flight._pollers
             assert watchers[0].done()
+            page = await history(app, client, approved[0])
+            assert page["statuses"] == {"499": 1}
+            assert page["generation"]["statuses"] == {"cancelled": 1}
         assert (await client.post(PATH, headers=headers, json=COLD)).headers[
             "x-cache-status"
         ] == "MISS"
@@ -1201,3 +1290,319 @@ async def test_http_disconnect_cancels_leader(
             "x-cache-status"
         ] == expected
         assert calls(app) == 1
+
+
+async def history(app: FastAPI, client: AsyncClient, admin: Account) -> dict[str, Any]:
+    await app.state.gateway.writer.queue.join()
+    result = await client.get("/v1/usage?limit=100", headers=admin.headers)
+    assert result.status_code == 200, result.text
+    return dict(result.json())
+
+
+async def test_usage_api(migrated: Settings, approved: tuple[Account, Account, Account]) -> None:
+    first, member, other = approved
+    config = migrated.model_copy(
+        update={
+            "usage_prices": {
+                "generation/fake/fake-v1": Price(
+                    version="demo", input=Decimal("2.5"), output=Decimal("5")
+                )
+            }
+        }
+    )
+    async with replica(config) as (app, client):
+        foreign = await client.post(PATH, headers=other.headers, json=BODY)
+        mine = await client.post(PATH, headers=first.headers, json=BODY)
+        assert foreign.status_code == mine.status_code == 200
+        assert (await client.get("/v1/usage")).status_code == 401
+        assert (await client.get("/v1/usage", headers=member.headers)).status_code == 403
+        for bad in (
+            "tenant_id=foreign",
+            "limit=101",
+            "limit=2&limit=1",
+            "cursor=bad",
+            "start=2020-01-01T00:00:00Z",
+            "start=bad",
+        ):
+            assert (await client.get("/v1/usage?" + bad, headers=first.headers)).status_code == 400
+        page = await history(app, client, first)
+        assert page["request_count"] == 4
+        assert page["statuses"] == {"200": 1, "403": 1, "400": 2}
+        assert page["cache_outcomes"] == {"BYPASS": 1}
+        entry = page["requests"][-1]
+        assert UUID(entry["request_id"]).hex == mine.headers["x-request-id"]
+        assert entry["attempts"][0]["price_version"] == "demo"
+        assert Decimal(page["generation"]["estimated_usd"]) == Decimal("0.000010")
+        assert "same prompt" not in str(page) and first.token not in str(page)
+        params = {"limit": "2", "start": page["start"], "end": page["end"]}
+        one = (await client.get("/v1/usage", params=params, headers=first.headers)).json()
+        two = (
+            await client.get(
+                "/v1/usage", params=params | {"cursor": one["next_cursor"]}, headers=first.headers
+            )
+        ).json()
+        assert two["next_cursor"] is None
+        assert one["requests"] + two["requests"] == page["requests"]
+
+
+async def test_usage_retry(
+    traces: InMemorySpanExporter, migrated: Settings, approved: tuple[Account, Account, Account]
+) -> None:
+    admin = approved[0]
+    async with replica(migrated.model_copy(update={"fake_failure": "connect"})) as (app, client):
+        assert (await client.post(PATH, headers=admin.headers, json=BODY)).status_code == 503
+        page = await history(app, client, admin)
+        spans = traces.get_finished_spans()
+        assert sum(s.name == "provider.backoff" for s in spans) == 1
+        assert [
+            s.attributes["retry"] for s in spans if s.name == "provider.attempt" and s.attributes
+        ] == [False, True]
+        assert page["generation"]["retries"] == 1
+        assert page["generation"]["unknown_costs"] == 2
+        assert page["generation"]["estimated_usd"] is None
+        assert [a["retry"] for a in page["requests"][0]["attempts"]] == [False, True]
+
+
+async def test_atomic_duplicate(
+    resources: Resources, accounts: tuple[Account, Account, Account]
+) -> None:
+    identity = accounts[0].identity
+    event = Event(uuid4(), "chat", tenant_id=identity.tenant_id, key_id=identity.key_id, status=200)
+    recorder = Recorder(event, {}, Metrics())
+    recorder.attempt(
+        "generation", "fake", "fake-v1", "success", datetime.now(UTC), time.perf_counter()
+    )
+    repository = Repository(resources.sessions)
+    await asyncio.gather(repository.persist(event), repository.persist(event))
+    async with resources.sessions() as session:
+        assert await session.get(UsageRequest, event.request_id)
+        attempt = (
+            await session.scalars(select(UsageAttempt).filter_by(request_id=event.request_id))
+        ).one()
+        assert (
+            attempt.tokens_in is None
+            and attempt.billing == "unknown"
+            and attempt.estimated_usd is None
+        )
+
+
+async def test_accounting_database_failure_after_auth(
+    migrated: Settings, approved: tuple[Account, Account, Account]
+) -> None:
+    unavailable = migrated.model_copy(
+        update={
+            "database_url": SecretStr("postgresql+asyncpg://127.0.0.1:1/test"),
+            "db_pool_timeout_seconds": 0.15,
+        }
+    )
+    engine = create_engine(unavailable)
+    admin = approved[0]
+    try:
+        async with replica(migrated) as (app, client):
+            service: Gateway = app.state.gateway
+            writer = service.writer
+            assert writer
+            persist = writer.persist
+            writer.persist = Repository(async_sessionmaker(engine)).persist
+            result = await client.post(PATH, headers=admin.headers, json=BODY)
+            assert result.status_code == 200
+            await writer.queue.join()
+            sample = service.metrics.registry.get_sample_value
+            assert sample("cacherelay_accounting_failures_total") == 3
+            assert sample("cacherelay_accounting_dropped_total", {"reason": "exhausted"}) == 1
+            writer.persist = persist
+            recovered = await client.post(PATH, headers=admin.headers, json=BODY)
+            assert recovered.status_code == 200
+            page = await history(app, client, admin)
+            assert page["request_count"] == 1
+            assert UUID(page["requests"][0]["request_id"]).hex == recovered.headers["x-request-id"]
+    finally:
+        await engine.dispose()
+
+
+async def test_accounting_key_must_belong_to_tenant(
+    resources: Resources, accounts: tuple[Account, Account, Account]
+) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    owner, _, other = accounts
+    event = Event(
+        uuid4(),
+        "chat",
+        tenant_id=owner.identity.tenant_id,
+        key_id=other.identity.key_id,
+        status=200,
+    )
+    repo = Repository(resources.sessions)
+    with pytest.raises(IntegrityError):
+        await repo.persist(event)
+    event.key_id = owner.identity.key_id
+    await repo.persist(event)
+    async with resources.sessions.begin() as session:
+        await session.execute(delete(ApiKey).where(ApiKey.id == event.key_id))
+    async with resources.sessions() as session:
+        row = await session.get(UsageRequest, event.request_id)
+        assert row and row.key_id is None and row.tenant_id == event.tenant_id
+
+
+async def test_history_single_snapshot(
+    resources: Resources, accounts: tuple[Account, Account, Account]
+) -> None:
+    from datetime import timedelta
+
+    from sqlalchemy import event as sql_events
+
+    owner = accounts[0].identity
+    event = Event(uuid4(), "chat", tenant_id=owner.tenant_id, key_id=owner.key_id, status=200)
+    recorder = Recorder(event, {}, Metrics())
+    for _ in range(2):
+        recorder.attempt(
+            "generation", "fake", "fake-v1", "connect", datetime.now(UTC), time.perf_counter()
+        )
+    repo = Repository(resources.sessions)
+    await repo.persist(event)
+    statements: list[str] = []
+
+    def observe(conn: object, cursor: object, statement: str, *args: object) -> None:
+        if "usage_" in statement:
+            statements.append(statement)
+
+    sql_events.listen(resources.engine.sync_engine, "before_cursor_execute", observe)
+    try:
+        rows = await repo.page(
+            owner.tenant_id, event.created_at, event.created_at + timedelta(seconds=1), 1, None
+        )
+        assert len(rows) == 1 and len(rows[0].attempts) == 2
+        assert len(statements) == 1
+    finally:
+        sql_events.remove(resources.engine.sync_engine, "before_cursor_execute", observe)
+
+
+async def test_semantic_disabled_only_after_exact_miss(
+    migrated: Settings, approved: tuple[Account, Account, Account], resources: Resources
+) -> None:
+    account = approved[0]
+    async with resources.sessions.begin() as session:
+        await session.execute(
+            update(TenantPolicy)
+            .where(TenantPolicy.tenant_id == account.identity.tenant_id)
+            .values(semantic_workload=WORKLOAD)
+        )
+    async with replica(migrated) as (app, client):
+        for expected in ("MISS", "EXACT_HIT"):
+            response = await client.post(
+                PATH, headers=account.headers | {"X-Cache-Mode": "semantic"}, json=COLD
+            )
+            assert response.headers["x-cache-status"] == expected
+        assert (
+            app.state.gateway.metrics.registry.get_sample_value(
+                "cacherelay_semantic_total", {"reason": "disabled"}
+            )
+            == 1
+        )
+
+
+async def test_blocked_writer_cannot_exhaust_auth_pool(
+    migrated: Settings, approved: tuple[Account, Account, Account], resources: Resources
+) -> None:
+    from sqlalchemy import text
+
+    config = migrated.model_copy(
+        update={"db_pool_size": 1, "db_max_overflow": 0, "db_pool_timeout_seconds": 0.15}
+    )
+    account = approved[0]
+    async with replica(config) as (app, client):
+        service: Gateway = app.state.gateway
+        assert service.writer
+        # Hold only this test key's row. FK insertion waits for the lock,
+        # while a plain auth SELECT can still read the committed identity.
+        async with resources.sessions.begin() as session:
+            await session.execute(
+                select(ApiKey).filter_by(id=account.identity.key_id).with_for_update()
+            )
+            first = await client.post(PATH, headers=account.headers, json=BODY)
+            assert first.status_code == 200
+            async with asyncio.timeout(2):
+                while not await session.scalar(
+                    text(
+                        "SELECT EXISTS (SELECT FROM pg_stat_activity "
+                        "WHERE pg_backend_pid()=ANY(pg_blocking_pids(pid)) "
+                        "AND query LIKE 'INSERT INTO usage_requests%')"
+                    )
+                ):
+                    await session.execute(text("SELECT pg_stat_clear_snapshot()"))
+                    await asyncio.sleep(0.01)
+            second = await client.post(PATH, headers=account.headers, json=BODY)
+            assert second.status_code == 200, second.text
+        page = await history(app, client, account)
+        assert page["generation"]["count"] == 2
+
+
+async def test_replay_after_lost_commit_reply_and_rollback(
+    resources: Resources, accounts: tuple[Account, Account, Account]
+) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    from app.usage.store import Writer
+
+    identity = accounts[0].identity
+    repo = Repository(resources.sessions)
+    event = Event(uuid4(), "chat", tenant_id=identity.tenant_id, key_id=identity.key_id, status=200)
+    price = Price(version="example", input=Decimal("1.25"), output=Decimal("2.5"))
+    recorder = Recorder(event, {"generation/fake/v1": price}, Metrics())
+    recorder.attempt(
+        "generation", "fake", "v1", "success", datetime.now(UTC), time.perf_counter(), 4, 1
+    )
+    calls = 0
+
+    async def save(bundle: Event) -> None:
+        nonlocal calls
+        calls += 1
+        await repo.persist(bundle)
+        if calls == 1:
+            raise ConnectionError("commit acknowledgement lost")
+
+    writer = Writer(save, recorder.metrics, 1)
+    writer.submit(event)
+    await writer.close()
+    assert calls == 2
+    # A duplicate child under a new request must roll back its entire parent.
+    invalid = replace(event, request_id=uuid4())
+    with pytest.raises(IntegrityError):
+        await repo.persist(invalid)
+    async with resources.sessions() as session:
+        assert await session.get(UsageRequest, invalid.request_id) is None
+        result = (
+            await session.scalars(select(UsageAttempt).filter_by(request_id=event.request_id))
+        ).one()
+        assert result.estimated_usd == Decimal("0.0000075") and result.billing == "estimated"
+
+
+async def test_admin_history_rechecks_grants_and_foreign_cursor(
+    migrated: Settings, approved: tuple[Account, Account, Account], resources: Resources
+) -> None:
+    admin, member, foreign = approved
+    async with replica(migrated) as (app, client):
+        for account in (member, foreign):
+            assert (await client.post(PATH, headers=account.headers, json=BODY)).status_code == 200
+        await app.state.gateway.writer.queue.join()
+        async with resources.sessions() as session:
+            other = (
+                await session.scalars(
+                    select(UsageRequest).filter_by(tenant_id=foreign.identity.tenant_id)
+                )
+            ).one()
+        cursor = f"{other.created_at.isoformat()}/{other.request_id}"
+        result = await client.get("/v1/usage", params={"cursor": cursor}, headers=admin.headers)
+        assert result.status_code == 200 and result.json()["request_count"] == 1
+        assert str(other.request_id) not in result.text
+        async with resources.sessions.begin() as session:
+            await session.execute(
+                update(ApiKey).where(ApiKey.id == admin.identity.key_id).values(role="member")
+            )
+        assert (await client.get("/v1/usage", headers=admin.headers)).status_code == 403
+        async with resources.sessions.begin() as session:
+            await session.execute(
+                update(ApiKey).where(ApiKey.id == admin.identity.key_id).values(status="revoked")
+            )
+        assert (await client.get("/v1/usage", headers=admin.headers)).status_code == 401

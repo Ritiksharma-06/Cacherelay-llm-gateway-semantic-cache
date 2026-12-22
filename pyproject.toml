@@ -13,6 +13,8 @@ dependencies = [
     "alembic<2",
     "httpx>=0.29,<1",
     "prometheus-client<1",
+    "opentelemetry-sdk>=1.39,<2",
+    "opentelemetry-exporter-otlp-proto-http>=1.39,<2",
 ]
 
 [project.optional-dependencies]

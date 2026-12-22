@@ -4,7 +4,7 @@ A distributed LLM gateway and semantic caching platform
 focused on reliability, scalability, concurrency,
 and inference cost optimization.
 
-## Run the Phase 4 gateway
+## Run the Phase 5 gateway
 
 Use Docker with Linux containers and a Compose plugin supporting
 `--wait`. From the repository root, run
@@ -19,8 +19,11 @@ curl -fsS http://127.0.0.1:8000/health/ready
 The first build downloads the pinned images and Python dependencies.
 Compose works without an `.env` file or provider credentials. The one-shot
 `migrate` service should exit with code 0. The gateway, Redis and PostgreSQL
-should be healthy. Alembic revision `0004` adds optional FAQ workload approval
-to tenant policies. The default provider is deterministic and runs locally.
+should be healthy. Alembic revision `0005` adds request and attempt accounting.
+Revision `0006` enforces tenant ownership of historical keys. Allow up
+to two extra database connections per replica for usage writes and reads.
+See the [operations runbook](docs/Operations.md) for pricing, tracing, Grafana,
+retention and failure handling. The default provider is deterministic and runs locally.
 Existing and newly provisioned tenants default to caching off.
 
 | Endpoint | Expected behavior |
@@ -30,6 +33,7 @@ Existing and newly provisioned tenants default to caching off.
 | `GET /v1/models` | Authorized and configured aliases for the bearer key |
 | `POST /v1/chat/completions` | One non-streaming text completion |
 | `POST /v1/cache/invalidate` | Rotate the authenticated admin's tenant or model generation |
+| `GET /v1/usage` | Tenant-admin history, page totals and estimated costs |
 | `GET /metrics` | Internal Prometheus scrape, loopback or separate bearer token |
 
 At startup the gateway requires both services. During an outage readiness
@@ -253,6 +257,11 @@ Healthy cache hits remain available. Fallback output is never stored.
 See the [failure policy](docs/Architecture.md#6-reliability-and-routing).
 
 ### Inspect metrics
+
+The [observability profile](docs/Operations.md#run-locally) provisions
+Prometheus and Grafana with a separate scrape token and dashboard password.
+The default Compose setup continues to work without either secret.
+
 
 Check `cacherelay_provider_failures_total`, `cacherelay_provider_retries_total`,
 `cacherelay_failovers_total` by outcome, `cacherelay_selections_total`,

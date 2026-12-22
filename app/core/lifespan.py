@@ -8,6 +8,7 @@ import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app import tracing
 from app.cache.exact import ExactCache
 from app.cache.semantic import APPROVED, SemanticCache
 from app.coordination.limiter import RateLimiter
@@ -23,6 +24,7 @@ from app.providers.fake import FakeProvider
 from app.providers.ollama import OllamaProvider
 from app.providers.openai import OpenAIProvider
 from app.telemetry import Metrics
+from app.usage.store import Repository, Writer
 
 
 @dataclass(frozen=True)
@@ -113,6 +115,18 @@ async def open_gateway(settings: Settings, resources: Resources) -> AsyncIterato
             finally:
                 if semantic is None:
                     model.close()
+        provider = tracing.configure(settings)
+        if provider:
+            stack.push_async_callback(tracing.shutdown, provider)
+        # One writer and one report reader. A blocked FK check or a slow
+        # history scan must never borrow the last authentication connection.
+        usage_engine = create_engine(
+            settings.model_copy(update={"db_pool_size": 2, "db_max_overflow": 0})
+        )
+        stack.push_async_callback(usage_engine.dispose)
+        repository = Repository(async_sessionmaker(usage_engine, expire_on_commit=False))
+        writer = Writer(repository.persist, metrics, settings.usage_queue_size)
+        stack.push_async_callback(writer.close)
         yield Gateway(
             settings,
             Authenticator(resources.sessions),
@@ -120,4 +134,7 @@ async def open_gateway(settings: Settings, resources: Resources) -> AsyncIterato
             providers,
             metrics,
             SingleFlight(exact, settings.cache_route_version, semantic),
+            writer,
+            repository,
+            provider.get_tracer("cacherelay") if provider else None,
         )
