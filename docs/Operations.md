@@ -31,7 +31,8 @@ Open [CacheRelay operations](http://127.0.0.1:3000/d/cacherelay) as
 the Grafana database on first startup. Use Grafana's credential rotation
 procedure for an existing database. Override `GRAFANA_PORT`, `GATEWAY_PORT`,
 `POSTGRES_PORT` and `REDIS_PORT` for a second local project. The pytest
-integration fixtures still use 15432 and 16379 on loopback.
+integration fixtures default to 15432 and 16379 on loopback. Set
+`CACHERELAY_TEST_ISOLATED=1` for the dedicated [benchmark ports](../benchmarks/README.md).
 Stop the local profile with `docker compose --profile observability stop`.
 
 Prometheus has no host port. It reads the gateway's dedicated bearer
@@ -42,7 +43,10 @@ traffic in the corresponding series. Missing data can mean missing scrapes.
 
 - Request rates and percentiles use completed requests and aggregated
   histogram buckets. The three cache fractions use successful non-bypass
-  chats as the denominator. Followers appear exactly once. Redis operation
+  chats as the denominator. The [benchmark](BENCHMARKS.md#reading-the-evidence)
+  knows which requests opted in and includes degraded bypasses in its
+  eligible count. The dashboard cannot infer eligibility from BYPASS
+  alone. Followers appear exactly once. Redis operation
   counters may count multiple lookups per request.
 - Invocation reduction uses one hypothetical call per successful chat.
   The numerator counts **all** generation attempts belonging to those
@@ -112,6 +116,19 @@ and calculated component costs. Cache replay usage in a completion describes
 the original generation. The gateway never prices that metadata again.
 Neither an estimate nor an ambiguous failure confirms an upstream invoice.
 
+## Redis recovery
+
+Compose disables automatic snapshots and AOF and mounts /data as tmpfs.
+Use one private, non-evicting Redis with Search. Permit INFO server in
+the cache Lua scripts. Verify the effective settings with
+`docker compose exec -T redis redis-cli CONFIG GET save appendonly maxmemory-policy`.
+Use a fresh Redis process and empty storage when replacing the instance.
+Keep traffic out until readiness recovers. A new run ID makes historical
+exact and semantic records unusable even after loading an old disk image.
+A restored image can still contain private data and old quota state.
+Never restore in place or route back to an earlier live primary. Restart
+can reset quotas and interrupt leases. No durable rate ledger is provided.
+
 ## Failure handling, privacy and retention
 
 One bounded in-memory queue per process accepts complete request bundles
@@ -122,8 +139,11 @@ report reader. No overflow is permitted. Budget up to
 process plus separate capacity for migrations and administration.
 A blocked insert cannot consume an authentication pool slot. The writer
 snapshots the request and its immutable attempts on submission.
-It makes up to three attempts per bundle with a one-second database
-budget per attempt and 50 and 100 ms backoff. Shutdown allows four seconds for draining before cancelling
+It drains at most 32 available events at a time, with three attempts
+per operation, a one-second database budget per attempt and 50 and 100 ms
+backoff. A batch integrity failure triggers individually bounded writes.
+Prefer revocation for attribution. A deleted key leaves the tenant and
+usage intact with a null actor, including authenticated queued events. Shutdown allows four seconds for draining before cancelling
 the writer and counting unfinished work. A cancelled database operation
 is retried within the same budget unless the worker itself is stopping.
 Database driver cleanup may add time. Delivery is best effort. Crashes lose queued work and may prevent
@@ -136,6 +156,17 @@ still requires Redis. Readiness probes those dependencies independently
 of exporter or accounting health. Capture failures, full queues, exhausted
 writes and shutdown losses have separate drop reasons. Failed writes
 increment `cacherelay_accounting_failures_total` even when retries recover.
+
+Monitor `cacherelay_accounting_queue_seconds` for enqueue-to-dequeue
+residence and `cacherelay_accounting_batch_size` for attempted group size.
+Compare `cacherelay_accounting_checkout_seconds` including pool pre-ping
+with `cacherelay_accounting_transaction_seconds` for inserts through commit
+or failure. Session cleanup is outside that timer. Check
+`cacherelay_auth_checkout_seconds`, `cacherelay_auth_seconds` and
+`cacherelay_event_loop_lag_seconds` (delay beyond 100 ms) for contention.
+A zero queue gauge can still hide in-flight writes. After draining, reconcile
+authenticated requests and actual attempts with durable rows. Any missing
+event fails the healthy workload acceptance check.
 
 Configure `TRACE_ENDPOINT` with an internal OTLP HTTP URL ending in
 `/v1/traces` to enable tracing. No collector is required by Compose.

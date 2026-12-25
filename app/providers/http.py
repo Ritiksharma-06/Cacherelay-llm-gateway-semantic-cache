@@ -4,8 +4,9 @@ import asyncio
 import logging
 import re
 import time
-from collections.abc import Coroutine
+from collections.abc import AsyncIterator, Coroutine
 from contextvars import ContextVar
+from dataclasses import dataclass
 from datetime import UTC
 from email.utils import parsedate_to_datetime
 from http.cookiejar import CookieJar, DefaultCookiePolicy
@@ -57,9 +58,10 @@ def retry_after(value: str | None) -> float | None:
 
 async def _transport_task[T](work: Coroutine[Any, Any, T], *, closing: bool = False) -> T:
     # HTTPcore may already be returning a connection while unwinding a read.
-    # Forward cancellation once to I/O, never to an in-progress close. Join
-    # before releasing the router permit, even on a second disconnect/timer.
+    # Give implicit close one cleanup budget after cancellation. Explicit
+    # close runs in its own bounded task, joined before releasing the permit.
     task = asyncio.create_task(work)
+    watchdog: asyncio.TimerHandle | None = None
     cancelled = False
     while not task.done():
         try:
@@ -67,7 +69,10 @@ async def _transport_task[T](work: Coroutine[Any, Any, T], *, closing: bool = Fa
         except asyncio.CancelledError:
             if not cancelled and not closing:
                 task.cancel()
+                watchdog = asyncio.get_running_loop().call_later(CLOSE_TIMEOUT, task.cancel)
             cancelled = True
+    if watchdog is not None:
+        watchdog.cancel()
     if cancelled:
         if not task.cancelled():
             task.exception()
@@ -98,6 +103,102 @@ def _validate_text(raw: object) -> None:
             or message.get("images") not in (None, [])
         ):
             raise ProviderUnavailable
+
+
+@dataclass
+class _Pool:
+    transport: httpx.AsyncHTTPTransport
+    users: int = 0
+    retired: bool = False
+
+
+class ProviderTransport(httpx.AsyncBaseTransport):
+    """Keep a failed close from pinning requests in a long-lived HTTPcore pool."""
+
+    def __init__(self, limit: int):
+        self.ssl_context = httpx.create_ssl_context(trust_env=False)
+        self.limit = limit
+        self.pool: _Pool | None = None
+        self.closed = False
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        if self.closed:
+            raise RuntimeError("Provider transport closed")
+        if self.pool is None:
+            self.pool = _Pool(
+                httpx.AsyncHTTPTransport(
+                    verify=self.ssl_context,
+                    limits=httpx.Limits(max_connections=self.limit),
+                    trust_env=False,
+                    retries=0,
+                )
+            )
+        pool = self.pool
+        pool.users += 1
+        try:
+            response = await pool.transport.handle_async_request(request)
+            assert isinstance(response.stream, httpx.AsyncByteStream)
+            response.stream = _PooledStream(response.stream, self, pool)
+            return response
+        except BaseException:
+            self.retire(pool)
+            await self.release(pool)
+            raise
+
+    def retire(self, pool: _Pool) -> None:
+        pool.retired = True
+        if self.pool is pool:
+            self.pool = None
+
+    async def release(self, pool: _Pool) -> None:
+        pool.users -= 1
+        if pool.retired and not pool.users:
+            await self._dispose(pool)
+
+    async def _dispose(self, pool: _Pool) -> None:
+        # Drop the last reference even when the backend cannot finish closing.
+        try:
+            async with asyncio.timeout(CLOSE_TIMEOUT):
+                await pool.transport.aclose()
+        except Exception:
+            pass
+
+    async def aclose(self) -> None:
+        self.closed = True
+        pool = self.pool
+        if pool is not None:
+            self.retire(pool)
+            if not pool.users:
+                await self._dispose(pool)
+
+
+class _PooledStream(httpx.AsyncByteStream):
+    def __init__(self, stream: httpx.AsyncByteStream, owner: ProviderTransport, pool: _Pool):
+        self.stream = stream
+        self.owner = owner
+        self.pool = pool
+        self.closed = False
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        try:
+            async for chunk in self.stream:
+                yield chunk
+        except (Exception, asyncio.CancelledError):
+            # HTTPcore may already have entered its own close while unwinding.
+            self.owner.retire(self.pool)
+            raise
+
+    async def aclose(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
+        try:
+            await self.stream.aclose()
+        except BaseException:
+            self.owner.retire(self.pool)
+            raise
+        finally:
+            await self.owner.release(self.pool)
 
 
 class HTTPProvider:

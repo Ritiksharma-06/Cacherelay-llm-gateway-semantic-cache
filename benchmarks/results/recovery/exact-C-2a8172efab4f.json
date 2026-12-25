@@ -1,0 +1,6220 @@
+{
+ "config": {
+  "version": 1,
+  "seed": 61223,
+  "variant": "C",
+  "workload": "exact",
+  "warm": true,
+  "replicas": 1,
+  "rate": 100,
+  "seconds": 300,
+  "vus": 32,
+  "latency_ms": 50,
+  "rep": 1,
+  "profile": false,
+  "protocol_sha256": "5a21cf1120c700bf185818b7e02c20fc30c8ad7827b19d502b70e37c27bc20a4",
+  "trace_sha256": "57e0d2547a7335cdb01418306725f31f715ea634e19fcebb8d7705a91cc55b42"
+ },
+ "started": "2026-12-23T17:57:25.882602+00:00",
+ "warm_requests": 10,
+ "warmup": {
+  "stored": 10,
+  "indexed": 0,
+  "embedded": 0
+ },
+ "k6": {
+  "wall_ms": 300068.0258,
+  "MISS": {
+   "count": 0
+  },
+  "BYPASS": {
+   "count": 23,
+   "rate": 0.07664928623661442
+  },
+  "COALESCED": {
+   "count": 0
+  },
+  "EXACT_HIT": {
+   "rate": 78.95542997903777,
+   "count": 23692
+  },
+  "SEMANTIC_HIT": {
+   "count": 0
+  },
+  "expected429": {
+   "count": 0
+  },
+  "unexpected": {
+   "count": 0
+  },
+  "negativeHit": {
+   "count": 0
+  },
+  "extra": {
+   "count": 0
+  },
+  "client_ms": {
+   "p(99)": 1196.8600000000006,
+   "max": 3454,
+   "avg": 319.70630402698714,
+   "med": 284,
+   "p(95)": 768
+  },
+  "hit_ms": {
+   "p(95)": 767,
+   "p(99)": 1191,
+   "max": 3454,
+   "avg": 319.2334965389161,
+   "med": 283
+  },
+  "http_reqs": {
+   "count": 23715,
+   "rate": 79.03207926527439
+  },
+  "http_req_duration": {
+   "avg": 319.32886818047666,
+   "med": 283.1338,
+   "p(95)": 767.46594,
+   "p(99)": 1192.679428000001,
+   "max": 3454.0187
+  },
+  "dropped_iterations": {
+   "count": 6285,
+   "rate": 20.945250608570507
+  }
+ },
+ "replicas": [
+  {
+   "successful_chats_total": 23715.0,
+   "successful_chat_attempts_total": 23.0,
+   "accounting_dropped_total": 19658.0,
+   "accounting_failures_total": 6.0,
+   "accounting_persisted_total": 4057.0,
+   "tokens_total": 159.0,
+   "estimated_usd_total": 0.000205,
+   "selections_total": 23715.0,
+   "requests_total": 23715.0,
+   "request_duration_seconds_count": 23715.0,
+   "request_duration_seconds_sum": 7194.380352095468,
+   "provider_calls_total": 23.0,
+   "provider_duration_seconds_count": 23.0,
+   "provider_duration_seconds_sum": 1.4268181000370532,
+   "cache_read_queue_seconds_count": 47549.0,
+   "cache_read_queue_seconds_sum": 89.32532770384569,
+   "cache_duration_seconds_count.snapshot": 23799.0,
+   "cache_duration_seconds_sum.snapshot": 291.68180900841253,
+   "cache_duration_seconds_count.lookup": 23750.0,
+   "cache_duration_seconds_sum.lookup": 304.07477789744735,
+   "cache_errors_total.snapshot": 66.0,
+   "cache_errors_total.lookup": 58.0,
+   "cache_events_total.lookup_hit": 23692.0,
+   "cache_events_total.degraded": 23.0,
+   "singleflight_total": 89.0
+  }
+ ],
+ "redis": [
+  {
+   "used_memory": 2589976,
+   "used_memory_rss": 39657472,
+   "maxmemory": 134217728,
+   "total_commands_processed": 325185,
+   "evicted_keys": 0,
+   "connected_clients": 2,
+   "used_cpu_sys": 13.519607,
+   "used_cpu_user": 20.382535,
+   "redis_version": "8.12.2",
+   "vector_mb": 0.00064849853515625
+  },
+  {
+   "used_memory": 2644128,
+   "used_memory_rss": 39788544,
+   "maxmemory": 134217728,
+   "total_commands_processed": 871642,
+   "evicted_keys": 0,
+   "connected_clients": 17,
+   "used_cpu_sys": 25.503271,
+   "used_cpu_user": 37.147878,
+   "redis_version": "8.12.2",
+   "vector_mb": 0.00064849853515625
+  }
+ ],
+ "samples": [
+  {
+   "pg": {
+    "connections": 2,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99790848
+   ],
+   "cpu_s": [
+    2.703125
+   ],
+   "queue": [
+    0.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    0.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    104960000
+   ],
+   "cpu_s": [
+    3.578125
+   ],
+   "queue": [
+    36.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    105095168
+   ],
+   "cpu_s": [
+    4.421875
+   ],
+   "queue": [
+    105.0
+   ],
+   "pool": [
+    7.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    105218048
+   ],
+   "cpu_s": [
+    5.40625
+   ],
+   "queue": [
+    182.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    105377792
+   ],
+   "cpu_s": [
+    6.375
+   ],
+   "queue": [
+    250.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 3,
+    "waiting": 0
+   },
+   "rss": [
+    105459712
+   ],
+   "cpu_s": [
+    7.296875
+   ],
+   "queue": [
+    313.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    105517056
+   ],
+   "cpu_s": [
+    8.171875
+   ],
+   "queue": [
+    368.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    105533440
+   ],
+   "cpu_s": [
+    9.125
+   ],
+   "queue": [
+    445.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    105205760
+   ],
+   "cpu_s": [
+    10.09375
+   ],
+   "queue": [
+    529.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    105242624
+   ],
+   "cpu_s": [
+    11.078125
+   ],
+   "queue": [
+    597.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    105336832
+   ],
+   "cpu_s": [
+    12.09375
+   ],
+   "queue": [
+    668.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    102862848
+   ],
+   "cpu_s": [
+    12.84375
+   ],
+   "queue": [
+    714.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    102899712
+   ],
+   "cpu_s": [
+    13.609375
+   ],
+   "queue": [
+    755.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    103010304
+   ],
+   "cpu_s": [
+    14.5
+   ],
+   "queue": [
+    807.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    103096320
+   ],
+   "cpu_s": [
+    15.4375
+   ],
+   "queue": [
+    863.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    101601280
+   ],
+   "cpu_s": [
+    16.265625
+   ],
+   "queue": [
+    904.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    101949440
+   ],
+   "cpu_s": [
+    17.25
+   ],
+   "queue": [
+    969.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99975168
+   ],
+   "cpu_s": [
+    18.25
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99983360
+   ],
+   "cpu_s": [
+    19.15625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99921920
+   ],
+   "cpu_s": [
+    20.140625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    14.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    100024320
+   ],
+   "cpu_s": [
+    21.140625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99491840
+   ],
+   "cpu_s": [
+    22.078125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99495936
+   ],
+   "cpu_s": [
+    22.921875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98603008
+   ],
+   "cpu_s": [
+    23.90625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98623488
+   ],
+   "cpu_s": [
+    24.875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98701312
+   ],
+   "cpu_s": [
+    25.84375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98717696
+   ],
+   "cpu_s": [
+    26.75
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98017280
+   ],
+   "cpu_s": [
+    27.53125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98078720
+   ],
+   "cpu_s": [
+    28.53125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98103296
+   ],
+   "cpu_s": [
+    29.453125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    98115584
+   ],
+   "cpu_s": [
+    30.28125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98111488
+   ],
+   "cpu_s": [
+    31.1875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98103296
+   ],
+   "cpu_s": [
+    32.140625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    98181120
+   ],
+   "cpu_s": [
+    33.203125
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    92999680
+   ],
+   "cpu_s": [
+    34.15625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    55975936
+   ],
+   "cpu_s": [
+    35.0625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    56041472
+   ],
+   "cpu_s": [
+    36.078125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    56119296
+   ],
+   "cpu_s": [
+    37.0625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    24.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98136064
+   ],
+   "cpu_s": [
+    38.078125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    98091008
+   ],
+   "cpu_s": [
+    39.0
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    98091008
+   ],
+   "cpu_s": [
+    39.890625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98095104
+   ],
+   "cpu_s": [
+    40.8125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98103296
+   ],
+   "cpu_s": [
+    41.796875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98111488
+   ],
+   "cpu_s": [
+    42.71875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98070528
+   ],
+   "cpu_s": [
+    43.53125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98054144
+   ],
+   "cpu_s": [
+    44.484375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    97452032
+   ],
+   "cpu_s": [
+    45.359375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    95080448
+   ],
+   "cpu_s": [
+    46.3125
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    95105024
+   ],
+   "cpu_s": [
+    47.265625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    95105024
+   ],
+   "cpu_s": [
+    48.015625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    94478336
+   ],
+   "cpu_s": [
+    49.0
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    78823424
+   ],
+   "cpu_s": [
+    49.96875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    64303104
+   ],
+   "cpu_s": [
+    50.8125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98263040
+   ],
+   "cpu_s": [
+    51.734375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    98246656
+   ],
+   "cpu_s": [
+    52.65625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98242560
+   ],
+   "cpu_s": [
+    53.65625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    98246656
+   ],
+   "cpu_s": [
+    54.640625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98258944
+   ],
+   "cpu_s": [
+    55.640625
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98254848
+   ],
+   "cpu_s": [
+    56.65625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98172928
+   ],
+   "cpu_s": [
+    57.625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    4.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98263040
+   ],
+   "cpu_s": [
+    58.640625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    3.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    83640320
+   ],
+   "cpu_s": [
+    59.640625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    22.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    83673088
+   ],
+   "cpu_s": [
+    60.640625
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    25.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    82460672
+   ],
+   "cpu_s": [
+    61.671875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    24.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    81498112
+   ],
+   "cpu_s": [
+    62.640625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    7.0
+   ],
+   "inflight": [
+    22.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    81473536
+   ],
+   "cpu_s": [
+    63.484375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    2.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    80424960
+   ],
+   "cpu_s": [
+    64.40625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    15.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98684928
+   ],
+   "cpu_s": [
+    65.390625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98598912
+   ],
+   "cpu_s": [
+    66.375
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    2.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98615296
+   ],
+   "cpu_s": [
+    67.296875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    7.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98611200
+   ],
+   "cpu_s": [
+    68.3125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    5.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98619392
+   ],
+   "cpu_s": [
+    69.265625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    10.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98611200
+   ],
+   "cpu_s": [
+    70.171875
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    2.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98615296
+   ],
+   "cpu_s": [
+    71.125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    2.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    98607104
+   ],
+   "cpu_s": [
+    72.09375
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    3.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98611200
+   ],
+   "cpu_s": [
+    73.0625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    3.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98652160
+   ],
+   "cpu_s": [
+    74.078125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    14.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98619392
+   ],
+   "cpu_s": [
+    75.0625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    3.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98615296
+   ],
+   "cpu_s": [
+    76.0625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    5.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98725888
+   ],
+   "cpu_s": [
+    76.96875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    97042432
+   ],
+   "cpu_s": [
+    77.890625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    98631680
+   ],
+   "cpu_s": [
+    78.84375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98803712
+   ],
+   "cpu_s": [
+    79.765625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98807808
+   ],
+   "cpu_s": [
+    80.6875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98816000
+   ],
+   "cpu_s": [
+    81.703125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98807808
+   ],
+   "cpu_s": [
+    82.640625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    25.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98836480
+   ],
+   "cpu_s": [
+    83.609375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99209216
+   ],
+   "cpu_s": [
+    84.40625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99221504
+   ],
+   "cpu_s": [
+    85.421875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    7.0
+   ],
+   "inflight": [
+    26.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99229696
+   ],
+   "cpu_s": [
+    86.40625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    26.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99237888
+   ],
+   "cpu_s": [
+    87.1875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99221504
+   ],
+   "cpu_s": [
+    88.171875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    25.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99237888
+   ],
+   "cpu_s": [
+    89.15625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99237888
+   ],
+   "cpu_s": [
+    90.140625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99213312
+   ],
+   "cpu_s": [
+    91.078125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    22.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99241984
+   ],
+   "cpu_s": [
+    92.078125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99192832
+   ],
+   "cpu_s": [
+    93.046875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    17.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99164160
+   ],
+   "cpu_s": [
+    93.984375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    10.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99241984
+   ],
+   "cpu_s": [
+    94.875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99250176
+   ],
+   "cpu_s": [
+    95.90625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99188736
+   ],
+   "cpu_s": [
+    97.1875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    5.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99307520
+   ],
+   "cpu_s": [
+    98.09375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    15.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99278848
+   ],
+   "cpu_s": [
+    98.859375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99262464
+   ],
+   "cpu_s": [
+    99.8125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    25.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99201024
+   ],
+   "cpu_s": [
+    100.6875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    16.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99172352
+   ],
+   "cpu_s": [
+    101.703125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    11.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99176448
+   ],
+   "cpu_s": [
+    102.6875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    10.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99233792
+   ],
+   "cpu_s": [
+    103.6875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    23.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99250176
+   ],
+   "cpu_s": [
+    104.46875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    26.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99180544
+   ],
+   "cpu_s": [
+    105.515625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    7.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99192832
+   ],
+   "cpu_s": [
+    106.46875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    4.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99352576
+   ],
+   "cpu_s": [
+    107.40625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    7.0
+   ],
+   "inflight": [
+    20.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99323904
+   ],
+   "cpu_s": [
+    108.40625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    4.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99430400
+   ],
+   "cpu_s": [
+    109.3125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99393536
+   ],
+   "cpu_s": [
+    110.296875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    24.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99393536
+   ],
+   "cpu_s": [
+    111.28125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    23.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99356672
+   ],
+   "cpu_s": [
+    112.203125
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    6.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99414016
+   ],
+   "cpu_s": [
+    113.078125
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99418112
+   ],
+   "cpu_s": [
+    114.0625
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99422208
+   ],
+   "cpu_s": [
+    115.03125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99430400
+   ],
+   "cpu_s": [
+    115.984375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    22.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99450880
+   ],
+   "cpu_s": [
+    118.78125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    5.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99815424
+   ],
+   "cpu_s": [
+    119.71875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99901440
+   ],
+   "cpu_s": [
+    120.671875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    26.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99913728
+   ],
+   "cpu_s": [
+    121.671875
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    24.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99905536
+   ],
+   "cpu_s": [
+    122.640625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    26.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99893248
+   ],
+   "cpu_s": [
+    123.609375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    7.0
+   ],
+   "inflight": [
+    24.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99930112
+   ],
+   "cpu_s": [
+    124.5625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99938304
+   ],
+   "cpu_s": [
+    125.53125
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99926016
+   ],
+   "cpu_s": [
+    126.515625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99930112
+   ],
+   "cpu_s": [
+    127.5
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99950592
+   ],
+   "cpu_s": [
+    128.265625
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99934208
+   ],
+   "cpu_s": [
+    129.265625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99934208
+   ],
+   "cpu_s": [
+    130.25
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99930112
+   ],
+   "cpu_s": [
+    131.15625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99934208
+   ],
+   "cpu_s": [
+    132.109375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99909632
+   ],
+   "cpu_s": [
+    133.109375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99860480
+   ],
+   "cpu_s": [
+    134.015625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    19.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99844096
+   ],
+   "cpu_s": [
+    135.0
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    15.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99897344
+   ],
+   "cpu_s": [
+    136.0
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99876864
+   ],
+   "cpu_s": [
+    136.9375
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99864576
+   ],
+   "cpu_s": [
+    137.78125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99848192
+   ],
+   "cpu_s": [
+    138.765625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99831808
+   ],
+   "cpu_s": [
+    139.765625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99778560
+   ],
+   "cpu_s": [
+    140.78125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    13.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99762176
+   ],
+   "cpu_s": [
+    142.0625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    4.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99749888
+   ],
+   "cpu_s": [
+    142.890625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    2.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99749888
+   ],
+   "cpu_s": [
+    143.546875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    2.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99749888
+   ],
+   "cpu_s": [
+    144.28125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    1.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99897344
+   ],
+   "cpu_s": [
+    144.9375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99680256
+   ],
+   "cpu_s": [
+    145.453125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 2,
+    "waiting": 0
+   },
+   "rss": [
+    99479552
+   ],
+   "cpu_s": [
+    146.46875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    67731456
+   ],
+   "cpu_s": [
+    147.40625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    67764224
+   ],
+   "cpu_s": [
+    148.453125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    21.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    98840576
+   ],
+   "cpu_s": [
+    149.484375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    18.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    98840576
+   ],
+   "cpu_s": [
+    150.390625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    26.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98791424
+   ],
+   "cpu_s": [
+    151.21875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    26.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98734080
+   ],
+   "cpu_s": [
+    152.28125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    7.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98820096
+   ],
+   "cpu_s": [
+    153.234375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98721792
+   ],
+   "cpu_s": [
+    154.6875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    3.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    98816000
+   ],
+   "cpu_s": [
+    155.609375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    98803712
+   ],
+   "cpu_s": [
+    156.484375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    26.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 2,
+    "waiting": 0
+   },
+   "rss": [
+    98729984
+   ],
+   "cpu_s": [
+    157.390625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    3.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98746368
+   ],
+   "cpu_s": [
+    158.34375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    6.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98992128
+   ],
+   "cpu_s": [
+    159.453125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    15.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99086336
+   ],
+   "cpu_s": [
+    160.203125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    18.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99115008
+   ],
+   "cpu_s": [
+    161.0
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99102720
+   ],
+   "cpu_s": [
+    161.8125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    26.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99123200
+   ],
+   "cpu_s": [
+    162.84375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99102720
+   ],
+   "cpu_s": [
+    163.796875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99098624
+   ],
+   "cpu_s": [
+    164.796875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99102720
+   ],
+   "cpu_s": [
+    165.765625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99078144
+   ],
+   "cpu_s": [
+    166.78125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    22.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99053568
+   ],
+   "cpu_s": [
+    167.828125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    7.0
+   ],
+   "inflight": [
+    21.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99102720
+   ],
+   "cpu_s": [
+    168.75
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    24.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99115008
+   ],
+   "cpu_s": [
+    169.453125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99110912
+   ],
+   "cpu_s": [
+    170.296875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99102720
+   ],
+   "cpu_s": [
+    171.1875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99225600
+   ],
+   "cpu_s": [
+    172.03125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99176448
+   ],
+   "cpu_s": [
+    172.734375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99229696
+   ],
+   "cpu_s": [
+    173.640625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99217408
+   ],
+   "cpu_s": [
+    174.5
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99233792
+   ],
+   "cpu_s": [
+    175.140625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99233792
+   ],
+   "cpu_s": [
+    175.984375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99225600
+   ],
+   "cpu_s": [
+    176.71875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99233792
+   ],
+   "cpu_s": [
+    177.296875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99233792
+   ],
+   "cpu_s": [
+    177.890625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99241984
+   ],
+   "cpu_s": [
+    178.796875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99237888
+   ],
+   "cpu_s": [
+    179.71875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99233792
+   ],
+   "cpu_s": [
+    180.640625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99237888
+   ],
+   "cpu_s": [
+    181.59375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99237888
+   ],
+   "cpu_s": [
+    182.625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99241984
+   ],
+   "cpu_s": [
+    183.65625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99237888
+   ],
+   "cpu_s": [
+    184.5625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99250176
+   ],
+   "cpu_s": [
+    185.3125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99205120
+   ],
+   "cpu_s": [
+    186.203125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99188736
+   ],
+   "cpu_s": [
+    187.21875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99160064
+   ],
+   "cpu_s": [
+    188.203125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    21.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99184640
+   ],
+   "cpu_s": [
+    189.1875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    25.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99151872
+   ],
+   "cpu_s": [
+    190.109375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    7.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99135488
+   ],
+   "cpu_s": [
+    191.109375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99155968
+   ],
+   "cpu_s": [
+    192.0
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    7.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98521088
+   ],
+   "cpu_s": [
+    192.453125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    96509952
+   ],
+   "cpu_s": [
+    193.3125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98541568
+   ],
+   "cpu_s": [
+    194.140625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98586624
+   ],
+   "cpu_s": [
+    194.515625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98590720
+   ],
+   "cpu_s": [
+    195.3125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98586624
+   ],
+   "cpu_s": [
+    196.1875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98590720
+   ],
+   "cpu_s": [
+    197.03125
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98590720
+   ],
+   "cpu_s": [
+    198.015625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98582528
+   ],
+   "cpu_s": [
+    198.921875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98521088
+   ],
+   "cpu_s": [
+    199.9375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    12.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 2,
+    "waiting": 0
+   },
+   "rss": [
+    99074048
+   ],
+   "cpu_s": [
+    200.875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99082240
+   ],
+   "cpu_s": [
+    201.78125
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99061760
+   ],
+   "cpu_s": [
+    202.78125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99086336
+   ],
+   "cpu_s": [
+    203.796875
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99078144
+   ],
+   "cpu_s": [
+    204.6875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99078144
+   ],
+   "cpu_s": [
+    205.671875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99098624
+   ],
+   "cpu_s": [
+    206.703125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99074048
+   ],
+   "cpu_s": [
+    207.65625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    23.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99028992
+   ],
+   "cpu_s": [
+    208.65625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    4.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99057664
+   ],
+   "cpu_s": [
+    209.65625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    11.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99086336
+   ],
+   "cpu_s": [
+    210.53125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99115008
+   ],
+   "cpu_s": [
+    211.375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99102720
+   ],
+   "cpu_s": [
+    212.359375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    25.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99106816
+   ],
+   "cpu_s": [
+    213.171875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99090432
+   ],
+   "cpu_s": [
+    214.125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99102720
+   ],
+   "cpu_s": [
+    215.140625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99102720
+   ],
+   "cpu_s": [
+    216.140625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99102720
+   ],
+   "cpu_s": [
+    217.140625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99082240
+   ],
+   "cpu_s": [
+    218.140625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    24.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99106816
+   ],
+   "cpu_s": [
+    219.046875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99102720
+   ],
+   "cpu_s": [
+    219.921875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99110912
+   ],
+   "cpu_s": [
+    220.90625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99115008
+   ],
+   "cpu_s": [
+    221.90625
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99106816
+   ],
+   "cpu_s": [
+    222.875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    7.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99110912
+   ],
+   "cpu_s": [
+    223.875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    6.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99119104
+   ],
+   "cpu_s": [
+    224.9375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99110912
+   ],
+   "cpu_s": [
+    225.953125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99098624
+   ],
+   "cpu_s": [
+    226.9375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99119104
+   ],
+   "cpu_s": [
+    227.953125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99106816
+   ],
+   "cpu_s": [
+    228.9375
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99086336
+   ],
+   "cpu_s": [
+    229.859375
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    22.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99024896
+   ],
+   "cpu_s": [
+    230.796875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99110912
+   ],
+   "cpu_s": [
+    231.734375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99090432
+   ],
+   "cpu_s": [
+    232.734375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    19.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99082240
+   ],
+   "cpu_s": [
+    233.734375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    15.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99053568
+   ],
+   "cpu_s": [
+    234.734375
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    6.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99069952
+   ],
+   "cpu_s": [
+    235.734375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    5.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99078144
+   ],
+   "cpu_s": [
+    236.75
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    12.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 2,
+    "waiting": 0
+   },
+   "rss": [
+    99160064
+   ],
+   "cpu_s": [
+    237.65625
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    32.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99160064
+   ],
+   "cpu_s": [
+    238.59375
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99151872
+   ],
+   "cpu_s": [
+    239.609375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    27.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99127296
+   ],
+   "cpu_s": [
+    240.609375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    21.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99090432
+   ],
+   "cpu_s": [
+    241.640625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    7.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99115008
+   ],
+   "cpu_s": [
+    242.59375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    18.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99086336
+   ],
+   "cpu_s": [
+    243.59375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    7.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99282944
+   ],
+   "cpu_s": [
+    244.59375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    4.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99323904
+   ],
+   "cpu_s": [
+    245.578125
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    15.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99340288
+   ],
+   "cpu_s": [
+    246.625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    17.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99418112
+   ],
+   "cpu_s": [
+    247.65625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    30.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    98549760
+   ],
+   "cpu_s": [
+    248.640625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99237888
+   ],
+   "cpu_s": [
+    249.609375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    14.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99213312
+   ],
+   "cpu_s": [
+    250.609375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    3.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99217408
+   ],
+   "cpu_s": [
+    251.59375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    6.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99225600
+   ],
+   "cpu_s": [
+    252.59375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    8.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99258368
+   ],
+   "cpu_s": [
+    253.609375
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    4.0
+   ],
+   "inflight": [
+    19.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99229696
+   ],
+   "cpu_s": [
+    254.5625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    12.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 7,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99209216
+   ],
+   "cpu_s": [
+    255.5625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    3.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99516416
+   ],
+   "cpu_s": [
+    256.546875
+   ],
+   "queue": [
+    1023.0
+   ],
+   "pool": [
+    2.0
+   ],
+   "inflight": [
+    31.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99233792
+   ],
+   "cpu_s": [
+    257.46875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    5.0
+   ],
+   "inflight": [
+    28.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    99311616
+   ],
+   "cpu_s": [
+    258.40625
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    1.0
+   ],
+   "inflight": [
+    29.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99282944
+   ],
+   "cpu_s": [
+    259.46875
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    14.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 8,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99278848
+   ],
+   "cpu_s": [
+    260.5
+   ],
+   "queue": [
+    1024.0
+   ],
+   "pool": [
+    3.0
+   ],
+   "inflight": [
+    11.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 6,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    99278848
+   ],
+   "cpu_s": [
+    260.765625
+   ],
+   "queue": [
+    1016.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    0.0
+   ]
+  }
+ ],
+ "usage": {
+  "requests": {
+   "n": 4057,
+   "gateway_ms": [
+    279.17280001565814,
+    781.1179400072432,
+    1140.42118399404
+   ]
+  },
+  "attempts": [
+   {
+    "kind": "generation",
+    "status": "success",
+    "n": 2,
+    "inputs": 12,
+    "outputs": 2,
+    "known_usd": "0.000018000000",
+    "unknown": 0,
+    "ms": [
+     56.85409999568947,
+     63.79319000116084,
+     64.40999800164718
+    ]
+   }
+  ],
+  "generation_overlap": 1
+ }
+}

@@ -1,0 +1,36 @@
+{
+  "workload": "workspace-faq-v1",
+  "model": "sentence-transformers/all-MiniLM-L6-v2@1110a243fdf4706b3f48f1d95db1a4f5529b4d41:mean-l2-f32-384:v1",
+  "python": "3.12.10",
+  "platform": "Windows-11-10.0.26320-SP0",
+  "cpu": "AMD64 Family 23 Model 104 Stepping 1, AuthenticAMD",
+  "packages": {
+    "torch": "2.10.0",
+    "transformers": "4.57.6",
+    "tokenizers": "0.22.2",
+    "safetensors": "0.8.0",
+    "numpy": "2.5.5"
+  },
+  "dataset_sha256": "f8d3dc7f8fb62e747e340fb4bd29ff6922b05612ed827bbdf278a600f9690773",
+  "embedding_ms": {
+    "p50": 14.815200003795326,
+    "p95": 28.557500045280904,
+    "p99": 38.44420000677928
+  },
+  "encoded": 704,
+  "held": {
+    "threshold": 0.94,
+    "pairs": 560,
+    "positives": 192,
+    "hits": 43,
+    "tp": 43,
+    "hard_negatives": 368,
+    "false_accepts": 0,
+    "mandatory": 112,
+    "mandatory_hits": 0,
+    "precision": 1.0,
+    "recall": 0.22395833333333334
+  },
+  "gate": true,
+  "unlabelled_hits": []
+}

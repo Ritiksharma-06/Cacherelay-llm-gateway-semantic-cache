@@ -1,0 +1,516 @@
+--- a/app/cache/exact.py
++++ b/app/cache/exact.py
+@@ -23,13 +23 @@
+-# A restored RDB carries the old random epochs and entries together. Redis
+-# generates a fresh run_id per process, outside the restored keyspace.
+-BOOT = """
+-local function boot()
+-    local id = string.match(redis.call("INFO", "server"), "run_id:(%x+)")
+-    assert(id and #id == 40)
+-    return id
+-end
+-"""
+-
+-SNAPSHOT = (
+-    BOOT
+-    + """
++SNAPSHOT = """
+@@ -40,3 +28,2 @@
+-return {boot() .. redis.call("GET", KEYS[1]), redis.call("GET", KEYS[2])}
+-"""
+-)
++return redis.call("MGET", KEYS[1], KEYS[2])
++"""
+@@ -45,3 +32 @@
+-COMMON = (
+-    BOOT
+-    + """
++COMMON = """
+@@ -49,2 +34 @@
+-    local tenant = redis.call("GET", KEYS[1])
+-    return tenant and boot() .. tenant == ARGV[1] and redis.call("GET", KEYS[2]) == ARGV[2]
++    return redis.call("GET", KEYS[1]) == ARGV[1] and redis.call("GET", KEYS[2]) == ARGV[2]
+@@ -57 +40,0 @@
+-)
+@@ -222,4 +205 @@
+-            or not isinstance(values[0], bytes)
+-            or not isinstance(values[1], bytes)
+-            or not re.fullmatch(rb"[0-9a-f]{72}", values[0])
+-            or not re.fullmatch(rb"[0-9a-f]{32}", values[1])
++            or not all(isinstance(v, bytes) and re.fullmatch(rb"[0-9a-f]{32}", v) for v in values)
+--- a/app/coordination/singleflight.py
++++ b/app/coordination/singleflight.py
+@@ -74,2 +73,0 @@
+-                if attempt:
+-                    raise self._uncertain() from None
+@@ -82,18 +80,9 @@
+-                    # A lost snapshot gives us no reliable key. Recover the
+-                    # current epochs once for a read only, never a third election.
+-                    if exc.operation == "snapshot":
+-                        try:
+-                            epochs = await self.cache.snapshot(
+-                                identity.tenant_id, request.model, deadline
+-                            )
+-                        except CacheUnavailable:
+-                            raise self._uncertain() from None
+-                        key = cache_key(identity, request, provider, self.route_version, epochs)
+-                    if key is None:
+-                        raise self._uncertain() from None
+-                    winner = await self._last_read(key, deadline)
+-                    if winner is not None:
+-                        if observation.status == "BYPASS":
+-                            self.metrics.cache_events.labels("lookup_hit").inc()
+-                            return winner, "EXACT_HIT"
+-                        return winner, "COALESCED"
++                    # Even the first lookup reply can be lost twice. A known
++                    # key still permits one epoch-checked read before bypass.
++                    if key is not None:
++                        winner = await self._last_read(key, deadline)
++                        if winner is not None:
++                            if observation.status == "BYPASS":
++                                self.metrics.cache_events.labels("lookup_hit").inc()
++                                return winner, "EXACT_HIT"
++                            return winner, "COALESCED"
+@@ -105,2 +93,0 @@
+-                if attempt:
+-                    raise self._uncertain() from None
+@@ -123,4 +109,0 @@
+-    def _uncertain(self) -> GatewayError:
+-        self.metrics.coordination.labels("uncertain").inc()
+-        return GatewayError(503, "coordination_busy", "Cache coordination exhausted.")
+-
+@@ -138 +121 @@
+-            raise self._uncertain() from None
++            return None
+@@ -141 +124 @@
+-        elif lease_ms != -2:
++        elif lease_ms > 0:
+--- a/app/core/lifespan.py
++++ b/app/core/lifespan.py
+@@ -24 +23,0 @@
+-from app.providers.http import ProviderTransport
+@@ -60,3 +59 @@
+-async def open_resources(
+-    settings: Settings, *, identity_only: bool = False
+-) -> AsyncIterator[Resources]:
++async def open_resources(settings: Settings) -> AsyncIterator[Resources]:
+@@ -66,5 +63 @@
+-        engine = (
+-            create_engine(settings, identity_only=True)
+-            if identity_only
+-            else create_engine(settings)
+-        )
++        engine = create_engine(settings)
+@@ -94 +87 @@
+-                    transport=ProviderTransport(settings.provider_concurrency),
++                    limits=httpx.Limits(max_connections=settings.provider_concurrency),
+@@ -109,13 +101,0 @@
+-
+-        async def measure_lag() -> None:
+-            loop = asyncio.get_running_loop()
+-            while True:
+-                target = loop.time() + 0.1
+-                await asyncio.sleep(0.1)
+-                metrics.loop_lag.observe(max(0, loop.time() - target))
+-
+-        async def stop_sampler(task: asyncio.Task[None]) -> None:
+-            task.cancel()
+-            await asyncio.gather(task, return_exceptions=True)
+-
+-        stack.push_async_callback(stop_sampler, asyncio.create_task(measure_lag()))
+@@ -147,7 +127,2 @@
+-        repository = Repository(async_sessionmaker(usage_engine, expire_on_commit=False), metrics)
+-        writer = Writer(
+-            repository.persist,
+-            metrics,
+-            settings.usage_queue_size,
+-            persist_batch=repository.persist_batch,
+-        )
++        repository = Repository(async_sessionmaker(usage_engine, expire_on_commit=False))
++        writer = Writer(repository.persist, metrics, settings.usage_queue_size)
+@@ -157 +132 @@
+-            Authenticator(resources.sessions, metrics),
++            Authenticator(resources.sessions),
+--- a/app/db/identity.py
++++ b/app/db/identity.py
+@@ -12 +11,0 @@
+-from app.telemetry import Metrics
+@@ -49,4 +48 @@
+-    def __init__(
+-        self, sessions: async_sessionmaker[AsyncSession], metrics: Metrics | None = None
+-    ) -> None:
+-        self.metrics = metrics
++    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+@@ -61,3 +56,0 @@
+-                if self.metrics:
+-                    with self.metrics.auth_checkout.time():
+-                        await session.connection()
+--- a/app/db/postgres.py
++++ b/app/db/postgres.py
+@@ -11 +11 @@
+-def create_engine(settings: Settings, *, identity_only: bool = False) -> AsyncEngine:
++def create_engine(settings: Settings) -> AsyncEngine:
+@@ -18,3 +17,0 @@
+-        # One identity SELECT has one PostgreSQL statement snapshot. Avoid
+-        # explicit transaction round trips on both pre-ping and this read.
+-        isolation_level="AUTOCOMMIT" if identity_only else None,
+--- a/app/gateway/service.py
++++ b/app/gateway/service.py
+@@ -55 +55 @@
+-        with span("auth.authenticate"), self.metrics.auth_duration.time():
++        with span("auth.authenticate"):
+--- a/app/main.py
++++ b/app/main.py
+@@ -15,4 +15 @@
+-        async with (
+-            open_resources(config, identity_only=True) as resources,
+-            open_gateway(config, resources) as service,
+-        ):
++        async with open_resources(config) as resources, open_gateway(config, resources) as service:
+--- a/app/providers/http.py
++++ b/app/providers/http.py
+@@ -7 +7 @@
+-from collections.abc import AsyncIterator, Coroutine
++from collections.abc import Coroutine
+@@ -9 +8,0 @@
+-from dataclasses import dataclass
+@@ -61,2 +60,2 @@
+-    # Give implicit close one cleanup budget after cancellation. Explicit
+-    # close runs in its own bounded task, joined before releasing the permit.
++    # Forward cancellation once to I/O, never to an in-progress close. Join
++    # before releasing the router permit, even on a second disconnect/timer.
+@@ -64 +62,0 @@
+-    watchdog: asyncio.TimerHandle | None = None
+@@ -72 +69,0 @@
+-                watchdog = asyncio.get_running_loop().call_later(CLOSE_TIMEOUT, task.cancel)
+@@ -74,2 +70,0 @@
+-    if watchdog is not None:
+-        watchdog.cancel()
+@@ -106,96 +100,0 @@
+-
+-
+-@dataclass
+-class _Pool:
+-    transport: httpx.AsyncHTTPTransport
+-    users: int = 0
+-    retired: bool = False
+-
+-
+-class ProviderTransport(httpx.AsyncBaseTransport):
+-    """Keep a failed close from pinning requests in a long-lived HTTPcore pool."""
+-
+-    def __init__(self, limit: int):
+-        self.ssl_context = httpx.create_ssl_context(trust_env=False)
+-        self.limit = limit
+-        self.pool: _Pool | None = None
+-        self.closed = False
+-
+-    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+-        if self.closed:
+-            raise RuntimeError("Provider transport closed")
+-        if self.pool is None:
+-            self.pool = _Pool(
+-                httpx.AsyncHTTPTransport(
+-                    verify=self.ssl_context,
+-                    limits=httpx.Limits(max_connections=self.limit),
+-                    trust_env=False,
+-                    retries=0,
+-                )
+-            )
+-        pool = self.pool
+-        pool.users += 1
+-        try:
+-            response = await pool.transport.handle_async_request(request)
+-            assert isinstance(response.stream, httpx.AsyncByteStream)
+-            response.stream = _PooledStream(response.stream, self, pool)
+-            return response
+-        except BaseException:
+-            self.retire(pool)
+-            await self.release(pool)
+-            raise
+-
+-    def retire(self, pool: _Pool) -> None:
+-        pool.retired = True
+-        if self.pool is pool:
+-            self.pool = None
+-
+-    async def release(self, pool: _Pool) -> None:
+-        pool.users -= 1
+-        if pool.retired and not pool.users:
+-            await self._dispose(pool)
+-
+-    async def _dispose(self, pool: _Pool) -> None:
+-        # Drop the last reference even when the backend cannot finish closing.
+-        try:
+-            async with asyncio.timeout(CLOSE_TIMEOUT):
+-                await pool.transport.aclose()
+-        except Exception:
+-            pass
+-
+-    async def aclose(self) -> None:
+-        self.closed = True
+-        pool = self.pool
+-        if pool is not None:
+-            self.retire(pool)
+-            if not pool.users:
+-                await self._dispose(pool)
+-
+-
+-class _PooledStream(httpx.AsyncByteStream):
+-    def __init__(self, stream: httpx.AsyncByteStream, owner: ProviderTransport, pool: _Pool):
+-        self.stream = stream
+-        self.owner = owner
+-        self.pool = pool
+-        self.closed = False
+-
+-    async def __aiter__(self) -> AsyncIterator[bytes]:
+-        try:
+-            async for chunk in self.stream:
+-                yield chunk
+-        except (Exception, asyncio.CancelledError):
+-            # HTTPcore may already have entered its own close while unwinding.
+-            self.owner.retire(self.pool)
+-            raise
+-
+-    async def aclose(self) -> None:
+-        if self.closed:
+-            return
+-        self.closed = True
+-        try:
+-            await self.stream.aclose()
+-        except BaseException:
+-            self.owner.retire(self.pool)
+-            raise
+-        finally:
+-            await self.owner.release(self.pool)
+--- a/app/telemetry.py
++++ b/app/telemetry.py
+@@ -110,31 +109,0 @@
+-                registry=self.registry,
+-            )
+-        )
+-
+-        def timer(name: str, description: str) -> Instrument:
+-            return Instrument(
+-                Histogram(
+-                    "cacherelay_" + name + "_seconds",
+-                    description,
+-                    buckets=LATENCY,
+-                    registry=self.registry,
+-                )
+-            )
+-
+-        self.queue_residence = timer("accounting_queue", "Submission to writer dequeue")
+-        self.write_duration = timer(
+-            "accounting_transaction", "Insert through commit or failure after checkout"
+-        )
+-        self.write_checkout = timer(
+-            "accounting_checkout", "Writer database checkout including pre-ping"
+-        )
+-        self.auth_checkout = timer(
+-            "auth_checkout", "Authentication database checkout including pre-ping"
+-        )
+-        self.auth_duration = timer("auth", "Authentication including session cleanup")
+-        self.loop_lag = timer("event_loop_lag", "Delay beyond the 100 ms sampling interval")
+-        self.batch_size = Instrument(
+-            Histogram(
+-                "cacherelay_accounting_batch_size",
+-                "Bundles per write attempt",
+-                buckets=(1, 2, 4, 8, 16, 32),
+--- a/app/usage/events.py
++++ b/app/usage/events.py
+@@ -54,2 +53,0 @@
+-    # Only authentication establishes the provenance needed after hard deletion.
+-    authenticated_actor: tuple[UUID, UUID] | None = None
+@@ -147 +144,0 @@
+-        recorder.event.authenticated_actor = (identity.tenant_id, identity.key_id)
+--- a/app/usage/store.py
++++ b/app/usage/store.py
+@@ -3 +2,0 @@
+-from contextlib import ExitStack, nullcontext
+@@ -6,2 +4,0 @@
+-from time import perf_counter
+-from typing import cast
+@@ -10 +7 @@
+-from sqlalchemy import Table, select, tuple_
++from sqlalchemy import select, tuple_
+@@ -12 +8,0 @@
+-from sqlalchemy.exc import IntegrityError
+@@ -16 +12 @@
+-from app.db.models import ApiKey, UsageAttempt, UsageRequest
++from app.db.models import UsageAttempt, UsageRequest
+@@ -23,4 +19 @@
+-    def __init__(
+-        self, sessions: async_sessionmaker[AsyncSession], metrics: Metrics | None = None
+-    ) -> None:
+-        self.metrics = metrics
++    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+@@ -31,35 +24,15 @@
+-        try:
+-            await self.persist_batch([event])
+-        except IntegrityError:
+-            # A concurrent key delete may win the FK race. Treat it exactly as
+-            # ON DELETE SET NULL only for the originally authenticated pair.
+-            if (
+-                event.key_id is None
+-                or event.tenant_id is None
+-                or event.authenticated_actor != (event.tenant_id, event.key_id)
+-            ):
+-                raise
+-            async with self.sessions() as session:
+-                if await session.scalar(select(ApiKey.id).where(ApiKey.id == event.key_id)):
+-                    raise
+-            await self.persist_batch([replace(event, key_id=None)])
+-
+-    async def persist_batch(self, events: list[Event]) -> None:
+-        # First occurrence owns the request and its children, even if a
+-        # submission was repeated in this batch or a commit reply was lost.
+-        unique: dict[UUID, Event] = {}
+-        for event in events:
+-            unique.setdefault(event.request_id, event)
+-        parents = [
+-            dict(
+-                request_id=e.request_id,
+-                tenant_id=e.tenant_id,
+-                key_id=e.key_id,
+-                route=e.route,
+-                route_alias=e.route_alias,
+-                provider=e.provider,
+-                model=e.model,
+-                cache_outcome=e.cache_outcome,
+-                status=e.status,
+-                latency_ms=e.latency_ms,
+-                created_at=e.created_at,
++        # The parent is the idempotency key for the entire atomic bundle.
++        statement = (
++            insert(UsageRequest)
++            .values(
++                request_id=event.request_id,
++                tenant_id=event.tenant_id,
++                key_id=event.key_id,
++                route=event.route,
++                route_alias=event.route_alias,
++                provider=event.provider,
++                model=event.model,
++                cache_outcome=event.cache_outcome,
++                status=event.status,
++                latency_ms=event.latency_ms,
++                created_at=event.created_at,
+@@ -67,4 +39,0 @@
+-            for e in unique.values()
+-        ]
+-        statement = (
+-            insert(cast(Table, UsageRequest.__table__))
+@@ -74,13 +43,11 @@
+-        async with self.sessions() as session:
+-            with self.metrics.write_checkout.time() if self.metrics else nullcontext():
+-                await session.connection()
+-            with self.metrics.write_duration.time() if self.metrics else nullcontext():
+-                inserted = await session.scalars(statement, parents)
+-                children = [
+-                    dict(asdict(attempt), request_id=rid, ordinal=i)
+-                    for rid in inserted
+-                    for i, attempt in enumerate(unique[rid].attempts, 1)
+-                ]
+-                if children:
+-                    await session.execute(insert(cast(Table, UsageAttempt.__table__)), children)
+-                await session.commit()
++        async with self.sessions.begin() as session:
++            inserted = await session.scalar(statement)
++            if inserted and event.attempts:
++                await session.execute(
++                    insert(UsageAttempt).values(
++                        [
++                            dict(asdict(attempt), request_id=event.request_id, ordinal=i)
++                            for i, attempt in enumerate(event.attempts, 1)
++                        ]
++                    )
++                )
+@@ -114,6 +81 @@
+-        self,
+-        persist: Callable[[Event], Awaitable[None]],
+-        metrics: Metrics,
+-        capacity: int,
+-        *,
+-        persist_batch: Callable[[list[Event]], Awaitable[None]] | None = None,
++        self, persist: Callable[[Event], Awaitable[None]], metrics: Metrics, capacity: int
+@@ -124 +85,0 @@
+-        self.persist_batch = persist_batch
+@@ -126 +87 @@
+-        self.queue: asyncio.Queue[tuple[float, Event]] = asyncio.Queue(capacity)
++        self.queue: asyncio.Queue[Event] = asyncio.Queue(capacity)
+@@ -137 +98 @@
+-            self.queue.put_nowait((perf_counter(), replace(event, attempts=event.attempts.copy())))
++            self.queue.put_nowait(replace(event, attempts=event.attempts.copy()))
+@@ -142 +103 @@
+-    async def _write(self, events: list[Event]) -> None:
++    async def _write(self, event: Event) -> None:
+@@ -145,7 +106 @@
+-                with ExitStack() as spans:
+-                    for event in events:
+-                        if event.tracer is not None:
+-                            spans.enter_context(
+-                                span("usage.persist", parent=event.parent, retry=retry)
+-                            )
+-                    self.metrics.batch_size.observe(len(events))
++                with span("usage.persist", parent=event.parent, retry=retry):
+@@ -153,6 +108,2 @@
+-                        if len(events) == 1:
+-                            await self.persist(events[0])
+-                        else:
+-                            assert self.persist_batch is not None
+-                            await self.persist_batch(events)
+-                self.metrics.persisted.inc(len(events))
++                        await self.persist(event)
++                self.metrics.persisted.inc()
+@@ -160,0 +112 @@
++                # A cancelled database future need not mean worker shutdown.
+@@ -163 +115,3 @@
+-            except Exception as exc:
++            except Exception:
++                # Drivers may translate shutdown cancellation to a connection
++                # exception. Do not enter backoff or wait for another item.
+@@ -166,4 +119,0 @@
+-                if isinstance(exc, IntegrityError) and len(events) > 1:
+-                    # Atomic rollback. Isolate a poison record from its neighbors.
+-                    self.metrics.write_failures.inc()
+-                    raise
+@@ -173 +123 @@
+-        self.metrics.dropped.labels("exhausted").inc(len(events))
++        self.metrics.dropped.labels("exhausted").inc()
+@@ -179,7 +129 @@
+-            # Drain only existing backlog. Low-volume writes incur no extra delay.
+-            pending = [await self.queue.get()]
+-            if self.persist_batch:
+-                pending.extend(self.queue.get_nowait() for _ in range(min(31, self.queue.qsize())))
+-            events = [event for _, event in pending]
+-            for queued, _ in pending:
+-                self.metrics.queue_residence.observe(perf_counter() - queued)
++            event = await self.queue.get()
+@@ -187,2 +131 @@
+-            token = current.set(events[0].tracer)
+-            remaining = len(events)
++            token = current.set(event.tracer)
+@@ -190,6 +133 @@
+-                try:
+-                    await self._write(events)
+-                except IntegrityError:
+-                    for event in events:
+-                        await self._write([event])
+-                        remaining -= 1
++                await self._write(event)
+@@ -197 +135 @@
+-                self.metrics.dropped.labels("shutdown").inc(remaining)
++                self.metrics.dropped.labels("shutdown").inc()
+@@ -201,2 +139 @@
+-                for _ in pending:
+-                    self.queue.task_done()
++                self.queue.task_done()
+--- a/benchmarks/server.py
++++ b/benchmarks/server.py
+@@ -101,4 +101 @@
+-        async with (
+-            open_resources(config, identity_only=True) as resources,
+-            open_gateway(config, resources) as service,
+-        ):
++        async with open_resources(config) as resources, open_gateway(config, resources) as service:

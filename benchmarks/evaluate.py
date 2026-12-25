@@ -80,7 +80,7 @@ def tune(rows: Scored) -> tuple[float, list[dict[str, int | float | None]]]:
     return float(best["threshold"] or 0), sweep
 
 
-async def evaluate(directory: Path) -> None:
+async def evaluate(directory: Path, output: Path | None = None) -> None:
     rows = read_pairs()
     model = LocalEmbedding(directory)
     times: list[float] = []
@@ -143,11 +143,17 @@ async def evaluate(directory: Path) -> None:
         unlabelled_hits=unexpected,
         errors=errors,
     )
-    DATA.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    await asyncio.to_thread(
+        (output or DATA.with_suffix(".json")).write_text,
+        json.dumps(report, indent=2) + "\n",
+        encoding="utf-8",
+    )
     print(result, "gate", report["gate"], "embedding ms", report["embedding_ms"])
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    asyncio.run(evaluate(parser.parse_args().directory))
+    parser.add_argument("--output", type=Path, default=DATA.with_suffix(".json"))
+    args = parser.parse_args()
+    asyncio.run(evaluate(args.directory, args.output))

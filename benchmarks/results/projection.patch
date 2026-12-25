@@ -1,0 +1,95 @@
+diff --git a/app/db/identity.py b/app/db/identity.py
+index 1a01ece..4ba4402 100644
+--- a/app/db/identity.py
++++ b/app/db/identity.py
+@@ -4,17 +4,36 @@ import secrets
+ from dataclasses import dataclass
+ from uuid import UUID
+ 
+-from sqlalchemy import select
++from sqlalchemy import bindparam, select
+ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+ 
+ from app.core.errors import GatewayError, forbidden, unauthorized
+ from app.db.models import ApiKey, Tenant, TenantPolicy
+ 
+ IDENTITY_QUERY = (
+-    select(ApiKey, Tenant, TenantPolicy)
++    select(
++        Tenant.id.label("tenant_id"),
++        Tenant.status.label("tenant_status"),
++        ApiKey.id.label("key_id"),
++        ApiKey.key_digest,
++        ApiKey.role,
++        ApiKey.status.label("key_status"),
++        ApiKey.revoked_at,
++        TenantPolicy.allowed_models,
++        TenantPolicy.version,
++        TenantPolicy.tenant_rpm,
++        TenantPolicy.tenant_burst,
++        TenantPolicy.key_rpm,
++        TenantPolicy.key_burst,
++        TenantPolicy.exact_ttl_seconds,
++        TenantPolicy.semantic_workload,
++    )
++    .select_from(ApiKey)
+     .join(Tenant, ApiKey.tenant_id == Tenant.id)
+     .outerjoin(TenantPolicy, Tenant.id == TenantPolicy.tenant_id)
+ )
++# Reuse the statement shape, never an authorization decision or identity.
++LOOKUP = IDENTITY_QUERY.where(ApiKey.secret_prefix == bindparam("prefix"))
+ 
+ 
+ @dataclass(frozen=True, slots=True)
+@@ -51,34 +70,33 @@ class Authenticator:
+     async def authenticate(self, token: str) -> Identity:
+         if not re.fullmatch(r"cr_[0-9a-f]{16}\.[A-Za-z0-9_-]{43}", token):
+             raise unauthorized()
+-        query = IDENTITY_QUERY.where(ApiKey.secret_prefix == token.partition(".")[0])
++        params = {"prefix": token.partition(".")[0]}
+         try:
+             async with self.sessions() as session:
+-                row = (await session.execute(query)).one_or_none()
++                row = (await session.execute(LOOKUP, params)).one_or_none()
+         except Exception:
+             raise GatewayError(503, "auth_unavailable", "Authentication unavailable.") from None
+ 
+         if row is None:
+             raise unauthorized()
+-        key, tenant, policy = row
+         if (
+-            not secrets.compare_digest(key.key_digest, hashlib.sha256(token.encode()).digest())
+-            or key.status != "active"
+-            or key.revoked_at is not None
++            not secrets.compare_digest(row.key_digest, hashlib.sha256(token.encode()).digest())
++            or row.key_status != "active"
++            or row.revoked_at is not None
+         ):
+             raise unauthorized()
+-        if tenant.status != "active" or policy is None:
++        if row.tenant_status != "active" or row.version is None:
+             raise forbidden()
+         return Identity(
+-            tenant.id,
+-            key.id,
+-            key.role,
+-            frozenset(policy.allowed_models),
+-            policy.version,
+-            policy.tenant_rpm,
+-            policy.tenant_burst,
+-            policy.key_rpm,
+-            policy.key_burst,
+-            policy.exact_ttl_seconds,
+-            policy.semantic_workload,
++            row.tenant_id,
++            row.key_id,
++            row.role,
++            frozenset(row.allowed_models),
++            row.version,
++            row.tenant_rpm,
++            row.tenant_burst,
++            row.key_rpm,
++            row.key_burst,
++            row.exact_ttl_seconds,
++            row.semantic_workload,
+         )

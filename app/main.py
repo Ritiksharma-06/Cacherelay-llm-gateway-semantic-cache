@@ -12,7 +12,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         config = settings or Settings()
-        async with open_resources(config) as resources, open_gateway(config, resources) as service:
+        async with (
+            open_resources(config, identity_only=True) as resources,
+            open_gateway(config, resources) as service,
+        ):
             application.state.resources = resources
             application.state.gateway = service
             try:

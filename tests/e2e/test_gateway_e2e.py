@@ -349,6 +349,28 @@ async def test_dependency_outages(
         await engine.dispose()
 
 
+async def test_postgres_rejected_login_fails_closed(
+    migrated: Settings, accounts: tuple[Account, Account, Account]
+) -> None:
+    url = migrated.database_url.get_secret_value().replace(":local-only@", ":invalid-login@")
+    engine = create_engine(migrated.model_copy(update={"database_url": SecretStr(url)}))
+    try:
+        async with replica(migrated) as (app, client):
+            gateway: Gateway = app.state.gateway
+            auth = gateway.auth
+            gateway.auth = Authenticator(async_sessionmaker(engine))
+            response = await client.post(PATH, headers=accounts[0].headers, json=BODY)
+            assert response.status_code == 503
+            assert response.json()["error"]["code"] == "auth_unavailable"
+            assert calls(app) == 0
+            gateway.auth = auth
+            assert (
+                await client.post(PATH, headers=accounts[0].headers, json=BODY)
+            ).status_code == 200
+    finally:
+        await engine.dispose()
+
+
 async def test_openai_alias_policy_and_transport(
     migrated: Settings,
     resources: Resources,
@@ -682,11 +704,15 @@ async def test_contradictory_success_never_publishes(
 
 def cache_diagnostics(service: Gateway) -> dict[str, float]:
     return {
-        str(sample.labels): sample.value
-        for metric in (service.metrics.cache_errors, service.metrics.cache_events)
+        f"{sample.name}{sample.labels}": sample.value
+        for metric in (
+            service.metrics.cache_errors,
+            service.metrics.cache_events,
+            service.metrics.cache_duration,
+        )
         for family in metric.collect()
         for sample in family.samples
-        if sample.name.endswith("_total")
+        if sample.name.endswith(("_total", "_count", "_sum"))
     }
 
 
@@ -1090,19 +1116,34 @@ async def test_cache_outage_after_admission(
 ) -> None:
     admin = approved[0]
     headers = admin.headers | EXACT
+    # A closed port can time out or fail immediately depending on the OS.
+    # Exercise both paths with the real Redis client and controlled TCP peers.
+    silent = True
+
+    async def unavailable_peer(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            if silent:
+                await reader.read()
+        finally:
+            writer.close()
+
+    server = await asyncio.start_server(unavailable_peer, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
     unavailable = migrated.model_copy(
-        update={
-            "redis_url": SecretStr("redis://127.0.0.1:1/0"),
-            "redis_connect_timeout_seconds": 0.15,
-        }
+        update={"redis_url": SecretStr(f"redis://127.0.0.1:{port}/0")}
     )
-    async with replica(migrated) as (app, client), create_redis(unavailable) as down:
+    async with server, replica(migrated) as (app, client), create_redis(unavailable) as down:
         gateway: Gateway = app.state.gateway
         cache = gateway.flight.cache
         first = await client.post(PATH, headers=headers, json=COLD)
         assert first.headers["x-cache-status"] == "MISS"
         healthy = cache.redis
         cache.redis = down
+        uncertain = await client.post(PATH, headers=headers, json=COLD)
+        assert uncertain.status_code == 503
+        assert uncertain.json()["error"]["code"] == "coordination_busy"
+        assert calls(app) == 1
+        silent = False
         response = await client.post(PATH, headers=headers, json=COLD)
         assert response.status_code == 200 and response.headers["x-cache-status"] == "BYPASS"
         assert (
@@ -1606,3 +1647,86 @@ async def test_admin_history_rechecks_grants_and_foreign_cursor(
                 update(ApiKey).where(ApiKey.id == admin.identity.key_id).values(status="revoked")
             )
         assert (await client.get("/v1/usage", headers=admin.headers)).status_code == 401
+
+
+async def test_batch_replay_and_poison_isolation(
+    resources: Resources, accounts: tuple[Account, Account, Account]
+) -> None:
+    from app.usage.store import Writer
+
+    repo = Repository(resources.sessions)
+    metrics = Metrics()
+    actor, _, other = accounts
+
+    def make_event(account: Account) -> Event:
+        event = Event(
+            uuid4(),
+            "chat",
+            tenant_id=account.identity.tenant_id,
+            key_id=account.identity.key_id,
+            status=200,
+        )
+        Recorder(event, {}, metrics).attempt(
+            "generation", "fake", "fake-v1", "success", datetime.now(UTC), time.perf_counter(), 1, 1
+        )
+        return event
+
+    a, b, c = make_event(actor), make_event(other), make_event(actor)
+    await repo.persist_batch([a, b, a])
+    await repo.persist_batch([b, a])
+    bad = replace(make_event(actor), key_id=other.identity.key_id)
+    writer = Writer(repo.persist, metrics, 32, persist_batch=repo.persist_batch)
+    for event in (a, bad, c):
+        writer.submit(event)
+    await writer.close()
+    assert (
+        metrics.registry.get_sample_value(
+            "cacherelay_accounting_dropped_total", {"reason": "exhausted"}
+        )
+        == 1
+    )
+    async with resources.sessions() as session:
+        assert await session.get(UsageRequest, bad.request_id) is None
+        for event in (a, b, c):
+            attempt = (
+                await session.scalars(select(UsageAttempt).filter_by(request_id=event.request_id))
+            ).one()
+            assert attempt.attempt_id == event.attempts[0].attempt_id
+
+
+async def test_delete_key_before_usage_commit(
+    migrated: Settings, resources: Resources, accounts: tuple[Account, Account, Account]
+) -> None:
+    actor = accounts[0]
+    entered, release = asyncio.Event(), asyncio.Event()
+    async with replica(migrated) as (app, client):
+        service: Gateway = app.state.gateway
+        writer = service.writer
+        assert writer
+        persist = writer.persist
+
+        async def delay(event: Event) -> None:
+            entered.set()
+            await release.wait()
+            await persist(event)
+
+        writer.persist = delay
+        async with asyncio.timeout(5):
+            response = await client.post(PATH, headers=actor.headers, json=BODY)
+            assert response.status_code == 200
+            rid = UUID(response.headers["x-request-id"])
+            await entered.wait()
+            async with resources.sessions.begin() as session:
+                await session.execute(delete(ApiKey).where(ApiKey.id == actor.identity.key_id))
+            release.set()
+            await writer.queue.join()
+        assert (await client.post(PATH, headers=actor.headers, json=BODY)).status_code == 401
+        async with resources.sessions() as session:
+            row = await session.get(UsageRequest, rid)
+            assert row and row.tenant_id == actor.identity.tenant_id and row.key_id is None
+            assert (
+                await session.scalars(select(UsageAttempt).filter_by(request_id=rid))
+            ).one().tokens_out == 1
+        assert (
+            service.metrics.registry.get_sample_value("cacherelay_accounting_persisted_total") == 1
+        )

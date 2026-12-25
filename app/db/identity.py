@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import GatewayError, forbidden, unauthorized
 from app.db.models import ApiKey, Tenant, TenantPolicy
+from app.telemetry import Metrics
 
 IDENTITY_QUERY = (
     select(ApiKey, Tenant, TenantPolicy)
@@ -45,7 +46,10 @@ def issue_key(tenant_id: UUID) -> tuple[ApiKey, str]:
 
 
 class Authenticator:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self, sessions: async_sessionmaker[AsyncSession], metrics: Metrics | None = None
+    ) -> None:
+        self.metrics = metrics
         self.sessions = sessions
 
     async def authenticate(self, token: str) -> Identity:
@@ -54,6 +58,9 @@ class Authenticator:
         query = IDENTITY_QUERY.where(ApiKey.secret_prefix == token.partition(".")[0])
         try:
             async with self.sessions() as session:
+                if self.metrics:
+                    with self.metrics.auth_checkout.time():
+                        await session.connection()
                 row = (await session.execute(query)).one_or_none()
         except Exception:
             raise GatewayError(503, "auth_unavailable", "Authentication unavailable.") from None

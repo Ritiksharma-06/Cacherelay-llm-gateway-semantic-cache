@@ -51,6 +51,8 @@ class Event:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     tenant_id: UUID | None = None
     key_id: UUID | None = None
+    # Only authentication establishes the provenance needed after hard deletion.
+    authenticated_actor: tuple[UUID, UUID] | None = None
     route_alias: str | None = None
     provider: str | None = None
     model: str | None = None
@@ -142,3 +144,4 @@ def identify(identity: Identity) -> None:
     if recorder := recording.get():
         recorder.event.tenant_id = identity.tenant_id
         recorder.event.key_id = identity.key_id
+        recorder.event.authenticated_actor = (identity.tenant_id, identity.key_id)

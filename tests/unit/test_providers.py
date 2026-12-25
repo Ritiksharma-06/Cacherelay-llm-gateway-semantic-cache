@@ -398,8 +398,26 @@ async def test_cancelled_response_closes_and_client_recovers() -> None:
     assert client.is_closed
 
 
-@pytest.mark.parametrize("stage", ["complete", "error", "reading"])
-async def test_cancelled_real_pool_recovers(stage: str) -> None:
+@pytest.mark.parametrize("stage", ["complete", "error", "reading", "stalled"])
+async def test_cancelled_real_pool_recovers(stage: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from httpcore._backends.anyio import AnyIOStream
+
+    from app.providers.http import ProviderTransport
+
+    stalled = asyncio.Event()
+    original = AnyIOStream.aclose
+
+    async def stall(stream: AnyIOStream) -> None:
+        await original(stream)
+        if not stalled.is_set():
+            stalled.set()
+            await asyncio.sleep(3)
+
+    if stage == "stalled":
+        monkeypatch.setattr(AnyIOStream, "aclose", stall)
+    transport = ProviderTransport(1)
+    partial = stage in {"reading", "stalled"}
+
     # A mock stream cannot detect a connection left active in HTTPcore.
     requests = 0
     reading = asyncio.Event()
@@ -415,7 +433,7 @@ async def test_cancelled_real_pool_recovers(stage: str) -> None:
                 requests += 1
                 status = b"503 Busy" if requests == 1 and stage == "error" else b"200 OK"
                 head = b"HTTP/1.1 %s\r\nContent-Length: %d\r\n\r\n" % (status, len(body))
-                writer.write(head + (body[:1] if requests == 1 and stage == "reading" else body))
+                writer.write(head + (body[:1] if requests == 1 and partial else body))
                 await writer.drain()
         except (asyncio.IncompleteReadError, ConnectionError):
             pass
@@ -424,7 +442,7 @@ async def test_cancelled_real_pool_recovers(stage: str) -> None:
 
     async def interrupt(response: httpx.Response) -> None:
         if requests == 1:
-            if stage == "reading":
+            if partial:
                 reading.set()
             else:
                 task = asyncio.current_task()
@@ -436,6 +454,7 @@ async def test_cancelled_real_pool_recovers(stage: str) -> None:
         await asyncio.start_server(serve, "127.0.0.1", 0) as server,
         httpx.AsyncClient(
             trust_env=False,
+            transport=transport if stage == "stalled" else None,
             limits=httpx.Limits(max_connections=1),
             timeout=1,
             event_hooks={"response": [interrupt]},
@@ -444,12 +463,15 @@ async def test_cancelled_real_pool_recovers(stage: str) -> None:
         provider = OllamaProvider(client, "local:1b")
         provider.url = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}/api/chat"
         pending = asyncio.create_task(provider.complete(REQUEST))
-        if stage == "reading":
+        if partial:
             await reading.wait()
             pending.cancel()
             asyncio.get_running_loop().call_soon(pending.cancel)
-        with pytest.raises(asyncio.CancelledError):
-            await pending
+        async with asyncio.timeout(1):
+            with pytest.raises(asyncio.CancelledError):
+                await pending
+        if stage == "stalled":
+            assert stalled.is_set() and transport.pool is None
         for _ in range(2):
             assert (await provider.complete(REQUEST)).model == "local:1b"
         assert requests == 3
@@ -526,3 +548,82 @@ async def test_openai_rejects_unapproved_model(model: str) -> None:
         with pytest.raises(ProviderUnavailable) as exc:
             await OpenAIProvider(client, KEY, "approved").complete(REQUEST)
         assert not exc.value.category.retryable
+
+
+async def test_stalled_real_pool_retired_without_interrupting_peer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import gc
+    import weakref
+
+    from httpcore._backends.anyio import AnyIOStream
+
+    from app.providers.http import ProviderTransport
+
+    hold = asyncio.Event()
+    ready = asyncio.Event()
+    calls = 0
+
+    async def respond(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        nonlocal calls
+        try:
+            header = await reader.readuntil(b"\r\n\r\n")
+            length = int(header.lower().split(b"content-length: ")[1].split(b"\r\n")[0])
+            await reader.readexactly(length)
+            calls += 1
+            if calls == 1:
+                ready.set()
+                await hold.wait()
+            if 2 <= calls <= 4 and not hold.is_set():
+                writer.write(b"HTTP/1.1 503 Busy\r\nContent-Length: 2\r\n\r\n{}")
+            else:
+                data = json.dumps(OLLAMA).encode()
+                writer.write(
+                    b"HTTP/1.1 200 OK\r\n"
+                    + f"Content-Length: {len(data)}\r\nConnection: close\r\n\r\n".encode()
+                    + data
+                )
+            await writer.drain()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    closing_stream = asyncio.Event()
+    original = AnyIOStream.aclose
+
+    async def delay(stream: AnyIOStream) -> None:
+        closing_stream.set()
+        await original(stream)
+        await asyncio.sleep(0.25)
+
+    server = await asyncio.start_server(respond, "127.0.0.1", 0)
+    transport = ProviderTransport(2)
+    async with server, httpx.AsyncClient(transport=transport) as client, asyncio.timeout(6):
+        provider = OllamaProvider(client, "local:1b")
+        provider.url = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}/api/chat"
+        peer = asyncio.create_task(provider.complete(REQUEST))
+        await ready.wait()
+        refs = []
+        try:
+            with monkeypatch.context() as fault:
+                fault.setattr(AnyIOStream, "aclose", delay)
+                for _ in range(3):
+                    closing_stream.clear()
+                    pending = asyncio.create_task(provider.complete(REQUEST))
+                    await closing_stream.wait()
+                    assert transport.pool is not None
+                    refs.append(weakref.ref(transport.pool.transport))
+                    with pytest.raises(TimeoutError):
+                        await pending
+                    del pending
+                    assert transport.pool is None
+            assert refs[0]() is not None
+        finally:
+            hold.set()
+        assert (await peer).model == "local:1b"
+        for _ in range(2):
+            assert (await provider.complete(REQUEST)).model == "local:1b"
+        assert calls == 6
+        await asyncio.sleep(0)
+        gc.collect()
+        assert all(ref() is None for ref in refs)

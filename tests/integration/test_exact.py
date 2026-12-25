@@ -14,7 +14,7 @@ from prometheus_client import generate_latest
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.api.schemas import ChatRequest, Message
-from app.cache.exact import CoordinationTimeout, ExactCache, GenerationChanged
+from app.cache.exact import CacheUnavailable, CoordinationTimeout, ExactCache, GenerationChanged
 from app.cache.identity import CacheKey, cache_key
 from app.coordination.singleflight import SingleFlight
 from app.core.config import Settings
@@ -24,6 +24,7 @@ from app.db.identity import Identity
 from app.providers.base import Generation, ProviderUnavailable
 from app.providers.fake import FakeProvider
 from app.telemetry import Metrics
+from benchmarks.server import ExactOnly
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
 REQUEST = ChatRequest(
@@ -64,6 +65,30 @@ async def case(migrated: Settings, resources: Resources) -> AsyncIterator[Case]:
         yield Case(identity, cache, key, fake, deadline)
     finally:
         await resources.redis.delete(*key.epochs, key.entry, key.lease)
+
+
+async def test_benchmark_control_generates_independently_but_fences_writes(case: Case) -> None:
+    flight = ExactOnly(case.cache, 1)
+    barrier = asyncio.Barrier(3)
+    resume = asyncio.Event()
+
+    async def call() -> tuple[Generation, str]:
+        async def generate(deadline: float, check: object) -> Generation:
+            await barrier.wait()
+            await resume.wait()
+            return await case.provider.complete(REQUEST)
+
+        return await flight.run(case.identity, REQUEST, case.provider, case.deadline, generate)
+
+    async with asyncio.timeout(4), asyncio.TaskGroup() as group:
+        tasks = [group.create_task(call()) for _ in range(2)]
+        await barrier.wait()
+        await case.cache.invalidate(case.identity.tenant_id, None, case.deadline)
+        resume.set()
+    assert all(t.result()[1] == "MISS" for t in tasks)
+    assert case.provider.calls == 2
+    assert not await case.cache.redis.exists(case.key.lease, case.key.entry)
+    assert (await case.run())[1] == "MISS"
 
 
 async def test_expiration_no_sliding_refresh(case: Case) -> None:
@@ -421,8 +446,10 @@ async def test_cache_timeout(case: Case, monkeypatch: pytest.MonkeyPatch) -> Non
 
     monkeypatch.setattr(case.cache.redis, "execute_command", stall)
     async with asyncio.timeout(2):
-        assert (await case.run())[1] == "BYPASS"
-    assert case.provider.calls == 1
+        with pytest.raises(GatewayError) as exc:
+            await case.run()
+    assert exc.value.code == "coordination_busy"
+    assert case.provider.calls == 0
 
 
 async def test_invalidation_between_snapshot_and_read(
@@ -451,7 +478,7 @@ async def test_generation_loss_and_corruption(case: Case) -> None:
     assert (await case.run())[1] == "MISS"
     await case.cache.redis.delete(case.key.epochs[0])
     assert (await case.run())[1] == "MISS"
-    assert await case.cache.redis.get(case.key.epochs[0]) != case.key.generations[0].encode()
+    assert await case.cache.redis.get(case.key.epochs[0]) != case.key.generations[0][40:].encode()
     await case.cache.redis.set(case.key.epochs[1], "z" * 32)
     assert (await case.run())[1] == "BYPASS"
     assert case.provider.calls == 3
@@ -537,22 +564,24 @@ async def test_lost_nx_rejection_rechecks_competing_owner(
     case: Case, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     redis, key = case.cache.redis, case.key
-    dispatch: Callable[..., Awaitable[object]] = redis.execute_command
+    acquire = case.cache.acquire
     answer = await FakeProvider().complete(REQUEST)
     attempts = 0
 
-    async def lose_reply(*args: object) -> object:
+    async def lose_reply(candidate: CacheKey, token: str, deadline: float) -> bool:
         nonlocal attempts
-        if args[:2] == ("SET", key.lease):
-            attempts += 1
-            assert await dispatch("SET", key.lease, "other", "NX", "PX", 3000)
-            assert await dispatch(*args) is None
-            await case.cache.publish(key, "other", answer, case.deadline)
-            raise TimeoutError
-        return await dispatch(*args)
+        attempts += 1
+        # Model separate actors. Each real command keeps its own timeout.
+        # Running the competitor inside execute_command would force all three
+        # operations to share the loser's single SET deadline.
+        assert candidate == key
+        assert await redis.set(key.lease, "other", nx=True, px=3000)
+        assert not await acquire(candidate, token, deadline)
+        assert await case.cache.publish(key, "other", answer, case.deadline)
+        raise CoordinationTimeout("acquire")
 
     with monkeypatch.context() as fault:
-        fault.setattr(redis, "execute_command", lose_reply)
+        fault.setattr(case.cache, "acquire", lose_reply)
         assert await case.run() == (answer, "COALESCED")
     assert attempts == 1 and case.provider.calls == 0
     assert await redis.get(key.lease) == b"other"
@@ -676,14 +705,59 @@ async def test_follower_recovers_after_two_lost_replies(
         return await lookup(key, deadline)
 
     monkeypatch.setattr(cache, "lookup", race)
-    result, status = await case.run()
     if last_read == "published":
-        assert (result, status) == (answer, "COALESCED")
-        assert case.provider.calls == 0
+        assert await case.run() == (answer, "COALESCED")
     else:
-        assert status == "BYPASS" and case.provider.calls == 1
+        with pytest.raises(GatewayError) as exc:
+            await case.run()
+        assert exc.value.code == "coordination_busy"
+    assert case.provider.calls == 0
     assert reads == 4
     assert 'event="read_retry"} 1.0' in case.metrics()
+
+
+@pytest.mark.parametrize("state", ["published", "active", "invalidated", "offline"])
+async def test_lost_initial_lookups_check_before_bypass(
+    case: Case, monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    cache, key = case.cache, case.key
+    assert await cache.acquire(key, "other", case.deadline)
+    answer = await FakeProvider().complete(REQUEST)
+    lookup = cache.lookup
+    reads = 0
+
+    async def lost_reply(key: CacheKey, deadline: float) -> tuple[Generation | None, int]:
+        nonlocal reads
+        reads += 1
+        if reads <= 2:
+            assert (await lookup(key, deadline))[0] is None
+            if reads == 2 and state in {"published", "invalidated"}:
+                assert await cache.publish(key, "other", answer, deadline)
+                await cache.release(key, "other", deadline)
+                if state == "invalidated":
+                    await cache.invalidate(case.identity.tenant_id, None, deadline)
+            raise CoordinationTimeout("lookup")
+        if state == "offline":
+            raise CoordinationTimeout("lookup")
+        return await lookup(key, deadline)
+
+    monkeypatch.setattr(cache, "lookup", lost_reply)
+    if state == "active":
+        with pytest.raises(GatewayError) as exc:
+            await case.run()
+        assert exc.value.code == "coordination_busy"
+        assert await cache.redis.get(key.lease) == b"other"
+        assert case.provider.calls == 0
+    elif state == "published":
+        assert await case.run() == (answer, "EXACT_HIT")
+        assert 'event="lookup_hit"} 1.0' in case.metrics()
+        assert case.provider.calls == 0
+    else:
+        with pytest.raises(GatewayError) as exc:
+            await case.run()
+        assert exc.value.code == "coordination_busy"
+        assert case.provider.calls == 0
+    assert reads == 3
 
 
 async def test_recovery_does_not_bypass_confirmed_owner(
@@ -728,7 +802,7 @@ async def test_persistent_outage_bounds_bypass_and_cleans_up(
             case.identity, REQUEST, case.provider, case.deadline, lambda _deadline, _check: hang()
         )
 
-    down = AsyncMock(side_effect=TimeoutError)
+    down = AsyncMock(side_effect=RedisConnectionError)
     async with asyncio.timeout(3):
         with monkeypatch.context() as fault:
             fault.setattr(case.cache.redis, "execute_command", down)
@@ -739,7 +813,7 @@ async def test_persistent_outage_bounds_bypass_and_cleans_up(
             first.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await first
-    assert attempts == 1 and down.await_count == 18
+    assert attempts == 1 and down.await_count == 9
     assert not flight._bypassing
     assert (
         await flight.run(
@@ -843,3 +917,58 @@ async def test_read_queue_bounds_fanout_and_returns_cancelled_permits(
             assert await asyncio.gather(*queued[1:]) == [(None, -2)] * 7
             assert peak == 1 and active == 0
             assert await cache.lookup(case.key, case.deadline) == (None, -2)
+
+
+@pytest.mark.parametrize("state", ["active", "published", "offline", "disconnect"])
+async def test_two_lost_snapshot_replies(
+    case: Case, monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    cache, key = case.cache, case.key
+    assert await cache.acquire(key, "other", case.deadline)
+    original = cache.snapshot
+    answer = await FakeProvider().complete(REQUEST)
+    count = 0
+
+    async def lose(tenant: UUID, alias: str, deadline: float) -> tuple[str, str]:
+        nonlocal count
+        count += 1
+        result = await original(tenant, alias, deadline)
+        if count == 2 and state == "published":
+            assert await cache.publish(key, "other", answer, deadline)
+            await cache.release(key, "other", deadline)
+        if count == 2 and state == "disconnect":
+            raise CacheUnavailable
+        if count < 3 or state == "offline":
+            raise CoordinationTimeout("snapshot")
+        return result
+
+    monkeypatch.setattr(cache, "snapshot", lose)
+    if state == "published":
+        assert await case.run() == (answer, "EXACT_HIT")
+    else:
+        with pytest.raises(GatewayError) as exc:
+            await case.run()
+        assert exc.value.code == "coordination_busy"
+        assert await cache.redis.get(key.lease) == b"other"
+    assert count == (2 if state == "disconnect" else 3)
+    assert case.provider.calls == 0
+
+
+async def test_snapshot_fences_previous_process_owner(case: Case) -> None:
+    cache, key = case.cache, case.key
+    run_id = (await cache.redis.info("server"))["run_id"]
+    assert key.generations[0][:40] == run_id
+    # Keep the same restored epoch keys and a matching lease. Only the
+    # process component changes between acquisition and publication.
+    tenant, model = key.generations
+    stale = cache_key(case.identity, REQUEST, case.provider, 1, ("0" * 40 + tenant[40:], model))
+    assert stale.fingerprint != key.fingerprint and stale.epochs == key.epochs
+    assert await cache.acquire(stale, "previous", case.deadline)
+    try:
+        with pytest.raises(GenerationChanged):
+            await cache.lookup(stale, case.deadline, owner="previous")
+        answer = await case.provider.complete(REQUEST)
+        assert not await cache.publish(stale, "previous", answer, case.deadline)
+        assert not await cache.redis.exists(stale.entry)
+    finally:
+        await cache.release(stale, "previous", case.deadline)

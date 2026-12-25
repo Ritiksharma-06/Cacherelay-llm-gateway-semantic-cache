@@ -110,6 +110,37 @@ class Metrics:
                 registry=self.registry,
             )
         )
+
+        def timer(name: str, description: str) -> Instrument:
+            return Instrument(
+                Histogram(
+                    "cacherelay_" + name + "_seconds",
+                    description,
+                    buckets=LATENCY,
+                    registry=self.registry,
+                )
+            )
+
+        self.queue_residence = timer("accounting_queue", "Submission to writer dequeue")
+        self.write_duration = timer(
+            "accounting_transaction", "Insert through commit or failure after checkout"
+        )
+        self.write_checkout = timer(
+            "accounting_checkout", "Writer database checkout including pre-ping"
+        )
+        self.auth_checkout = timer(
+            "auth_checkout", "Authentication database checkout including pre-ping"
+        )
+        self.auth_duration = timer("auth", "Authentication including session cleanup")
+        self.loop_lag = timer("event_loop_lag", "Delay beyond the 100 ms sampling interval")
+        self.batch_size = Instrument(
+            Histogram(
+                "cacherelay_accounting_batch_size",
+                "Bundles per write attempt",
+                buckets=(1, 2, 4, 8, 16, 32),
+                registry=self.registry,
+            )
+        )
         self.depth = Instrument(
             Gauge(
                 "cacherelay_accounting_queue_depth",

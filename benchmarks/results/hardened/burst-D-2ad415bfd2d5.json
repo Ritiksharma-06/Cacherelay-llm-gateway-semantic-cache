@@ -1,0 +1,333 @@
+{
+ "config": {
+  "version": 1,
+  "seed": 61223,
+  "variant": "D",
+  "workload": "burst",
+  "warm": false,
+  "replicas": 2,
+  "rate": 20,
+  "seconds": 5,
+  "vus": 100,
+  "latency_ms": 500,
+  "rep": 1,
+  "profile": false,
+  "protocol_sha256": "384c473a0c951ec85f50e807732959cbb7f52995dbe28a7abab66b51022c505d",
+  "trace_sha256": "0e760d33e7c366d4e549ab07db2cc52a9b486883f659c1ad93a3a4f294516e1a"
+ },
+ "started": "2026-12-24T18:37:59.722738+00:00",
+ "warm_requests": 0,
+ "warmup": {
+  "stored": 0,
+  "indexed": 0,
+  "embedded": 0
+ },
+ "k6": {
+  "wall_ms": 926.76,
+  "MISS": {
+   "count": 1,
+   "rate": 1.0790280115671802
+  },
+  "BYPASS": {
+   "count": 0
+  },
+  "COALESCED": {
+   "count": 99,
+   "rate": 106.82377314515084
+  },
+  "EXACT_HIT": {
+   "count": 0
+  },
+  "SEMANTIC_HIT": {
+   "count": 0
+  },
+  "expected429": {
+   "count": 0
+  },
+  "unexpected": {
+   "count": 0
+  },
+  "negativeHit": {
+   "count": 0
+  },
+  "extra": {
+   "count": 0
+  },
+  "client_ms": {
+   "avg": 830.94,
+   "med": 825,
+   "p(95)": 905.05,
+   "p(99)": 914.03,
+   "max": 917
+  },
+  "hit_ms": {
+   "count": 0
+  },
+  "http_reqs": {
+   "count": 100,
+   "rate": 107.90280115671803
+  },
+  "http_req_duration": {
+   "avg": 827.374917,
+   "med": 822.9512,
+   "p(95)": 900.145915,
+   "p(99)": 904.354369,
+   "max": 905.7175
+  },
+  "dropped_iterations": {
+   "count": 0
+  }
+ },
+ "replicas": [
+  {
+   "successful_chats_total": 50.0,
+   "successful_chat_attempts_total": 1.0,
+   "accounting_queue_seconds_count": 50.0,
+   "accounting_queue_seconds_sum": 4.080761599703692,
+   "accounting_transaction_seconds_count": 3.0,
+   "accounting_transaction_seconds_sum": 0.07836170005612075,
+   "accounting_checkout_seconds_count": 3.0,
+   "accounting_checkout_seconds_sum": 0.09007710008881986,
+   "auth_checkout_seconds_count": 50.0,
+   "auth_checkout_seconds_sum": 8.437084399512969,
+   "auth_seconds_count": 50.0,
+   "auth_seconds_sum": 10.378289300017059,
+   "event_loop_lag_seconds_count": 11.0,
+   "event_loop_lag_seconds_sum": 0.0470000000204891,
+   "accounting_batch_size_count": 3.0,
+   "accounting_batch_size_sum": 50.0,
+   "accounting_persisted_total": 50.0,
+   "tokens_total": 25.0,
+   "estimated_usd_total": 9e-06,
+   "unknown_cost_total": 2.0,
+   "semantic_total.no_candidate": 2.0,
+   "embeddings_total.busy": 48.0,
+   "embeddings_total.success": 2.0,
+   "selections_total": 50.0,
+   "requests_total": 50.0,
+   "request_duration_seconds_count": 50.0,
+   "request_duration_seconds_sum": 34.68145100027323,
+   "provider_calls_total": 1.0,
+   "provider_duration_seconds_count": 1.0,
+   "provider_duration_seconds_sum": 0.5170750999823213,
+   "cache_read_queue_seconds_count": 150.0,
+   "cache_read_queue_seconds_sum": 4.311923898872919,
+   "cache_duration_seconds_count.snapshot": 50.0,
+   "cache_duration_seconds_sum.snapshot": 0.44589490047656,
+   "cache_duration_seconds_count.lookup": 100.0,
+   "cache_duration_seconds_sum.lookup": 0.6004199997987598,
+   "cache_duration_seconds_count.embedding": 50.0,
+   "cache_duration_seconds_sum.embedding": 0.3672638994175941,
+   "cache_duration_seconds_count.acquire": 1.0,
+   "cache_duration_seconds_sum.acquire": 0.013357099960558116,
+   "cache_duration_seconds_count.semantic_search": 2.0,
+   "cache_duration_seconds_sum.semantic_search": 0.019020000007003546,
+   "cache_duration_seconds_count.publish": 1.0,
+   "cache_duration_seconds_sum.publish": 0.0021955999545753,
+   "cache_duration_seconds_count.release": 1.0,
+   "cache_duration_seconds_sum.release": 0.001744199893437326,
+   "cache_errors_total.embedding": 48.0,
+   "cache_events_total.lookup_miss": 50.0,
+   "cache_events_total.semantic_no_candidate": 2.0,
+   "cache_events_total.stored": 1.0,
+   "singleflight_total": 50.0,
+   "singleflight_wait_seconds_count": 49.0,
+   "singleflight_wait_seconds_sum": 18.12837190076243
+  },
+  {
+   "successful_chats_total": 50.0,
+   "accounting_queue_seconds_count": 50.0,
+   "accounting_queue_seconds_sum": 3.320911099901423,
+   "accounting_transaction_seconds_count": 3.0,
+   "accounting_transaction_seconds_sum": 0.0487546999938786,
+   "accounting_checkout_seconds_count": 3.0,
+   "accounting_checkout_seconds_sum": 0.1110991999739781,
+   "auth_checkout_seconds_count": 50.0,
+   "auth_checkout_seconds_sum": 8.319868699763902,
+   "auth_seconds_count": 50.0,
+   "auth_seconds_sum": 10.206833100062795,
+   "event_loop_lag_seconds_count": 12.0,
+   "event_loop_lag_seconds_sum": 0.02000000001862645,
+   "accounting_batch_size_count": 3.0,
+   "accounting_batch_size_sum": 50.0,
+   "accounting_persisted_total": 50.0,
+   "tokens_total": 18.0,
+   "unknown_cost_total": 2.0,
+   "semantic_total.no_candidate": 2.0,
+   "embeddings_total.busy": 48.0,
+   "embeddings_total.success": 2.0,
+   "selections_total": 50.0,
+   "requests_total": 50.0,
+   "request_duration_seconds_count": 50.0,
+   "request_duration_seconds_sum": 37.901901999721304,
+   "cache_read_queue_seconds_count": 156.0,
+   "cache_read_queue_seconds_sum": 5.055616899393499,
+   "cache_duration_seconds_count.snapshot": 50.0,
+   "cache_duration_seconds_sum.snapshot": 0.41555820021312684,
+   "cache_duration_seconds_count.lookup": 106.0,
+   "cache_duration_seconds_sum.lookup": 0.654685300309211,
+   "cache_duration_seconds_count.embedding": 50.0,
+   "cache_duration_seconds_sum.embedding": 0.36742629995569587,
+   "cache_duration_seconds_count.acquire": 1.0,
+   "cache_duration_seconds_sum.acquire": 0.010727499960921705,
+   "cache_duration_seconds_count.semantic_search": 2.0,
+   "cache_duration_seconds_sum.semantic_search": 0.0162086000200361,
+   "cache_errors_total.embedding": 48.0,
+   "cache_events_total.lookup_miss": 50.0,
+   "cache_events_total.semantic_no_candidate": 2.0,
+   "singleflight_total": 50.0,
+   "singleflight_wait_seconds_count": 50.0,
+   "singleflight_wait_seconds_sum": 21.815867899451405
+  }
+ ],
+ "redis": [
+  {
+   "used_memory": 10185232,
+   "used_memory_rss": 45338624,
+   "maxmemory": 134217728,
+   "total_commands_processed": 5940058,
+   "evicted_keys": 0,
+   "connected_clients": 3,
+   "used_cpu_sys": 97.322161,
+   "used_cpu_user": 140.970959,
+   "redis_version": "8.12.2",
+   "vector_mb": 1.539337158203125
+  },
+  {
+   "used_memory": 10649720,
+   "used_memory_rss": 45338624,
+   "maxmemory": 134217728,
+   "total_commands_processed": 5943508,
+   "evicted_keys": 0,
+   "connected_clients": 31,
+   "used_cpu_sys": 97.378223,
+   "used_cpu_user": 141.0451,
+   "redis_version": "8.12.2",
+   "vector_mb": 1.539337158203125
+  }
+ ],
+ "samples": [
+  {
+   "pg": {
+    "connections": 2,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    363524096,
+    364150784
+   ],
+   "cpu_s": [
+    6.890625,
+    6.59375
+   ],
+   "queue": [
+    0.0,
+    0.0
+   ],
+   "pool": [
+    0.0,
+    0.0
+   ],
+   "inflight": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 12,
+    "active": 1,
+    "waiting": 0
+   },
+   "rss": [
+    418807808,
+    419594240
+   ],
+   "cpu_s": [
+    7.515625,
+    7.28125
+   ],
+   "queue": [
+    17.0,
+    37.0
+   ],
+   "pool": [
+    0.0,
+    0.0
+   ],
+   "inflight": [
+    0.0,
+    12.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 12,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    418811904,
+    419602432
+   ],
+   "cpu_s": [
+    7.515625,
+    7.296875
+   ],
+   "queue": [
+    0.0,
+    17.0
+   ],
+   "pool": [
+    0.0,
+    0.0
+   ],
+   "inflight": [
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "usage": {
+  "requests": {
+   "n": 100,
+   "gateway_ms": [
+    726.4889999642037,
+    845.7017499953508,
+    855.5010989669246
+   ]
+  },
+  "attempts": [
+   {
+    "kind": "embedding",
+    "status": "success",
+    "n": 4,
+    "inputs": 36,
+    "outputs": 0,
+    "known_usd": null,
+    "unknown": 4,
+    "ms": [
+     182.321350031998,
+     308.6815150338225,
+     308.6944630346261
+    ]
+   },
+   {
+    "kind": "generation",
+    "status": "success",
+    "n": 1,
+    "inputs": 6,
+    "outputs": 1,
+    "known_usd": "0.000009000000",
+    "unknown": 0,
+    "ms": [
+     516.9363999739289,
+     516.9363999739289,
+     516.9363999739289
+    ]
+   }
+  ],
+  "generation_overlap": 1
+ }
+}

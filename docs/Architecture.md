@@ -1,7 +1,56 @@
 # Architecture — LLM Gateway & Semantic Caching Platform
 
-Design revision 2 | 22 December 2026 | Target design, not a claim of existing code.
+Design revision 3 | 25 December 2026 | See phase boundaries for verified implementation.
 Follow MASTER_CONTEX.md decisions and Requirements.md acceptance criteria.
+
+## Phase 6 measurement boundary
+
+The [benchmark harness](../benchmarks/README.md) hosts one or two independent
+Uvicorn processes. k6 alternates destinations by trace position. Each process
+has its own pools, provider semaphore, breaker, usage queue and optional
+MiniLM worker. All replicas use the same PostgreSQL test database and Redis.
+This measures horizontal replication without a reverse proxy. Adding a
+replica adds local capacity and potential pressure on both shared stores.
+
+ADR-13 isolates the exact-only control in the harness. B performs generation
+on every eligible miss and competes for a lease only to publish. A missing
+lease or obsolete generation prevents storage. The public API cannot select
+this strategy. C and D use the normal election and recheck sequence.
+Admission, identity checks, payload validation, cache namespaces and routing
+apply to all four variants. D additionally requires reviewed semantic evidence.
+
+Each run gets a new tenant and key. Collect process counters before and after
+load and reconcile them with tenant-scoped PostgreSQL aggregates after the
+writer drains. A gateway can complete requests while dropping accounting.
+The [report](BENCHMARKS.md) separates these outcomes and distinguishes k6
+scheduling loss from HTTP errors.
+
+### Final V1 database path
+
+Each authentication uses one fresh joined identity and policy SELECT on
+a pre-pinged autocommit connection. PostgreSQL takes one statement snapshot.
+No cached grants or shared sessions survive a request. This engine serves
+only gateway authentication and readiness. Provisioning, migrations,
+benchmark setup and the separate usage pool retain normal transactions.
+
+One consumer per replica drains up to 32 already queued bundles. The
+1,024-event default and two-connection accounting pool are unchanged.
+There is no fill timer. Within a transaction, keep the first bundle per
+request UUID and insert parents with ON CONFLICT DO NOTHING RETURNING.
+Only returned UUIDs contribute child rows. A failed statement rolls the
+transaction back. On a batch integrity error retry individually so one
+broken foreign key cannot discard the whole group. Other transient errors
+retry the same batch. This amortizes checkout and commit without parallel
+writers competing with the history reader. A larger pool would increase
+PostgreSQL demand on every replica.
+
+Key revocation rejects future authentications. Physical deletion clears
+the actor on committed rows. If it wins a race with a queued insert,
+recover only an authenticated, unchanged tenant/key pair after verifying
+the key UUID no longer exists globally. Store a null actor and the
+original tenant, attempts and timestamps. A live key of another tenant
+continues to violate the composite FK. Tenant deletion and unrecoverable
+write failures remain outside this guarantee.
 
 ## Phase 5 implementation boundary
 
@@ -71,9 +120,11 @@ can produce several independent generations during an outage.
 The leader passes its reduced work deadline to the router. Before any
 additional provider call it repeats the token, expiry, entry and generation
 checks. A failed check ends the request without a new election or budget.
-After a miss and a second coordination timeout, one read-only lookup may
-recover a winner before degraded bypass. Wait for a local poller first if
-present. A confirmed live owner without a result at that point returns 503.
+After a second coordination timeout, a caller with a key can perform a
+final read even if neither initial lookup returned. Wait for a local poller
+first if present. Redis must revalidate epochs and expiry. A published
+winner counts as coalesced after an observed miss, otherwise as an exact
+hit. A confirmed live owner without a result at that point returns 503.
 This final read never acquires a lease or extends the deadline.
 
 All chat requests watch for disconnect after body validation. The router
@@ -86,12 +137,22 @@ response headers are ambiguous. HTTPX and HTTPcore wire logs are filtered
 only during provider I/O.
 
 The HTTP exchange rechecks cancellation and the monotonic budgets before
-dispatch. The request forwards cancellation once and joins the exchange.
+dispatch. The request forwards cancellation and joins the exchange.
+A watchdog interrupts a stalled implicit HTTPcore close after 100 ms.
 The adapter reads the identity-encoded stream directly so that it owns
 the close even at EOF. A separate close task has a 100 ms cleanup limit.
 The provider permit stays occupied until cleanup finishes. Cancellation
 can therefore take additional time to unwind. Cleanup never authorizes
 another generation or extends the deadline for accepting a result.
+
+HTTPcore can mark a stream closed before removing its pool request. An
+interrupted close can therefore retain the request and its content despite
+a second close. The adapter detaches a failed transport immediately. New
+requests use a fresh pool under the same router semaphore. Active peers
+finish on their original pool and the last user attempts disposal within
+100 ms. The gateway drops the retired pool reference even if disposal
+fails. It never edits HTTPcore internals. This bounds retention by active
+users and cleanup, without guaranteeing immediate memory erasure.
 
 Both adapters reject contradictory successes before normalization can
 discard an error, refusal, tool call or non-text attachment. Harmless
@@ -182,7 +243,7 @@ and durable accounting remain future work.
   waits near lease expiry. Both the original deadline and per-process request
   cap apply. Per snapshot there are at most 1,200 checks and three acquisition
   attempts. Generation changes, read timeouts and ambiguous acquisition
-  timeouts share a budget of one fresh snapshot before bypass. Only one
+  timeouts share a budget of one fresh election. Only one
   local caller per fingerprint polls Redis after a miss. Others wait on
   its completion signal, then jitter and revalidate in Redis. No result
   is shared in process.
@@ -252,29 +313,32 @@ storage and admin endpoints are absent in Phase 1.
 ## 1. High-level architecture
 
 ```text
-                    OpenAI-style text client
-                               |
-                         Load balancer
-                     +---------+---------+
-                     |                   |
-              FastAPI replica A   FastAPI replica B
-                     |                   |
-                     +---- shared services ----+
-                     |                         |
-      Authentication / policy             PostgreSQL
-      Admission / rate limiter       identities, policies,
-      Request orchestrator           usage & price snapshots
-        |       |       |
-        |       |       +-> provider router -> adapter(s)
-        |       |                            -> Ollama/OpenAI/Anthropic
-        |       +-> embedding adapter -> local or approved embedding model
-        +-> Redis: exact cache, filtered vector index,
-                    epochs, leases, token buckets
-                   |
-          Prometheus / Grafana / OpenTelemetry
+              OpenAI-style client or k6 on the host
+                       /                   \
+           FastAPI process A         FastAPI process B
+                       \                   /
+                     Shared infrastructure
+             PostgreSQL                  Redis 8
+        identities, policies       quotas, epochs, leases
+        requests, attempts        exact entries, FLAT index
+
+  Inside each process
+    auth -> quota -> exact -> eligible FAQ lookup -> election
+                       |       local MiniLM              |
+                       +------- validated hit            v
+                                             router -> Fake / OpenAI / Ollama
+    bounded usage queue -> PostgreSQL
+    metrics <- Prometheus <- Grafana       spans -> optional OTLP endpoint
 ```
 
-Implement a modular monolith with multiple stateless processes and async I/O. A single container per replica is enough; use Compose for local integration and two-replica load tests. No separate services beyond necessary dependencies. Local Redis supports Search and uses noeviction, explicit TTLs and memory budgets; if memory exhausted, cache writes may fail, and admission failures reject requests. Production scaling plan: isolate evictable cache workloads from non-evictable coordination/rate state, measure DB and provider bottlenecks, use bounded pools, scale replicas horizontally; HA Redis/Postgres and regional failover remain future work.
+The diagram shows the two-process benchmark topology and possible
+observability connections. The default Compose service runs one gateway.
+k6 alternates ports directly. The measured runs used the fake generation
+adapter, with local MiniLM enabled only for D. Prometheus and Grafana
+run in the separate observability smoke. The gateway owns the Redis
+search following inference. All processes share authoritative identity
+and coordination state. High availability and regional failover remain
+outside V1.
 
 ## 2. Request path (non-streaming core)
 
@@ -287,11 +351,23 @@ Implement a modular monolith with multiple stateless processes and async I/O. A 
 7. Publish exact entry only while lease ownership and request generation are valid (atomic ownership check/write; stale generation keys never active). Semantic entry is best-effort independent after successful eligible primary completion and current epoch check; no vector entry for fallback or a semantic replay. Release lease only if owner token matches; always cleanup in finally. Recheck Redis state on subsequent reads. 
 8. Normalize completion, account for each actual attempt, record summary, emit metrics/logs/traces and response headers; no sensitive raw content in telemetry. Cache-only write errors should not fail a successful generation. Provider usage unavailable => unknown, not assumed zero.
 
-All work inherits request deadline; timeouts use remaining budget. Initial configurable local defaults: 30 s total, 1 s embedding, 100 ms cache lookup, 25 s max provider call, bounded followers (e.g. 100 per fingerprint per process), small bounded concurrency and finite pools; tune under tests. Lease TTL exceeds bounded leader publish budget with margin (e.g. 35 s for 30 s request), with no unbounded renewals. Propagate cancellation; Python cancellation of HTTP call cannot prove provider canceled/billing stopped.
+The request deadline defaults to 30 s. Embedding, Redis cache and provider
+operations use at most 1 s, 100 ms and 25 s respectively, bounded by the
+remaining budget. The default 64 in-flight requests per process also
+bound the follower population. Leases expire after the request budget
+plus five seconds. Cancelling a local task cannot prove that a remote
+provider stopped processing or billing.
 
 ## 3. API contracts
 
-- POST /v1/chat/completions: Authorization: Bearer gateway key. Subset model, ordered messages with role/content text, max_tokens, temperature, top_p, stream=false; validate supported settings (never ignore unsupported output-affecting fields). Default generation params resolved before hashing. Optional X-Cache-Mode: off/exact/semantic; default off unless policy opts in. Caller only restricts policy or selects permitted mode, cannot choose arbitrary namespaces/tenant IDs or lower threshold. Server controls TTL ceiling, embedding and prompt/workload versions. Response uses documented OpenAI completion fields, stable error mapping and X-Request-ID / X-Cache-Status: BYPASS, MISS, EXACT_HIT, SEMANTIC_HIT, COALESCED. Response model reflects actual provider model, gateway alias/provider metadata exposed in headers safely. Cached response usage describes original generation (if present) and is not a new provider bill; usage endpoint records zero new generation tokens from a hit.
+- `POST /v1/chat/completions` accepts a gateway bearer key and ordered
+  text messages. See the [contract](../README.MD#request-contract-and-limits)
+  for model aliases, generation parameters and bounds. Omitted
+  `X-Cache-Mode` always means off. Both explicit caller opt-in and
+  tenant approval are required. Responses include request ID, cache
+  status, alias and provider headers. The response model reflects the
+  actual provider result. Replayed usage metadata creates no new
+  generation charge.
 - GET /v1/models: authorized aliases only.
 - GET /health/live: process only; GET /health/ready: critical auth/coordination dependencies; optional embedding/provider or cache-only faults degrade separately.
 - GET /metrics: internal scrape only.
@@ -303,28 +379,64 @@ All work inherits request deadline; timeouts use remaining budget. Initial confi
 
 ### Exact cache
 
-Canonical identity = deterministic serialized resolved, validated request. Preserve ordered messages, case, whitespace, punctuation; sort object keys, normalize omitted fields to documented defaults, reject unsupported fields. Include authenticated tenant + cache scope (key/principal default; tenant-shared only when explicitly approved for identical access), requested alias + resolved primary provider/model/config version, system prompt/version, full history, workload/data version, generation parameters (temperature, max_tokens, top_p etc.), mode-independent compatibility policy/version, cache format version and tenant/model generations. Never place raw keys/prompts in Redis key names. Generate SHA-256 fingerprint of canonical identity; policy namespace is server-controlled. Disable for private/personalized content without an approved scope, time-sensitive data, side effects/tools, high randomness or unsupported features. Caller opts into reuse semantics, not identical samples for stochastic generation.
+The exact fingerprint covers the validated request with defaults,
+including ordered messages, role, tenant, key, policy version, TTL,
+primary provider, model, route version, format and generations. See
+[identity](../app/cache/identity.py). Physical keys use these forms.
 
-Key examples (logical layout; use high-entropy/opaque scope IDs):
-- cache:exact:v1:{scope}:{tenant_epoch}:{model_epoch}:{fingerprint}
-- cache:semantic:v1:{scope}:{tenant_epoch}:{model_epoch}:{entry_uuid}
-- lease:v1:{same identity digest} -> random token, PX TTL
-- epoch:tenant:{tenant_id}, epoch:model:{tenant_id}:{alias} -> random non-expiring generation
-- rl:{tenant_id}:tenant, rl:{tenant_id}:key:{key_id} (same cluster hash tag if cluster adopted)
+- `cache:exact:v1:<digest>` stores a validated generation and expiry metadata.
+- `cache:semantic:v1:<digest>` stores FAQ evidence referencing that exact entry.
+- `lease:v1:<digest>` stores the owner token with bounded expiry.
+- `epoch:{tenant}:tenant` and `epoch:{tenant}:model:<alias>` hold random generations.
+- `rl:{tenant}:v<version>:tenant` and `rl:{tenant}:v<version>:key:<key>` hold quota state.
 
-Exact value: response payload, primary route/model, canonical fingerprint, scope+epoch/version metadata, created/expires timestamps, usage snapshot. Use Redis SET with TTL and jitter bounded by policy ceiling (initial configured TTL e.g. 10 minutes). Cache hits do not extend lifetime. Enforce max entry size. Response and matching metadata validated on read; malformed entry treated as miss and metric. No raw request payload required for exact record.
+Exact entries receive 90–100% of the policy TTL. Reads never refresh it.
+Both caller opt-in and tenant approval are required. No shared tenant-wide
+response cache exists.
 
 ### Semantic cache
 
-Redis HASH/vector index: entry_id, scope ID, family digest over all exact identity fields except eligible final user text (including route/model, system context/policy, tenant/model generations, embedding model/version, settings), embedding float32 with pinned dimension and cosine distance, minimal approved query text for hard-negative guard, response payload and expires_at. TTL per hash, metadata pre-filter on scope/family and expiry; fetch candidate record, check fresh scope/epochs and data before use. Index metadata/value stored in same expiring record; handle index lag, evictions and missing/expired records as misses.
+The expiring Redis hash contains the family digest, approved question,
+vector, checksum and expiration. The response stays in the authoritative
+exact entry. A filtered FLAT search returns one candidate. Validate both
+records atomically and check the question, cosine score and guards before
+reuse. A stale or missing candidate is a miss.
 
-Only allow explicitly tagged, static single-turn FAQ requests; skip multi-turn, user-specific, time-varying, action/tool, unapproved domains, high randomness and unsupported settings. Data and system prompt version must match exactly. Guard numeric/entity/unit/polarity/version mismatches; guards are imperfect, not proof. Use cosine similarity = 1 - cosine distance, requiring score >= calibrated threshold and conservative safety checks. Start FLAT for correctness/recall baseline; select a local pinned embedding model after measuring labeled pairs (e.g. small sentence embedding model), offload CPU inference to bounded thread/process executor or use approved async endpoint; never block event loop. Threshold configured per trusted workload/model policy from held-out evaluation, no universal 0.85. If quality gate fails, disable semantic reuse. A tighter policy or embedding change bumps namespace; never compare embeddings across versions. Treat semantic miss/embedding failure as exact/provider path, not request failure.
+Only approved static, single-turn FAQ requests qualify. The reviewed
+MiniLM model runs on a bounded worker. Threshold selection uses tuning
+pairs only. Held-out pairs determine release eligibility. The reviewed
+threshold is 0.94 and the workload, model and approval digest are pinned.
+Missing evidence disables semantic reuse. See the
+[evaluation](SEMANTIC_EVALUATION.md).
 
 ### Invalidation and consistency
 
-Rotate high-entropy random tenant/model generations in coordination Redis; initialize absent epochs atomically with SET NX, never reset to a predictable previous value. Use current generation snapshot in exact keys and semantic filter; old physical records are unreachable and expire naturally. Revalidate generation before returning a cached entry or publishing; invalidation racing with already-admitted/returning requests can allow completion of those requests, and this is documented. Auth revocation always checked per new request. No KEYS/scan-delete in request path. Coordination Redis unavailable => fail closed admission; cache-only outage may bypass cache if other controls healthy. Redis persistence/replica rollback invalidation semantics are not production-grade HA; discuss durable epochs in PostgreSQL/stronger consistency as scale extension. Separate coordination deployment and choose non-evictable state for production.
+Rotate random 128-bit tenant or model epochs and initialize absent ones
+with SET NX. Prefix the effective tenant epoch with the live Redis server
+run_id returned by INFO server in Lua. The same script execution checks
+the live process and both epoch values on exact and semantic reads and
+publications. A restarted Redis has a new process ID even if an old RDB
+contains the matching epochs, exact entry, vector and lease. Fresh requests
+use a different fingerprint and family. Old callers cannot publish to them.
+Already validated responses may finish during invalidation.
 
-## 5. Distributed concurrency / rate limiting
+V1 supports a single trusted Redis process with transient storage and
+cold replacement. No in-place restore, live rollback, replica promotion
+or old primary rejoin is supported. Those cases require a durable external
+authority fenced across all primaries. A PostgreSQL counter alone cannot
+make a later Redis write atomic with a separate counter read. The process
+boundary avoids that extra cross-store race for the supported topology.
+Quota and leases are transient too. Losing them can reset budgets and
+duplicate work. See the [recovery procedure](Operations.md#redis-recovery).
+
+### Single-flight coordination
+
+After a second snapshot timeout, obtain epochs once more for a read only.
+If the last read validates a winner, use it. A live owner, another
+invalidation or inconclusive recovery returns 503 within the deadline.
+An immediate cache outage after admission or a conclusive final absence
+of both result and lease permits bounded local bypass. Another replica
+can still start work after this observation.
 
 Single-flight: SET lease token NX PX (random unique token), bounded leader deadline, double-check after acquisition. Followers check valid exact cache then jittered short sleeps; check deadline and lease expiry, at most limited takeover attempts. Commit via Lua comparing token (and applicable current generation where colocated); release via compare-and-delete. Only active owner may write exact result. Never unconditional DEL. Generation key layout prevents old-invalidated results contaminating active namespace. Do not promise distributed exactly-once, lock survives partition or upstream cancellation. Redis restart, lease expiration/eviction, timeout, fallback or failed cache writes can duplicate generation; bounded retries, admission and metrics contain impact. No Redlock or distributed transaction required for best-effort duplicate suppression. Healthy acceptance test uses two replicas, synchronized cold identical cache-eligible requests and a slow fake provider; assert one invocation, distinct request IDs, same answer.
 
@@ -373,17 +485,19 @@ Rule-based alias registry -> configured provider route with capability, model/ve
 
 ## 7. Storage and accounting
 
-PostgreSQL proposed tables (migrations, indexes, foreign keys):
-- tenants(id, name, status, created_at)
-- api_keys(id, tenant_id, key_digest, secret_prefix, status, role, created_at, revoked_at); random high-entropy keys, digest using server-secret HMAC or equally sound scheme, constant-time verification where applicable; never raw keys.
-- tenant_policies(tenant_id, version, rate/burst, cache_mode, TTL, scope_mode, semantic_allowed_workloads, threshold/settings); enforce trusted policy; version on any output or reuse policy change.
-- usage_requests(request_id PK, tenant_id, key_id, route_alias, actual_provider/model, cache_outcome, status, latency_ms, created_at)
-- usage_attempts(attempt_id PK, request_id FK, type generation/embedding, provider/model, status, tokens_in/out nullable, price_version, estimated_cost nullable, started_at); one row per actual attempt, not per logical response.
-- pricing_versions(id, provider/model, currency, effective_from, input/output/embedding_unit_price), configurable snapshots for reproducible estimates.
-- Optional cache_invalidation_audit(id, tenant_id, alias, actor_key_id, timestamp, outcome).
-Use indexes on tenant/time, unique event IDs idempotent writes, bounded connection pool, UTC timestamps, decimal money. Store no prompts/responses/secrets in DB usage records. Asynchronous accounting path may lose events on crash or DB outage; measure dropped events. PostgreSQL is authoritative for identity and policies; cache is expendable. Invalidation epochs are Redis coordination state, see rollback caveat.
+[SQLAlchemy models](../app/db/models.py) and [migrations](../migrations/)
+define five application tables. Tenants own API keys and versioned
+policies. API keys store a prefix and digest. Policies define grants,
+rate and burst limits, exact TTL and optional semantic workload.
+`usage_requests` stores request metadata with tenant and key ownership.
+`usage_attempts` stores actual dispatches, ordinal, retry and fallback
+flags, token counts, price version, component rates and estimated USD.
+The writer uses idempotent IDs. Missing prices or token counts remain
+unknown. Neither usage table stores prompts or responses. The
+in-memory delivery queue can lose records during saturation, outages or
+process exit. Invalidation rotates Redis generations.
 
-## 8. Proposed LLD module boundaries (adapt to actual repository)
+## 8. Module boundaries
 
 ```text
 app/
@@ -395,22 +509,29 @@ app/
   coordination/            # single-flight lease + token bucket
   providers/               # protocol, fake, real adapters, normalized errors
   routing/                 # alias policy, retries, circuit breaker
-  embeddings/              # embedding protocol + bounded local/remote implementation
-  db/                      # models, migrations, repositories
-  usage/                   # attempt/request accounting + price estimation
-  telemetry/               # logs, metrics, tracing
+  embeddings/              # bounded local inference
+  db/                      # models, identity and provisioning
+  usage/                   # attempt/request accounting and price estimation
+  telemetry.py             # metrics and structured logs
+  tracing.py               # spans and exporter
+migrations/                # Alembic schema history
 tests/{unit,integration,e2e}/
-benchmarks/                # k6 + fixed traces + evaluation + raw summaries
-docs/                      # ADRs, diagrams, benchmark report
+benchmarks/                # k6, fixed traces, evaluation and raw summaries
+docs/                      # ADRs, diagrams and benchmark report
 ```
 
-These are design responsibilities, not existing files. Start with minimal modules; introduce as milestones need them. Adapter/Strategy for providers and cache policy, Repository for persistence and dependency injection via FastAPI lifespan; avoid patterns that add no practical value. Async redis/http/db clients created once per process, closed on shutdown; timeouts everywhere; avoid holding SQL transaction over provider call. Prefer simple dataclasses/Pydantic/Protocols to heavy frameworks.
+The application lifespan owns asynchronous Redis, HTTP and database
+resources per process. Authentication finishes its database transaction
+before generation. The usage writer uses a separate connection pool.
 
 ## 9. Observability & deployment
 
 Metric families: request counter by route alias/status/cache outcome; latency histograms (overall, exact, semantic, embedding, provider, wait); cache hit/miss/bypass/write-error counters; semantic rejection reasons; lease contention/takeover/expiry; rate limit rejects; provider attempt/error/failover and breaker state; current inflight; estimated usage totals and dropped accounting events. Bounded labels only (configured alias/provider, enums), never tenant/request ID, raw exception, prompt or API key. Request correlation ID in structured logs with sanitized fields; OTel spans for auth, admission, exact, embed/search, wait, route, attempts, persistence. Grafana dashboard + example failure view. TLS at deployment edge, network-private Redis/DB/metrics, env/secret manager, no secrets in git, explicit opt-in retention. Health and startup fail clearly on missing critical dependencies.
 
-Local: Compose for gateway, Redis Search-capable Redis, PostgreSQL; optional fake and local provider/embedding, Prometheus/Grafana/collector profile. Pin images, migration startup, sample .env (no secrets), separate test DB, CI unit/integration. Demo real two instances via load balancer or separate ports. Load experiments follow Requirements.md; install no Kubernetes before bottleneck evidence.
+Compose starts Redis and PostgreSQL, runs migrations and then starts
+the gateway. The observability profile adds Prometheus and Grafana.
+An optional OTLP endpoint is configured separately. See
+[operations](Operations.md) and the [review](PHASE6_REVIEW.md).
 
 ## 10. Interview trade-offs to be able to explain
 

@@ -21,6 +21,7 @@ from app.embeddings import LocalEmbedding
 from app.gateway.service import Gateway
 from app.providers.base import Provider
 from app.providers.fake import FakeProvider
+from app.providers.http import ProviderTransport
 from app.providers.ollama import OllamaProvider
 from app.providers.openai import OpenAIProvider
 from app.telemetry import Metrics
@@ -56,11 +57,17 @@ class Resources:
 
 
 @asynccontextmanager
-async def open_resources(settings: Settings) -> AsyncIterator[Resources]:
+async def open_resources(
+    settings: Settings, *, identity_only: bool = False
+) -> AsyncIterator[Resources]:
     async with AsyncExitStack() as stack:
         redis = create_redis(settings)
         stack.push_async_callback(redis.aclose)
-        engine = create_engine(settings)
+        engine = (
+            create_engine(settings, identity_only=True)
+            if identity_only
+            else create_engine(settings)
+        )
         stack.push_async_callback(engine.dispose)
         resources = Resources(
             redis,
@@ -84,7 +91,7 @@ async def open_gateway(settings: Settings, resources: Resources) -> AsyncIterato
         async def http_client() -> httpx.AsyncClient:
             return await stack.enter_async_context(
                 httpx.AsyncClient(
-                    limits=httpx.Limits(max_connections=settings.provider_concurrency),
+                    transport=ProviderTransport(settings.provider_concurrency),
                     timeout=settings.provider_timeout_seconds,
                     trust_env=False,
                 )
@@ -99,6 +106,19 @@ async def open_gateway(settings: Settings, resources: Resources) -> AsyncIterato
                 await http_client(), settings.ollama_model, settings.ollama_host
             )
         metrics = Metrics()
+
+        async def measure_lag() -> None:
+            loop = asyncio.get_running_loop()
+            while True:
+                target = loop.time() + 0.1
+                await asyncio.sleep(0.1)
+                metrics.loop_lag.observe(max(0, loop.time() - target))
+
+        async def stop_sampler(task: asyncio.Task[None]) -> None:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+        stack.push_async_callback(stop_sampler, asyncio.create_task(measure_lag()))
         exact = ExactCache(resources.redis, settings, metrics)
         semantic = None
         if settings.semantic_model_dir and APPROVED:
@@ -124,12 +144,17 @@ async def open_gateway(settings: Settings, resources: Resources) -> AsyncIterato
             settings.model_copy(update={"db_pool_size": 2, "db_max_overflow": 0})
         )
         stack.push_async_callback(usage_engine.dispose)
-        repository = Repository(async_sessionmaker(usage_engine, expire_on_commit=False))
-        writer = Writer(repository.persist, metrics, settings.usage_queue_size)
+        repository = Repository(async_sessionmaker(usage_engine, expire_on_commit=False), metrics)
+        writer = Writer(
+            repository.persist,
+            metrics,
+            settings.usage_queue_size,
+            persist_batch=repository.persist_batch,
+        )
         stack.push_async_callback(writer.close)
         yield Gateway(
             settings,
-            Authenticator(resources.sessions),
+            Authenticator(resources.sessions, metrics),
             RateLimiter(resources.redis),
             providers,
             metrics,

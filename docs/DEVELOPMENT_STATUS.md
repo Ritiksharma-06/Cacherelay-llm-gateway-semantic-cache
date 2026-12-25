@@ -1,13 +1,57 @@
 # Development Status
 
-Updated: 22 December 2026 | Design revision 2
+Updated: 25 December 2026 | Design revision 3
 
 ## Current phase
 
-Phase 5 accounting, observability and operational hardening passed local
-correctness review on 22 December 2026. See [operations](Operations.md) and the
-verification record below. Delivery to PostgreSQL is best effort.
-Caching and fallback remain opt-in. Phase 6 has not started.
+**READY WITH DOCUMENTED LIMITATIONS** for a local V1 portfolio release.
+Phase 6 hardening and the new measurement campaign are complete.
+The [final checkpoint](#final-v1-hardening-checkpoint-2026-12-24)
+records the validation history. All 96 hardened runs reconciled accounting.
+The 30 ms latency and repeatable 100 RPS goals remain unmet. Caching and
+fallback remain opt-in.
+See the [release review](PHASE6_REVIEW.md), [report](BENCHMARKS.md)
+and [reproduction guide](../benchmarks/README.md).
+Phase 7 remains unstarted.
+
+### Historical Phase 6 review checkpoints
+
+- [x] **Final local validation passed 403/403** in 156.22 s, with
+  249 unit, 112 integration and 42 end-to-end tests. No skips. Combined
+  statement and branch coverage was 96%. Dependency consistency, Ruff
+  lint and format, strict mypy, Alembic drift and Git whitespace checks
+  passed. Regenerated outputs matched all seven campaign directories.
+  [Commands and earlier failures](PHASE6_REVIEW.md#validation-history)
+  include the corrected semantic-write fault injection.
+- [x] Isolated migrations and schema check, disposable Redis probes, offline
+  model evaluation and clean-copy Compose smoke with two HTTP burst passes.
+- [x] Regenerated archived reports and collected [16 additional runs](../benchmarks/results/review/runs.csv).
+  Each two-worker warm configuration ran three times. Each fresh C burst
+  generated once. In one repetition, 33 requests reached an already-warm
+  exact entry and 66 waited on the leader. Quota admitted 2 of 12.
+- [x] First review run had 397 passes and one 503 during a 100-request
+  burst. Two targeted repetitions passed 23/23 and 21/23. Two bursts
+  in the latter issued duplicate calls after repeated Redis read errors.
+  The final read was skipped when neither lookup had returned. Four
+  deterministic reproductions failed before the fix and passed after it.
+- [x] The next full run after the recovery change passed 401/402 with
+  96% coverage. The FAQ test recorded `stored` and `semantic_write_failed`
+  during seeding. The exact result survived. Added operation timings to
+  assertion diagnostics and a stalled-write fixture. Two post-fix
+  concurrency passes each passed 23/23 at the default Redis timeout.
+- [x] Reran the two-worker k6 bursts on the changed gateway. All three
+  completed 100 requests with one miss, no degraded bypass or unexpected
+  error and 100 persisted requests. Followers and late hits totaled 99.
+- [x] [Post-fix single-worker replay](PHASE6_REVIEW.md#sustained-single-worker-replay)
+  completed 23,715 requests at 79.03 RPS. k6 dropped 6,285 arrivals.
+  The queue reached 1,024 and the writer recorded six failed attempts
+  and 19,658 lost bundles. Only 4,057 request records persisted.
+  Measured performance worsened. The shared-host trials cannot establish
+  the cause. Production release remains on hold.
+- [x] Repeated all three disposable Redis probes after recovery changes.
+  Clean-copy Compose run on the revised source passed two 100-request
+  HTTP smokes, manual API checks, 20 Grafana panels, 27 queries and log
+  marker checks. The temporary smoke project was stopped.
 
 Starting point on `feat/project-foundation` at `9a786f8` was a tracked README and .gitignore, with AGENTS.md and docs untracked. The Python 3.12.10 environment contained only pip 26.3.1. Both app/ and tests/ were empty. No manifest, routes, migrations, container configuration or workflows existed.
 
@@ -69,10 +113,10 @@ Exit: failure test matrix and actual provider metadata verified.
 Exit: operational demo incl. failures, metrics, tenant isolation and redaction tests.
 
 ### Phase 6 — Portfolio benchmark & release
-- [ ] Run fixed trace no-cache / exact-only / exact+single-flight / exact+semantic+single-flight (cold/warm, unique-heavy/duplicate-heavy; 1 vs 2 replicas).
-- [ ] Record p50/p95/p99, throughput, errors, provider invocations/cost, embeddings, precision/recall, resources; repeat runs and publish reproducible scripts/results.
-- [ ] Fault-injection demo: primary outage, Redis failure, stale generation, leader crash.
-- [ ] Finish README, architecture diagram, ADRs, setup guide, demo and limitations; fill resume bullets only using measured results.
+- [x] Run fixed trace no-cache / exact-only / exact+single-flight / exact+semantic+single-flight (cold/warm, unique-heavy/duplicate-heavy; 1 vs 2 replicas).
+- [x] Record percentiles, throughput, errors, invocations, costs, embeddings, precision, recall and resources. Store scripts and results locally.
+- [x] Exercise primary outage, Redis failure, stale generation and leader crash.
+- [x] Finish README, architecture diagram, ADRs, setup guide, demo, limitations and [resume suggestions](RESUME.md).
 Exit: another developer can clone, run, reproduce and discuss the trade-offs.
 
 ### Phase 7 — Optional enhancements (after core)
@@ -87,6 +131,46 @@ the FAQ catalog is unverified.
 Hosted GitHub Actions has not run. Compose uses loopback ports and local-only
 database credentials. Redis state loss resets request quotas. Provider concurrency
 is bounded independently per process.
+
+## Initial Phase 6 verification | 23 December 2026
+
+The initial campaign started on `feat/benchmark-release` at `ede3d7a`.
+It used dedicated `cacherelaybench6` services and test database. The
+projection experiment was reverted. The review checkpoints above cover
+subsequent changes. The ordinary local Compose project stayed separate.
+
+| Area | Status | Evidence |
+|---|---|---|
+| Phases 0–5 regression | Passed locally | Restored the pinned local model, checked Alembic 0006 with no drift and exercised provider, policy, concurrency, accounting, trace and security cases |
+| Fixed traces and checkpoints | Complete | [92 primary runs](../benchmarks/results/v1/runs.csv) including 48 mixed runs. Repeating both suite commands skipped completed cases |
+| Call reduction and pricing | Measured | Each warm mixed D run made 61 calls versus 100 in A, with USD 0.000472 versus 0.000857 simulated generation cost. No infrastructure or local inference estimate |
+| Quality | Catalog gate passed | Offline release digest verified. Real Redis replay matched all 560 held-out decisions, 43/43 precision, 43/192 recall and 0/368 false accepts |
+| Replicas and load | Targets missed | 93.21 vs 99.91 RPS over five minutes. Two-worker warm hit p95 was 54 ms. A single process dropped 13,697 usage events. See NFR-03 and NFR-06 |
+| Coordination and faults | Verified with one unresolved transient | Three C bursts each coalesced 99 of 100 requests. Shared quota admitted two of twelve. One uncached burst returned a single 503 before generation, absent in five follow-up runs. Leader crash, Redis pressure and pause probes passed |
+| Profiling | Candidate rejected | Narrower auth projection did not improve median p95 in matched short runs. Retained experimental patch and measurements only |
+| Local setup and observability | Passed with cached build layers | Clean temporary copy of tracked and new nonignored files, separate Compose project and fresh volumes. HTTP smoke saw one MISS, 99 EXACT_HIT, one provider call and 100 persisted requests. Prometheus config, scrape, 20 Grafana panels, 27 queries, numerical checks and log marker scan passed |
+| External verification | Open | No live Ollama service on loopback. No paid provider calls, hosted CI, remote clone, cold image download or production collector verified |
+
+### Commands and corrections
+
+- `python -m pip check`, `python -m ruff check .`, `python -m ruff format --check .`
+  and `python -m mypy` passed. 90 formatted files and 79 strictly checked.
+- `python -m pytest -q -m "integration or not integration" --basetemp=$tmp -p no:cacheprovider --tb=short -ra --cov=app --cov-report=term`
+  passed **391 tests** in 130.07 seconds, none skipped. 242 unit, 107
+  integration, 42 end-to-end and 96% combined statement and branch coverage.
+  A fresh temporary directory resolved 51 initial setup errors after
+  Windows denied access to pytest's shared directory.
+- The [runbook](../benchmarks/README.md) records the model, k6, profile,
+  fault and reset commands. The pilot export needed a qualified SQL status
+  column. The initial disposable Redis attempt needed a readiness wait.
+  Both were corrected before collecting the reported results.
+- [Compose runbook](Operations.md#run-locally) used ports 35432, 36379,
+  38000 and 33000 with temporary secrets. The application build used
+  cached layers. The smoke project was stopped after validation.
+
+Next, isolate writer and pool wait time on a controlled host and rerun
+the same sustained trace. Keep the targets unchanged. No commit, push,
+deployment or published release was performed.
 
 ## Phase 5 correctness review | 22 December 2026
 
@@ -758,8 +842,8 @@ After dependency changes, regenerate the runtime lock first, then the developmen
 
 ## Benchmark status
 
-The [Phase 3 quality evaluation](SEMANTIC_EVALUATION.md) includes serial local
-latencies. The Phase 6 load and cost benchmarks have not run.
+See the [Phase 6 measurements](BENCHMARKS.md) and the
+[Phase 3 quality evaluation](SEMANTIC_EVALUATION.md).
 
 ## Working log template (append after each milestone)
 
@@ -769,3 +853,64 @@ latencies. The Phase 6 load and cost benchmarks have not run.
 - Measurements (environment, workload and artifact path):
 - Risks / limitations / regressions:
 - Next smallest task:
+
+## Final V1 hardening checkpoint (2026-12-24)
+
+- Preserved the working Phase 6 evidence. Reproduced saturation with the original source in an isolated Compose project. See `benchmarks/results/prehardening` (300 s) and `instrumented` (30 s diagnostic).
+- Implemented Redis process fencing, provider pool retirement, bounded accounting batches, pending-key deletion handling, uncertain election handling and single-statement auth transactions. Validation and fresh performance evidence follow below.
+
+- Isolated Redis fault probe passed a real pre-invalidation RDB reload
+  with both exact and vector records present. The initial second server
+  could not read the vector index without Search. The probe now loads it.
+- The first combined suite passed 409/410. A Windows closed port timed
+  out, correctly selecting safe 503 instead of the immediate disconnect
+  path. The new TCP fixture checks both decisions independently. Its
+  rerun and all three concurrent burst rounds passed without deadline
+  changes. The previous HTTP cleanup test also now waits for each new
+  connection instead of consuming a prior disposal signal.
+- Runtime protocol `384c473a0c951ec85f50e807732959cbb7f52995dbe28a7abab66b51022c505d`.
+  Resume a partial run with the alternating loop in `benchmarks/README.md`
+  and the same output path `benchmarks/results/hardened` only on this setup.
+
+- The first 417-test pass had a second election attempt in
+  `test_lost_nx_rejection_rechecks_competing_owner`. Its injected dispatcher
+  nested the competing SET, rejected SET and publication inside one
+  command deadline. The replacement performs all three real operations
+  with their individual unchanged budgets and injects lost delivery
+  after checking rejection and publication. Both 44-case regression
+  reruns passed, including six more 100-request bursts. The disposable
+  crash, out-of-memory, pause and stale RDB probes passed again.
+- The six sustained runs finished with zero drops from the writer and
+  178,948 committed requests. One two-worker run completed all scheduled
+  arrivals. The 30 ms p95 goal was missed in every run.
+- Offline MiniLM reevaluation passed the pinned release gate on 1,120
+  labels. Held out, 43/192 equivalents and 0/368 negatives were accepted.
+  The separately timed model pass reported embedding p50/p95/p99 of
+  15.32/23.16/32.26 ms. The original approved report remains unchanged.
+- Reconstructed both earlier protocols in disposable copies and checked
+  their expected failing reconciliations and matching source and trace hashes.
+
+
+### Validation completed 25 December 2026
+
+- **417 passed** in 127.07 s, including 255 unit, 118 integration and
+  44 end-to-end cases with the real offline semantic replay. Combined
+  statement and branch coverage was 95%. No skips. Ran
+  `python -m pytest -q -m "integration or not integration" -p no:cacheprovider --cov=app --cov-report=term`
+  with a separate temporary base directory and coverage file. Ruff lint,
+  format check, strict mypy, pip check and Alembic check passed.
+- Verified all 96 hardened checkpoints against the measured source and
+  ordered traces. Regenerated all ten campaign reports from 222 raw runs
+  in temporary directories. Published CSV and charts matched.
+  Earlier artifacts without source hashes retain their original limitations.
+- Built and smoked the isolated Compose project. PostgreSQL and Redis
+  used ports 25432 and 26379, gateway 38000 and Grafana 33000. Redis
+  reported automatic saves disabled, AOF off and noeviction. Readiness,
+  Swagger and OpenAPI returned 200. Provisioning, models and fake chat
+  succeeded. The HTTP smoke persisted 100 requests and one generation.
+  Prometheus configuration and scraping, dashboard ratios, 20 panels and
+  27 queries passed. The temporary project was stopped with volumes retained.
+- Current evidence supports local demonstrations. A production service
+  would need a separate availability and durability design, real-provider
+  validation and dedicated-host load tests. Hosted CI remains unverified.
+  No release commit, push, merge, deployment or Phase 7 work.

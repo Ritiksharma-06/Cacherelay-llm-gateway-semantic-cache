@@ -21,3 +21,7 @@ htmlcov/
 
 # Logs
 *.log
+
+# Private benchmark workspaces and binary profiles
+benchmarks/results/local/
+*.prof
