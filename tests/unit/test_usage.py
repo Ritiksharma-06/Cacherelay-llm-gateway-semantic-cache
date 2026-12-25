@@ -151,3 +151,28 @@ async def test_driver_translates_shutdown_cancellation() -> None:
         )
         == 1
     )
+
+
+@pytest.mark.asyncio
+async def test_bounded_batch_shutdown_counts_all_unfinished() -> None:
+    metrics = Metrics()
+    entered = asyncio.Event()
+
+    async def blocked(events: list[Event]) -> None:
+        assert len(events) == 32
+        entered.set()
+        await asyncio.Event().wait()
+
+    writer = Writer(AsyncMock(), metrics, 40, persist_batch=blocked)
+    for _ in range(40):
+        writer.submit(Event(uuid4(), "chat"))
+    async with asyncio.timeout(2):
+        await entered.wait()
+        await writer.close(grace=0)
+        await writer.queue.join()
+    assert (
+        metrics.registry.get_sample_value(
+            "cacherelay_accounting_dropped_total", {"reason": "shutdown"}
+        )
+        == 40
+    )

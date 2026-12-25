@@ -52,7 +52,7 @@ class Gateway:
         self.router = Router(providers.values(), settings, metrics)
 
     async def authenticate(self, token: str) -> Identity:
-        with span("auth.authenticate"):
+        with span("auth.authenticate"), self.metrics.auth_duration.time():
             identity = await self.auth.authenticate(token)
         identify(identity)
         return identity

@@ -20,24 +20,41 @@ from app.providers.base import FallbackGeneration, Generation, matches_model
 from app.telemetry import Metrics
 from app.tracing import span
 
-SNAPSHOT = """
+# A restored RDB carries the old random epochs and entries together. Redis
+# generates a fresh run_id per process, outside the restored keyspace.
+BOOT = """
+local function boot()
+    local id = string.match(redis.call("INFO", "server"), "run_id:(%x+)")
+    assert(id and #id == 40)
+    return id
+end
+"""
+
+SNAPSHOT = (
+    BOOT
+    + """
 for i = 1, 2 do
     redis.call("SET", KEYS[i], ARGV[i], "NX")
     assert(redis.call("STRLEN", KEYS[i]) == 32)
 end
-return redis.call("MGET", KEYS[1], KEYS[2])
+return {boot() .. redis.call("GET", KEYS[1]), redis.call("GET", KEYS[2])}
 """
+)
 
 # KEYS: tenant epoch, model epoch, entry, lease. ARGV starts with the epochs.
-COMMON = """
+COMMON = (
+    BOOT
+    + """
 local function current()
-    return redis.call("GET", KEYS[1]) == ARGV[1] and redis.call("GET", KEYS[2]) == ARGV[2]
+    local tenant = redis.call("GET", KEYS[1])
+    return tenant and boot() .. tenant == ARGV[1] and redis.call("GET", KEYS[2]) == ARGV[2]
 end
 local function now_ms()
     local t = redis.call("TIME")
     return t[1] * 1000 + math.floor(t[2] / 1000)
 end
 """
+)
 
 READ = (
     COMMON
@@ -202,7 +219,10 @@ class ExactCache:
         if (
             not isinstance(values, list)
             or len(values) != 2
-            or not all(isinstance(v, bytes) and re.fullmatch(rb"[0-9a-f]{32}", v) for v in values)
+            or not isinstance(values[0], bytes)
+            or not isinstance(values[1], bytes)
+            or not re.fullmatch(rb"[0-9a-f]{72}", values[0])
+            or not re.fullmatch(rb"[0-9a-f]{32}", values[1])
         ):
             raise CacheUnavailable
         return values[0].decode(), values[1].decode()

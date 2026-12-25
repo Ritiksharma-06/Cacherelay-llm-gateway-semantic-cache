@@ -29,7 +29,9 @@ services:
 
   redis:
     image: redis:8@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
-    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction", "--save", "", "--appendonly", "no"]
+    tmpfs:
+      - /data
     mem_limit: 384m
     ports:
       - "127.0.0.1:${REDIS_PORT:-16379}:6379"

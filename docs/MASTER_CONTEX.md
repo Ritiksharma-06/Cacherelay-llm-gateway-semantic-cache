@@ -1,6 +1,6 @@
 # LLM Gateway & Semantic Caching Platform — Master Context
 
-Updated: 22 December 2026 | Design revision 2
+Updated: 25 December 2026 | Design revision 3
 
 ## 1. Mission and positioning
 
@@ -19,10 +19,57 @@ Build an independent, production-oriented LLM gateway that reduces redundant mod
 
 ## 3. Current state
 
-**Phase 5 accounting and observability passed local correctness review on 22 December 2026.**
-Caching and failover remain opt-in. Phase 6 has not started.
+### Final V1 hardening
 
-- Alembic `0005` separates authenticated requests from generation and embedding attempts. Revision `0006` enforces tenant ownership of the recorded key. The bounded writer uses stable IDs and one short transaction per request. Crashes, saturation and outages can lose events. Versioned decimal costs are estimates and missing evidence remains unknown.
+- Redis is transient. A process identifier plus random tenant and model
+  epochs fences exact entries and FAQ evidence on fresh-process recovery.
+  No live restores, automatic failover or durable quota guarantee.
+- Uncertain lease and snapshot replies have bounded read-only recovery.
+  Unresolved coordination returns 503. Single-flight remains best effort.
+- HTTP adapters retire failed pools without evicting active peers or
+  authorizing a retry. The router continues to own the concurrency limit.
+- Authentication still checks a fresh policy on every request. The identity
+  pool uses autocommit for one joined SELECT. Accounting remains separate.
+  One consumer batches up to 32 events without waiting. A confirmed
+  deleted key can leave a null actor for its own authenticated usage.
+- Keep the default queue at 1,024. A healthy nominal run requires zero lost
+  events after drain, including reconciliation of actual attempts. This
+  criterion is independent of client scheduling and latency targets.
+  Six five-minute runs committed all 178,948 requests. Median two-worker
+  throughput was 99.823 RPS with 36 ms hit p95. The 30 ms goal and
+  repeatable delivery of all scheduled arrivals remain unmet.
+  See [release measurements](BENCHMARKS.md) and [status](DEVELOPMENT_STATUS.md).
+
+### Historical Phase 6 review
+
+**Phase 6 local benchmark evidence is available.** See the
+[performance report](BENCHMARKS.md), [execution instructions](../benchmarks/README.md)
+and [status](DEVELOPMENT_STATUS.md). The two-process five-minute warm exact
+test completed 29,976 requests at 99.91 RPS with p95 54 ms and zero HTTP
+errors. The 30 ms target was missed. A single process lost 13,697 usage
+events at the same offered load. Investigate accounting capacity before
+claiming sustained service readiness. Keep caching and failover opt-in.
+
+The [V1 review](PHASE6_REVIEW.md) reproduced the two-worker warm mix
+with verified cache publication. Three runs per mode made 100, 75, 75
+and 61 simulated provider calls per 100 requests. Production release
+remains on hold. New checkpoints bind the benchmark code, application,
+dependency locks and generated trace. Preserve the original campaign
+separately. After two lost initial lookups, callers with a known key now
+use the same final validated read as followers. A confirmed live owner
+without a result still yields 503. Deadlines and semantic scope are unchanged.
+A separate five-minute replay after that change reached 79.03 RPS on one
+worker. It lost 19,658 of 23,715 usage events. No causal performance
+claim is supported across those two shared-host runs.
+Final local validation passed 403 tests with 96% coverage, including
+the real held-out MiniLM and Redis replay. Earlier intermittent burst
+and vector publication failures remain relevant to the release decision.
+
+### Phase 5 baseline
+
+Accounting and observability passed local correctness review on 22 December 2026.
+
+- Alembic `0005` separates authenticated requests from generation and embedding attempts. Revision `0006` enforces tenant ownership of the recorded key. At this milestone the bounded writer used stable IDs and one short transaction per request. Crashes, saturation and outages can lose events. Versioned decimal costs are estimates and missing evidence remains unknown.
 - Admin `GET /v1/usage` returns tenant history and page totals. The [operations guide](Operations.md) covers pricing, retention, private Prometheus scraping, Grafana provisioning and optional sampled OTLP export.
 - Accounting uses a separate pool capped at two connections per process. History reads join the bounded request page and its attempts in a single PostgreSQL snapshot.
 - The isolated review suite passed 361 tests with 95% combined statement and branch coverage. The Compose smoke verified two processes, PostgreSQL persistence, scraping, 27 queries in 20 panels and seven numerical checks with fixed counter series. A prior overlapping run had two unexplained missing semantic rejections. See [verification and limitations](DEVELOPMENT_STATUS.md). Hosted CI and live external generation remain unverified.
@@ -58,7 +105,7 @@ Semantic Cache & Quality Evaluation passed local review on 19 December 2026 for 
 - The gateway emits Prometheus metrics for admission, provider calls, cache outcomes, Redis operations and coordination. A live OpenAI call and hosted GitHub Actions run remain unverified.
 
 Repository inspection on `feat/project-foundation` confirmed an existing Python 3.12.10 virtual environment, empty `app/` and `tests/` directories, and no dependency manifest, Compose setup or CI at the start of Phase 0. See DEVELOPMENT_STATUS.md for verification results.
-No sustained load benchmark has run. See [Development Status](DEVELOPMENT_STATUS.md) for executed checks and [README](../README.MD) for the runnable API.
+See [Development Status](DEVELOPMENT_STATUS.md) for executed checks and [README](../README.MD) for the runnable API.
 
 ## 4. Product contract and scope
 
@@ -95,6 +142,8 @@ Redis with Search/vector functionality: choose a pinned compatible Redis 8 relea
 | ADR-10 | Non-streaming first; streaming milestone separate | SSE introduces partial output, disconnect and retry hazards. Cache only complete successful eligible responses; never splice provider streams. |
 | ADR-11 | Cache invalidation by random-generation namespaces (tenant and model scopes) with TTL cleanup | No expensive wildcard deletion on request path; old-version writes are unreachable. Cache reads must validate current generations; in-flight requests may finish with their prior snapshot. |
 | ADR-12 | Security and observability designed from first milestone | No secrets/prompts in telemetry, metrics labels bounded, bounded payloads/concurrency/deadline. |
+| ADR-13 | Isolate the exact-only benchmark in the host harness | Generate independently on misses but acquire the ordinary owner lease for publication. Keeps production coordination and invalidation checks intact without exposing a new client mode. |
+| ADR-14 | Compare matched offered traces and durable accounting separately | New scopes isolate repetitions. Reconcile per-worker counters with committed attempts and flag dropped arrivals, missing costs and lost events. An HTTP success can outlive its accounting record. |
 
 For API contracts, Redis key layout, request flow, failure behavior and storage schema, see Architecture.md. For pass/fail criteria and performance targets, see Requirements.md.
 
@@ -115,12 +164,8 @@ Prefer a polished, measurable end-to-end vertical slice over adding ten incomple
 
 Show no-cache vs exact-only vs exact+semantic vs coalescing-enabled runs under identical request traces. Include cold/warm, paraphrase-heavy and unique-heavy traffic; p50/p95/p99, throughput, errors, provider calls, costs/assumptions, false hits and resource usage. Demonstrate 100 simultaneous identical requests across two replicas leading to one upstream generation in healthy exact-cache conditions; test lost lease, cancellation and provider/Redis failure. Show isolated tenants and no false hits on mandatory safety fixtures. Document real-model cost separately from simulated load tests.
 
-Resume bullets to fill only after measuring:
-- Built an async, multi-provider LLM gateway using FastAPI, Redis and PostgreSQL with versioned, tenant-scoped exact/semantic response caching.
-- Reduced provider invocations by [measured %] on [stated workload] at [measured semantic precision], compared with no-cache baseline.
-- Implemented cross-replica request coalescing and distributed rate limiting; handled [measured RPS] with [measured p95] in [stated environment].
-- Implemented bounded retries, policy-controlled failover and observability, verified with [specific fault injection and outcome].
-No invented numbers or production usage. Use production-oriented or production-grade design; do not claim deployed production reliability without evidence.
+See [measured resume suggestions](RESUME.md). Always qualify synthetic
+workloads and local tests. No production deployment or vendor savings claim.
 
 ## 9. Market validation and reading
 

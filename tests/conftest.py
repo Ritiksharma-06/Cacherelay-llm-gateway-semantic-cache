@@ -1,5 +1,6 @@
 """Integration fixtures use only the loopback Compose test database."""
 
+import os
 from collections.abc import AsyncIterator
 
 import pytest
@@ -16,6 +17,9 @@ from app.core.lifespan import Resources, open_resources
 def migrated() -> Settings:
     database = "postgresql+asyncpg://cacherelay:local-only@127.0.0.1:15432/cacherelay_test"
     redis = "redis://127.0.0.1:16379/0"
+    if os.getenv("CACHERELAY_TEST_ISOLATED") == "1":
+        database = database.replace(":15432/", ":25432/")
+        redis = "redis://127.0.0.1:26379/0"
     with pytest.MonkeyPatch.context() as env:
         env.setenv("DATABASE_URL", database)
         env.setenv("REDIS_URL", redis)

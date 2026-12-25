@@ -1,0 +1,318 @@
+{
+ "config": {
+  "version": 1,
+  "seed": 61223,
+  "variant": "C",
+  "workload": "mixed",
+  "warm": false,
+  "replicas": 1,
+  "rate": 20,
+  "seconds": 5,
+  "vus": 32,
+  "latency_ms": 50,
+  "rep": 3,
+  "profile": false,
+  "protocol_sha256": "384c473a0c951ec85f50e807732959cbb7f52995dbe28a7abab66b51022c505d",
+  "trace_sha256": "aa785c6d45268063764a9cba57dc50ce82812174f5bc4a40e250f55f262a54ab"
+ },
+ "started": "2026-12-24T18:29:53.083342+00:00",
+ "warm_requests": 0,
+ "warmup": {
+  "stored": 0,
+  "indexed": 0,
+  "embedded": 0
+ },
+ "k6": {
+  "wall_ms": 5030.7804,
+  "MISS": {
+   "count": 75,
+   "rate": 14.908223781741695
+  },
+  "BYPASS": {
+   "count": 0
+  },
+  "COALESCED": {
+   "count": 0
+  },
+  "EXACT_HIT": {
+   "rate": 4.969407927247231,
+   "count": 25
+  },
+  "SEMANTIC_HIT": {
+   "count": 0
+  },
+  "expected429": {
+   "count": 0
+  },
+  "unexpected": {
+   "count": 0
+  },
+  "negativeHit": {
+   "count": 0
+  },
+  "extra": {
+   "count": 0
+  },
+  "client_ms": {
+   "avg": 50.83,
+   "med": 60,
+   "p(95)": 69,
+   "p(99)": 79.01,
+   "max": 80
+  },
+  "hit_ms": {
+   "p(95)": 22.39999999999999,
+   "p(99)": 23.759999999999998,
+   "max": 24,
+   "avg": 14.64,
+   "med": 14
+  },
+  "http_reqs": {
+   "count": 100,
+   "rate": 19.877631708988925
+  },
+  "http_req_duration": {
+   "p(95)": 68.563945,
+   "p(99)": 76.78318600000001,
+   "max": 79.93,
+   "avg": 50.528451000000004,
+   "med": 60.04205
+  },
+  "dropped_iterations": {
+   "count": 0
+  }
+ },
+ "replicas": [
+  {
+   "successful_chats_total": 100.0,
+   "successful_chat_attempts_total": 75.0,
+   "accounting_queue_seconds_count": 100.0,
+   "accounting_queue_seconds_sum": 0.2138466004980728,
+   "accounting_transaction_seconds_count": 100.0,
+   "accounting_transaction_seconds_sum": 0.7891508005559444,
+   "accounting_checkout_seconds_count": 100.0,
+   "accounting_checkout_seconds_sum": 0.43588530097622424,
+   "auth_checkout_seconds_count": 100.0,
+   "auth_checkout_seconds_sum": 0.22111309971660376,
+   "auth_seconds_count": 100.0,
+   "auth_seconds_sum": 0.5108222005655989,
+   "event_loop_lag_seconds_count": 53.0,
+   "event_loop_lag_seconds_sum": 0.12600000016391277,
+   "accounting_batch_size_count": 100.0,
+   "accounting_batch_size_sum": 100.0,
+   "accounting_persisted_total": 100.0,
+   "tokens_total": 518.0,
+   "estimated_usd_total": 0.0006679999999999989,
+   "selections_total": 100.0,
+   "requests_total": 100.0,
+   "request_duration_seconds_count": 100.0,
+   "request_duration_seconds_sum": 4.845202800119296,
+   "provider_calls_total": 75.0,
+   "provider_duration_seconds_count": 75.0,
+   "provider_duration_seconds_sum": 3.1145630992250517,
+   "cache_read_queue_seconds_count": 275.0,
+   "cache_read_queue_seconds_sum": 0.005589400650933385,
+   "cache_duration_seconds_count.snapshot": 100.0,
+   "cache_duration_seconds_sum.snapshot": 0.17005260044243187,
+   "cache_duration_seconds_count.lookup": 175.0,
+   "cache_duration_seconds_sum.lookup": 0.29610440030228347,
+   "cache_duration_seconds_count.acquire": 75.0,
+   "cache_duration_seconds_sum.acquire": 0.11570209939964116,
+   "cache_duration_seconds_count.publish": 75.0,
+   "cache_duration_seconds_sum.publish": 0.1492292993934825,
+   "cache_duration_seconds_count.release": 75.0,
+   "cache_duration_seconds_sum.release": 0.11914829968009144,
+   "cache_events_total.lookup_miss": 75.0,
+   "cache_events_total.stored": 75.0,
+   "cache_events_total.lookup_hit": 25.0,
+   "singleflight_total": 75.0
+  }
+ ],
+ "redis": [
+  {
+   "used_memory": 3369264,
+   "used_memory_rss": 38715392,
+   "maxmemory": 134217728,
+   "total_commands_processed": 5701207,
+   "evicted_keys": 0,
+   "connected_clients": 3,
+   "used_cpu_sys": 92.216651,
+   "used_cpu_user": 133.492033,
+   "redis_version": "8.12.2",
+   "vector_mb": null
+  },
+  {
+   "used_memory": 3465280,
+   "used_memory_rss": 38715392,
+   "maxmemory": 134217728,
+   "total_commands_processed": 5705013,
+   "evicted_keys": 0,
+   "connected_clients": 3,
+   "used_cpu_sys": 92.291555,
+   "used_cpu_user": 133.576487,
+   "redis_version": "8.12.2",
+   "vector_mb": null
+  }
+ ],
+ "samples": [
+  {
+   "pg": {
+    "connections": 2,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    111562752
+   ],
+   "cpu_s": [
+    6.953125
+   ],
+   "queue": [
+    0.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    0.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 2,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    112939008
+   ],
+   "cpu_s": [
+    7.21875
+   ],
+   "queue": [
+    0.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    1.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 2,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    114003968
+   ],
+   "cpu_s": [
+    7.515625
+   ],
+   "queue": [
+    0.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    0.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 2,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    114036736
+   ],
+   "cpu_s": [
+    7.765625
+   ],
+   "queue": [
+    0.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    2.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 2,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    114057216
+   ],
+   "cpu_s": [
+    7.96875
+   ],
+   "queue": [
+    0.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    1.0
+   ]
+  },
+  {
+   "pg": {
+    "connections": 2,
+    "active": 0,
+    "waiting": 0
+   },
+   "rss": [
+    114094080
+   ],
+   "cpu_s": [
+    8.234375
+   ],
+   "queue": [
+    0.0
+   ],
+   "pool": [
+    0.0
+   ],
+   "inflight": [
+    0.0
+   ]
+  }
+ ],
+ "usage": {
+  "requests": {
+   "n": 100,
+   "gateway_ms": [
+    58.07785002980381,
+    66.31543996627443,
+    74.09148807288149
+   ]
+  },
+  "attempts": [
+   {
+    "kind": "generation",
+    "status": "success",
+    "n": 75,
+    "inputs": 443,
+    "outputs": 75,
+    "known_usd": "0.000668000000",
+    "unknown": 0,
+    "ms": [
+     41.02620005141944,
+     47.60437994264066,
+     51.10742600401869
+    ]
+   }
+  ],
+  "generation_overlap": 2
+ }
+}

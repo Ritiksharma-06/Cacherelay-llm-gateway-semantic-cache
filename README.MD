@@ -1,10 +1,77 @@
 # CacheRelay
 
-A distributed LLM gateway and semantic caching platform
-focused on reliability, scalability, concurrency,
-and inference cost optimization.
+CacheRelay is a Python 3.12 gateway for OpenAI-style text completions.
+Repeated prompts can consume upstream capacity even when the answer is
+stable. Sharing answers introduces risks around authorization, stale data
+and similar questions with different meanings. CacheRelay makes reuse
+explicit and measures the provider work it avoids.
 
-## Run the Phase 5 gateway
+## Architecture and request lifecycle
+
+```mermaid
+flowchart LR
+    Client -->|Bearer key| Gateway["FastAPI replicas · asyncio"]
+    Gateway -->|Identity and policy| PG[(PostgreSQL)]
+    Gateway -->|Quota, epochs, exact entries, leases| Redis[(Redis 8)]
+    Gateway -->|Approved FAQ only| MiniLM[Local MiniLM]
+    MiniLM -->|Filtered FLAT search| Redis
+    Gateway -->|Miss or bypass| Routing[Deadline and circuit breakers]
+    Routing --> Providers[Fake · Ollama · OpenAI]
+    Gateway --> Writer[Bounded usage queue]
+    Writer --> PG
+    Prometheus -->|Private scrape| Gateway
+    Grafana --> Prometheus
+    Gateway -->|Optional spans| OTLP
+```
+
+1. FastAPI and Pydantic bound and validate the request. SQLAlchemy reads
+   the current key, tenant and policy. Redis Lua admits both quota buckets
+   atomically, even on hits.
+2. On opt-in, look up the versioned exact request. Only the reviewed FAQ
+   catalog can try semantic search on a miss. Validate the live record,
+   generation and expiry before responding.
+3. On eligible misses, one owner rechecks under a Redis lease. Followers
+   wait within the request deadline. A process crash or lease expiry can
+   duplicate work. The owner token and generations fence stale writes.
+4. The router bounds upstream attempts and concurrency. Ambiguous delivery
+   stops retries. A fallback response cannot populate a primary entry.
+5. Return fresh IDs and a cache outcome. Persist requests and actual attempts
+   asynchronously. PostgreSQL outages fail authentication closed. A stalled
+   accounting writer can lose events and exposes drops through metrics.
+
+The [design](docs/Architecture.md) and [decisions](docs/MASTER_CONTEX.md)
+cover the modular monolith, policy boundaries and failure model.
+Alembic owns the schema. The repository includes pytest, GitHub Actions,
+k6, Prometheus, Grafana and OpenTelemetry workflows.
+
+## Measured performance
+
+In three single-replica runs of a warm, fixed 100-request mix at 20 RPS,
+the fake provider received 100 calls without caching, 75 with exact caching
+and single-flight, and 61-62 with the approved FAQ pipeline. Median
+per-run client p95 was 60, 68.05 and 131.1 ms respectively. For this short simulated provider delay,
+embedding and lookup work increased tail latency even as calls fell.
+Held-out FAQ decisions accepted 43 of 192 equivalents with zero false
+accepts among 368 negatives. Precision is based on only 43 accepts.
+
+Six five-minute runs at 100 offered RPS alternated one and two workers.
+All 178,948 completed requests reached PostgreSQL, including two 503s.
+The original single-worker code lost 18,252 of 28,638 usage events in
+a matched baseline run. Accounting still uses an in-memory queue and
+can lose events on process exit or prolonged database failure.
+
+Two workers delivered 99.757-99.998 RPS and **32-53 ms exact-hit p95**
+against a 30 ms goal. One of three runs completed all scheduled arrivals.
+These measurements support a local V1 demo with documented limits.
+They do not establish a production latency or throughput guarantee.
+
+See the [benchmark report](docs/BENCHMARKS.md), [k6 commands](benchmarks/README.md),
+[current results](benchmarks/results/hardened/), [original campaign](benchmarks/results/v1/)
+and [quality evaluation](docs/SEMANTIC_EVALUATION.md).
+These are local mock measurements. No vendor cost or production throughput
+is implied.
+
+## Local setup
 
 Use Docker with Linux containers and a Compose plugin supporting
 `--wait`. From the repository root, run
@@ -72,7 +139,13 @@ curl -fsS http://127.0.0.1:8000/v1/chat/completions \
 For the [OpenAI Python SDK](https://github.com/openai/openai-python), pass
 the gateway key as `api_key`, set `base_url="http://127.0.0.1:8000/v1"`
 and set `max_retries=0` when testing rejection or timeout behavior.
-See `/docs` for the generated schema.
+For a browser demo open [Swagger UI](http://127.0.0.1:8000/docs)
+or [readiness](http://127.0.0.1:8000/health/ready). The root path has no
+chat page. After provisioning a demo key, click **Authorize**, paste the
+key alone and confirm. Expand **GET /v1/models**, choose **Try it out**
+and **Execute**. Then try **POST /v1/chat/completions** with the example
+JSON body above. Keep keys private and log out when finished.
+Stop this local project with `docker compose stop`.
 
 ### Request contract and limits
 
@@ -131,6 +204,9 @@ Send `{"scope":"tenant"}` to invalidate all aliases and keys of the admin's
 tenant. A model must be configured and authorized. There is no client-supplied
 tenant selector. Invalidation returns 503 if Redis cannot confirm the update.
 Old entries expire naturally. Requests already in progress can finish.
+Redis is transient. A new server process invalidates all previous exact
+and semantic namespaces. See [supported recovery](docs/Operations.md#redis-recovery)
+before replacing Redis. Quotas and leases can reset.
 
 | X-Cache-Status | Meaning |
 | --- | --- |
@@ -150,12 +226,13 @@ Redis operation and `CACHE_ROUTE_VERSION=1`. Increment the route version across
 replicas for upstream configuration changes that can affect answers.
 
 Rate limiting fails closed if Redis is unavailable. After admission, a slow
-cache read or lease acquisition allows one fresh election. After a miss and
-another coordination timeout, one last read can recover a published result.
-A confirmed active owner with no result at that point returns 503.
+cache read or lease acquisition allows one fresh election. After another
+coordination timeout, the gateway checks once for a published result.
+If both snapshots timed out it recovers the key for this read only.
+A confirmed owner without a result or unresolved uncertainty returns 503.
 Before each extra generation attempt the leader rechecks ownership and
-generations. Losing that check stops the request with 503. Persistent cache
-failure permits one concurrent uncached generation per matching request
+generations. Losing that check stops the request with 503. An immediate cache outage or
+a final read showing no winner or lease permits one concurrent uncached generation per matching request
 scope on each replica. Overlapping duplicates on that replica receive 503
 (`coordination_busy`). A failed cache write never retries the provider.
 
@@ -297,8 +374,9 @@ The Compose ports bind to loopback only. Reserve 8000 for the gateway,
 15432 for PostgreSQL and 16379 for Redis. The example passwords and
 unauthenticated Redis instance are for local development only. PostgreSQL
 creates `cacherelay` and `cacherelay_test` on first initialization and
-retains them in a named volume. Redis uses a 128 MiB memory limit with
-`noeviction` and loads Search.
+retains them in a named volume. Redis uses a 128 MiB maxmemory setting with
+`noeviction`, a 384 MiB container limit and Search. Compose uses a
+temporary data directory and disables automatic snapshots and AOF.
 
 To use host tools, create a Python 3.12 virtual environment with
 `python -m venv .venv` if needed. Activate it with
@@ -352,3 +430,45 @@ python -m uvicorn app.main:app --reload --port 8001 --no-access-log
 If startup fails, check `docker info`, port availability, and
 `docker compose logs --tail 50 gateway migrate postgres redis`.
 Stop the stack with `docker compose down` to keep the PostgreSQL volume.
+
+## Demo and observability
+
+1. Run the [exact example](#try-exact-caching-and-invalidation) with a new
+   admin key. After a miss and hit, use the same key to inspect usage.
+   In Bash run `curl -fsS "$base/usage?limit=10" -H "Authorization: Bearer $key"`.
+   Allow time for the writer. The hit should have no generation attempt.
+2. Follow [the local observability runbook](docs/Operations.md#run-locally).
+   It creates separate Grafana and scrape secrets, starts the profile,
+   exercises two HTTP processes and validates the dashboard queries.
+   Open Grafana on port 3000. Inspect request rate, cache outcomes, provider
+   attempts and queue loss. Keep metrics and administrator credentials private.
+3. With test dependencies running, demonstrate the quota and stampede controls.
+   The Compose smoke checks a two-token burst across processes. The following
+   tests exercise simultaneous requests and eligible failover via a controlled
+   HTTP transport. The fallback case verifies cache isolation, attempt history
+   and trace linkage without a paid request.
+
+   ```sh
+   python -m pytest -v -s -m integration tests/e2e/test_gateway_e2e.py -k "burst_100 or concurrent_two_replicas or routing_outage_and_cache"
+   python -m pytest -v tests/unit/test_gateway.py -k "trace_propagation or otlp_batches"
+   ```
+
+4. The OTLP test starts a loopback receiver. For interactive tracing point
+   `TRACE_ENDPOINT` at a trusted collector ending in `/v1/traces`, set
+   `TRACE_SAMPLE_RATIO=1` for the demo and recreate the gateway. Inspect
+   authentication, admission and cache spans on a hit and the provider
+   attempt on a miss. Restore normal sampling afterward. Compose does
+   not bundle a collector.
+5. Use [the optional FAQ demo](#optional-static-faq-reuse) only with the
+   reviewed weights and release. See [fault experiments](benchmarks/README.md#failure-and-profiling-commands)
+   for crash recovery and Redis memory pressure.
+
+## Limits and next work
+
+This is a local portfolio release candidate. Cache isolation trades away
+cross-key reuse. Losing Redis resets quota state. One shared Redis and one
+PostgreSQL instance are single points of failure. The accounting queue
+protects the request path at the cost of possible loss. Profile tail stalls on a
+dedicated host before raising load. Broader semantic
+approval needs independent labels. Real-provider behavior, hosted CI and
+HA deployment remain unverified. Streaming is outside this release.

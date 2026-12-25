@@ -71,21 +71,39 @@ class SingleFlight:
                 return await self._elect(key, deadline, generate, observation, context)
             except GenerationChanged:
                 self.metrics.coordination.labels("invalidated").inc()
+                if attempt:
+                    raise self._uncertain() from None
             except CoordinationTimeout as exc:
                 # A lost SET reply could also be an NX rejection. Token cleanup
                 # has already run. Recheck for the winner before bypassing.
                 if remaining(deadline) <= self.cache.timeout:
                     raise TimeoutError from None
                 if attempt:
-                    if key is not None and observation.status == "MISS":
-                        winner = await self._last_read(key, deadline)
-                        if winner is not None:
-                            return winner, "COALESCED"
+                    # A lost snapshot gives us no reliable key. Recover the
+                    # current epochs once for a read only, never a third election.
+                    if exc.operation == "snapshot":
+                        try:
+                            epochs = await self.cache.snapshot(
+                                identity.tenant_id, request.model, deadline
+                            )
+                        except CacheUnavailable:
+                            raise self._uncertain() from None
+                        key = cache_key(identity, request, provider, self.route_version, epochs)
+                    if key is None:
+                        raise self._uncertain() from None
+                    winner = await self._last_read(key, deadline)
+                    if winner is not None:
+                        if observation.status == "BYPASS":
+                            self.metrics.cache_events.labels("lookup_hit").inc()
+                            return winner, "EXACT_HIT"
+                        return winner, "COALESCED"
                     break
                 retry = "acquire_recheck" if exc.operation == "acquire" else "read_retry"
                 self.metrics.coordination.labels(retry).inc()
                 await asyncio.sleep(min(random.uniform(0.005, 0.025), remaining(deadline)))
             except CacheUnavailable:
+                if attempt:
+                    raise self._uncertain() from None
                 break
         remaining(deadline)
         observation.status = "BYPASS"
@@ -102,6 +120,10 @@ class SingleFlight:
         finally:
             self._bypassing.remove(scope)
 
+    def _uncertain(self) -> GatewayError:
+        self.metrics.coordination.labels("uncertain").inc()
+        return GatewayError(503, "coordination_busy", "Cache coordination exhausted.")
+
     async def _last_read(self, key: CacheKey, deadline: float) -> Generation | None:
         # A timed-out follower may have missed publication. Join a local
         # poller if present, then validate once without restarting election.
@@ -113,10 +135,10 @@ class SingleFlight:
         try:
             result, lease_ms = await self.cache.lookup(key, deadline)
         except (CacheUnavailable, GenerationChanged):
-            return None
+            raise self._uncertain() from None
         if result is not None:
             self.metrics.coordination.labels("recovered_publication").inc()
-        elif lease_ms > 0:
+        elif lease_ms != -2:
             # The restart budget is spent and a live owner is confirmed.
             raise GatewayError(503, "coordination_busy", "Cache coordination exhausted.")
         return result

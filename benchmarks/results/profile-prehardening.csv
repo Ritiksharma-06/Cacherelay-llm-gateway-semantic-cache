@@ -1,0 +1,9 @@
+file,line,function,self_seconds,cumulative_seconds
+exact.py,183,_command,0.052623,1.969727
+json.py,19,decode_json,0.009499,0.151563
+identity.py,51,authenticate,0.073997,200.710421
+service.py,54,authenticate,0.102309,201.257573
+telemetry.py,43,log_info,0.011162,0.502859
+store.py,23,persist,0.048725,66.360876
+base.py,2700,_connection_rollback_impl,0.029941,18.459789
+default.py,966,_do_ping_w_event,0.004993,0.044702

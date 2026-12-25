@@ -18,7 +18,7 @@ from app.api.schemas import ChatRequest, Message
 from app.cache.exact import ExactCache
 from app.cache.faq import WORKLOAD
 from app.cache.identity import CacheKey, cache_key
-from app.cache.semantic import Evidence, SemanticCache
+from app.cache.semantic import Context, Evidence, SemanticCache
 from app.coordination.singleflight import SingleFlight
 from app.core.config import Settings
 from app.core.lifespan import Resources, open_gateway
@@ -436,6 +436,38 @@ async def test_failed_semantic_write_preserves_exact(demo: Demo) -> None:
     assert not await demo.semantic.redis.exists(key.lease)
 
 
+async def test_semantic_store_timeout_keeps_exact_only(
+    demo: Demo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = demo.semantic.cache
+    dispatch = cache._command
+    started = asyncio.Event()
+
+    async def stall_store(deadline: float, operation: str, *args: str | bytes | int) -> object:
+        if operation == "semantic_store":
+            started.set()
+            await asyncio.Event().wait()
+        return await dispatch(deadline, operation, *args)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(cache, "_command", stall_store)
+        async with asyncio.timeout(2):
+            answer, status = await demo.run(A)
+    assert started.is_set()
+    assert status == "MISS"
+    assert (
+        cache.metrics.registry.get_sample_value(
+            "cacherelay_cache_events_total", {"event": "semantic_write_failed"}
+        )
+        == 1
+    )
+    assert not await cache.redis.exists(demo.key(A).lease)
+    assert await demo.run(A) == (answer, "EXACT_HIT")
+    assert demo.fake.calls == 1
+    assert (await demo.run(B))[1] == "MISS"
+    assert demo.fake.calls == 2
+
+
 async def test_real_held_out_replay(demo: Demo) -> None:
     directory = os.environ.get("FAQ_EVAL_MODEL")
     if not directory:
@@ -498,3 +530,33 @@ async def test_real_held_out_replay(demo: Demo) -> None:
         )
     finally:
         model.close()
+
+
+async def test_snapshot_recovery_fences_semantic_fetch_and_store(
+    demo: Demo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Leave an entire valid keyspace in place, including an owner lease.
+    # Substitute only the server identity inside the two real Lua checks.
+    from app.cache import semantic
+
+    original, status = await demo.run(A)
+    assert status == "MISS"
+    seed, query = demo.key(A), demo.key(B)
+    index = demo.semantic
+    ctx = Context(demo.identity, demo.body(B), demo.fake, 1)
+    evidence = Evidence(ctx.family(query, VERSION), B, V)
+    assert await index.fetch(ctx, query, evidence, seed.fingerprint, demo.deadline) == original
+    assert await index.cache.acquire(seed, "previous", demo.deadline)
+    try:
+        for name in ("FETCH", "STORE"):
+            script = getattr(semantic, name)
+            monkeypatch.setattr(
+                semantic, name, script.replace("return id", 'return string.rep("0", 40)')
+            )
+        assert await index.fetch(ctx, query, evidence, seed.fingerprint, demo.deadline) is None
+        vector = index.prefix + seed.fingerprint
+        assert await index.redis.delete(vector) == 1
+        await index.publish(seed, "previous", Evidence(evidence.family, A, V), demo.deadline)
+        assert not await index.redis.exists(vector)
+    finally:
+        await index.cache.release(seed, "previous", demo.deadline)

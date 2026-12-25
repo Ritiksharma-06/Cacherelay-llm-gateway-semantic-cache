@@ -1,6 +1,7 @@
 # Static FAQ evaluation v1
 
-**Reverified on 19 December 2026.** The measured point estimates meet NFR-04
+**Reverified on 23 December 2026.** The [release review](PHASE6_REVIEW.md)
+repeated the offline gate and Redis replay. The measured point estimates meet NFR-04
 for the closed `workspace-faq-v1` demo. Keep it off by default. A deployment
 must select this snapshot, the tenant must approve the workload and the
 caller must opt in. General chat has no semantic approval.
