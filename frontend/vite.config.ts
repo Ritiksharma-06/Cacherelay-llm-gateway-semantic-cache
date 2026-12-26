@@ -13,10 +13,15 @@ export default defineConfig(({ mode }) => {
     host: '127.0.0.1',
     cors: false,
     proxy: {
-      '^/(health/(live|ready)|v1/usage[?]limit=100)$': {
+      '^/(health/(live|ready)|v1/(usage[?]limit=100|models))$': {
         target: 'http://127.0.0.1:' + port,
         changeOrigin: true,
         proxyTimeout: 5500,
+      },
+      '^/v1/chat/completions$': {
+        target: 'http://127.0.0.1:' + port,
+        changeOrigin: true,
+        proxyTimeout: 65_000,
       },
     },
   }

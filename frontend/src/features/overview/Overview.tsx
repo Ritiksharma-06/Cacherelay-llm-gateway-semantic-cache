@@ -3,7 +3,7 @@ import { ArrowUpRight, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { GatewayError } from '../../api/client'
 import { tools } from '../../app/navigation'
-import { Button, Planned } from '../../components/ui'
+import { Button } from '../../components/ui'
 import { DashboardUsage } from './DashboardUsage'
 import { GatewayHealth } from './GatewayHealth'
 
@@ -51,7 +51,6 @@ export function Overview() {
       <section className="tools" aria-labelledby="tools-heading">
         <div className="flex items-center gap-3">
           <h2 id="tools-heading">Console tools</h2>
-          <Planned>7A.2</Planned>
         </div>
         <div className="tool-grid">
           {tools.map(({ path, title, icon: Icon, description }) => (

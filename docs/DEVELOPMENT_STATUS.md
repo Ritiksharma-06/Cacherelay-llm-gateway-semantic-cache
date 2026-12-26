@@ -32,7 +32,27 @@ closed-port test, 13 backend unit tests and 3 backend integration tests. Lint, f
 checking and the production build passed. The live fake-provider smoke
 recorded a miss and an exact hit with one upstream call. See the
 [frontend status](FRONTEND_STATUS.md#phase-7a1-live-overview) for source,
-coverage and setup details. Phase 7A.2 is next.
+coverage and setup details.
+
+**Phase 7A.2 console tools complete.** The playground, comparison,
+inspector, architecture explorer and API documentation use the existing
+gateway contracts. Strict type checking, lint, formatting, the production
+build, 29 frontend tests and 12 Chrome checks across three configurations
+passed. Live fake-provider checks verified bypass, exact hits, semantic
+hits, coalescing, cancellation and request-ID correlation with accounting.
+See [frontend status](FRONTEND_STATUS.md#phase-7a2-playground-inspector-and-architecture)
+for setup, screenshots and limitations.
+
+**Phase 7A.3 console analytics and lab verified.** The tenant analytics
+pages use the existing accounting and model contracts. The benchmark
+explorer projects all 96 verified hardened checkpoints. The local lab
+verified exact reuse, semantic similarity, single-flight, cache bypass
+and cancellation. Historical quota evidence and conceptual failover
+are available in the browser. Strict type checking, lint, formatting,
+the production build, 38 frontend tests, 16 Chrome checks across two
+configurations, 48 unit checks and 4 selected gateway integration checks
+passed. See [frontend status](FRONTEND_STATUS.md#phase-7a3-advanced-analytics-and-demonstrations)
+for coverage limits, commands and screenshots. Phase 7A.4 is next.
 
 ### Historical Phase 6 review checkpoints
 

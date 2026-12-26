@@ -2,6 +2,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createQueryClient } from '../../app/query'
+import { SessionProvider } from '../../app/session'
 import { DashboardUsage } from './DashboardUsage'
 
 const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
@@ -35,7 +36,9 @@ function mount() {
   const client = createQueryClient()
   return render(
     <QueryClientProvider client={client}>
-      <DashboardUsage />
+      <SessionProvider>
+        <DashboardUsage />
+      </SessionProvider>
     </QueryClientProvider>,
   )
 }

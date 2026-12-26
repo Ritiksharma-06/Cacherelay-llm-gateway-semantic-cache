@@ -55,10 +55,19 @@ const definitions: { title: string; unit: string; series: Series[] }[] = [
   },
 ]
 
-export function DashboardCharts({ bins }: { bins: Bin[] }) {
+const advancedCache = {
+  ...definitions[1]!,
+  series: [
+    ...definitions[1]!.series,
+    { key: 'bypass', label: 'Bypasses', color: 'var(--muted)' },
+    { key: 'coalesced', label: 'Coalesced', color: 'var(--violet)' },
+  ] satisfies Series[],
+}
+
+export function DashboardCharts({ bins, cacheOnly }: { bins: Bin[]; cacheOnly?: boolean }) {
   return (
     <div className="dashboard-charts">
-      {definitions.map(({ title, unit, series }) => {
+      {(cacheOnly ? [advancedCache] : definitions).map(({ title, unit, series }) => {
         const rows = bins.map(({ from, to, summary }) => ({
           from,
           to,

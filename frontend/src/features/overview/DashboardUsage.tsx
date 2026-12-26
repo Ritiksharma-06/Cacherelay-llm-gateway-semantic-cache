@@ -1,33 +1,19 @@
-﻿import { useState, type FormEvent } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+﻿import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { GatewayError } from '../../api/client'
 import { getUsage, type Entry } from '../../api/usage'
 import { Button, Card } from '../../components/ui'
 import { DashboardCharts, display } from './DashboardCharts'
 import { ranges, windowData } from './dashboard'
 
-type Session = { id: string; token: string }
+import { ConnectKey, useWorkspace, type Session } from '../../app/session'
 
 function denied(error: unknown) {
   return error instanceof GatewayError && (error.status === 401 || error.status === 403)
 }
 
 export function DashboardUsage() {
-  const [session, setSession] = useState<Session | null>(null)
-  const client = useQueryClient()
-  function connect(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const value = new FormData(event.currentTarget).get('admin-key')
-    event.currentTarget.reset()
-    if (typeof value === 'string' && value.trim()) {
-      setSession({ id: crypto.randomUUID(), token: value.trim() })
-    }
-  }
-  function disconnect() {
-    if (session) client.removeQueries({ queryKey: ['dashboard', session.id], exact: true })
-    setSession(null)
-  }
-
+  const { session, disconnect } = useWorkspace()
   return (
     <section className="dashboard-section" aria-labelledby="usage-heading">
       <div className="dashboard-heading">
@@ -37,31 +23,7 @@ export function DashboardUsage() {
         </div>
         {session && <Button onClick={disconnect}>Disconnect key</Button>}
       </div>
-      {session ? (
-        <UsageView key={session.id} session={session} />
-      ) : (
-        <Card className="dashboard-panel">
-          <form className="dashboard-connect" onSubmit={connect} autoComplete="off">
-            <div>
-              <label htmlFor="admin-key">Tenant admin API key</label>
-              <p id="usage-help">
-                Connect to view activity for this tenant. The key is held in page memory.
-              </p>
-            </div>
-            <input
-              id="admin-key"
-              name="admin-key"
-              type="password"
-              required
-              maxLength={512}
-              autoComplete="off"
-              spellCheck={false}
-              aria-describedby="usage-help"
-            />
-            <Button type="submit">Connect</Button>
-          </form>
-        </Card>
-      )}
+      {session ? <UsageView key={session.id} session={session} /> : <ConnectKey admin />}
     </section>
   )
 }

@@ -65,12 +65,12 @@ it('removes stale successes on refresh failure and allows recovery', async () =>
   expect(await screen.findByText('Ready')).toBeVisible()
 })
 
-it('keeps planned tools inert and supports theme changes', async () => {
+it('keeps accounting disconnected by default and supports theme changes', async () => {
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)
-  mount('/playground')
-  expect(screen.getByText('Planned · 7A.2')).toBeVisible()
-  expect(screen.getByRole('link', { name: 'Back to overview' })).toHaveAttribute('href', '/')
+  mount('/cache')
+  expect(screen.getByRole('heading', { name: 'Cache Analytics' })).toBeVisible()
+  expect(screen.getByLabelText('Tenant admin API key')).toBeVisible()
   await userEvent.click(screen.getByRole('button', { name: 'Switch to light theme' }))
   expect(localStorage.getItem('cacherelay.theme')).toBe('light')
   expect(fetch).not.toHaveBeenCalled()

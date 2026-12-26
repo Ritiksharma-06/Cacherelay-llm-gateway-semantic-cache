@@ -32,6 +32,7 @@ export function summarize(entries: Entry[]) {
     semantic,
     misses,
     coalesced: count('COALESCED'),
+    bypass: count('BYPASS'),
     hitRate: eligible ? (exact + semantic) / eligible : null,
     calls: attempts.filter(({ kind }) => kind === 'generation').length,
     rateLimited: chats.filter(({ status }) => status === 429).length,
@@ -45,9 +46,11 @@ export function summarize(entries: Entry[]) {
 
 export type Summary = ReturnType<typeof summarize>
 
-export function windowData(page: Usage, seconds: number) {
+export function windowData(page: Usage, seconds: number, alias = '') {
   const start = Math.max(page.start, page.end - seconds * 1000)
-  const entries = page.entries.filter(({ time }) => time >= start)
+  const entries = page.entries.filter(
+    (entry) => entry.time >= start && (!alias || entry.alias === alias),
+  )
   const oldest = page.entries.at(-1)?.time
   // At a tied cutoff timestamp, unreturned rows could belong to this window.
   const truncated = page.capped && oldest !== undefined && oldest >= start

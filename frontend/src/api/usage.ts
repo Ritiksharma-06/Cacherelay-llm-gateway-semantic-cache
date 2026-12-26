@@ -2,13 +2,21 @@ import { GatewayError, get, record } from './client'
 
 export const usagePath = '/v1/usage?limit=100'
 
-const outcomes = ['EXACT_HIT', 'SEMANTIC_HIT', 'MISS', 'COALESCED', 'BYPASS'] as const
+export const outcomes = ['EXACT_HIT', 'SEMANTIC_HIT', 'MISS', 'COALESCED', 'BYPASS'] as const
 export type Outcome = (typeof outcomes)[number]
 export type Attempt = {
   kind: 'generation' | 'embedding'
   started: number
   input: number | null
   output: number | null
+  provider?: string
+  model?: string
+  status?: string
+  latencyMs?: number
+  retry?: boolean
+  fallback?: boolean
+  estimatedUsd?: string | null
+  priceVersion?: string
 }
 
 export type Entry = {
@@ -60,7 +68,41 @@ function parseAttempt(value: unknown): Attempt {
     started: timestamp(value.started_at),
     input: tokens(value.tokens_in),
     output: tokens(value.tokens_out),
+    provider:
+      value.provider === undefined ? undefined : (nullableText(value.provider, 32) ?? undefined),
+    model: value.model === undefined ? undefined : (nullableText(value.model, 256) ?? undefined),
+    status: value.status === undefined ? undefined : (nullableText(value.status, 64) ?? undefined),
+    latencyMs:
+      typeof value.latency_ms === 'number' &&
+      Number.isFinite(value.latency_ms) &&
+      value.latency_ms >= 0
+        ? value.latency_ms
+        : undefined,
+    retry: typeof value.retry === 'boolean' ? value.retry : undefined,
+    fallback: typeof value.fallback === 'boolean' ? value.fallback : undefined,
+    estimatedUsd: cost(value.estimated_usd),
+    priceVersion:
+      value.price_version === undefined
+        ? undefined
+        : (nullableText(value.price_version, 64) ?? undefined),
   }
+}
+
+// PostgreSQL Numeric(26,12), serialized by Pydantic as a decimal string.
+function cost(value: unknown) {
+  if (value === undefined || value === null) return null
+  if (typeof value !== 'string') return invalid()
+  estimatedUsdUnits(value)
+  return value
+}
+
+export function estimatedUsdUnits(value: string) {
+  const match = /^(\d{1,14})(?:\.(\d{1,12}))?(?:[Ee]-(\d{1,2}))?$/.exec(value)
+  if (!match) return invalid()
+  const [, whole, fraction = '', exponent = '0'] = match
+  const scale = 12 - fraction.length - Number(exponent)
+  if (scale < 0) return invalid()
+  return BigInt(whole + fraction + '0'.repeat(scale))
 }
 
 function parseEntry(value: unknown): Entry {

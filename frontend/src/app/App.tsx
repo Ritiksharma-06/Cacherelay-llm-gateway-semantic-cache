@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Route, Routes, matchPath, useLocation } from 'react-router-dom'
 import { ChevronRight, Menu, PanelLeft, X, ArrowLeft, Monitor, Clock3 } from 'lucide-react'
-import { groups, pages, type Page } from './navigation'
-import { Button, Card, Planned } from '../components/ui'
+import { groups, pages } from './navigation'
+import { Button, Card } from '../components/ui'
 import { Overview } from '../features/overview/Overview'
 import { ThemeSwitch } from './ThemeSwitch'
+import { SessionProvider } from './session'
+import { ApiDocs } from '../features/playground/ApiDocs'
+import { Playground } from '../features/playground/Playground'
+import { Inspector } from '../features/inspector/Inspector'
+import { Architecture } from '../features/architecture/Architecture'
+import { CacheAnalytics, ProviderHealth, UsageCost } from '../features/analytics/Analytics'
+import { BenchmarkExplorer } from '../features/benchmarks/BenchmarkExplorer'
+import { DemoLab } from '../features/demo/DemoLab'
 
 function Sidebar({ close }: { close?: () => void }) {
   return (
@@ -35,22 +43,13 @@ function Sidebar({ close }: { close?: () => void }) {
   )
 }
 
-function Placeholder({ page }: { page?: Page }) {
-  const Icon = page?.icon ?? Clock3
+function NotFound() {
   return (
     <>
-      <h1>{page?.title ?? 'Page not found'}</h1>
+      <h1>Page not found</h1>
       <Card className="mt-7 flex flex-col items-center gap-4 px-5 py-16 text-center">
-        <Icon size={36} className="text-accent" aria-hidden="true" />
-        {page && 'phase' in page ? (
-          <>
-            <Planned>{page.phase}</Planned>
-            <h2>This tool is not available yet</h2>
-            <p>{page.description}</p>
-          </>
-        ) : (
-          <p>This address does not match a console page.</p>
-        )}
+        <Clock3 size={36} className="text-accent" aria-hidden="true" />
+        <p>This address does not match a console page.</p>
         <Link className="button mt-2" to="/">
           <ArrowLeft size={16} />
           Back to overview
@@ -60,7 +59,27 @@ function Placeholder({ page }: { page?: Page }) {
   )
 }
 
+const activeRoutes = {
+  '/playground': Playground,
+  '/inspector': Inspector,
+  '/architecture': Architecture,
+  '/docs': ApiDocs,
+  '/cache': CacheAnalytics,
+  '/providers': ProviderHealth,
+  '/usage': UsageCost,
+  '/benchmarks': BenchmarkExplorer,
+  '/demo': DemoLab,
+}
+
 export function App() {
+  return (
+    <SessionProvider>
+      <ConsoleShell />
+    </SessionProvider>
+  )
+}
+
+function ConsoleShell() {
   const { pathname } = useLocation()
   const current = pages.find((page) => matchPath(page.path, pathname))
   const title = current?.title ?? 'Page not found'
@@ -140,12 +159,10 @@ export function App() {
       <main id="content" ref={main} tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Overview />} />
-          {pages
-            .filter((page) => page.path !== '/')
-            .map((page) => (
-              <Route key={page.path} path={page.path} element={<Placeholder page={page} />} />
-            ))}
-          <Route path="*" element={<Placeholder />} />
+          {Object.entries(activeRoutes).map(([path, View]) => (
+            <Route key={path} path={path} element={<View />} />
+          ))}
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
     </div>

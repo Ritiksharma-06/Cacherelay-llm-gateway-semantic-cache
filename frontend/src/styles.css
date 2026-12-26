@@ -718,3 +718,141 @@ main {
   color: var(--secondary);
   font-size: 12px;
 }
+
+.console-stack,
+.console-panel {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
+.console-panel {
+  padding: clamp(14px, 3vw, 22px);
+}
+.console-columns,
+.console-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.console-columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+}
+.console-stack label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.console-stack input,
+.console-stack select,
+.console-stack textarea {
+  color: var(--text);
+  background: var(--canvas);
+  border: 1px solid var(--divider);
+  border-radius: 7px;
+  padding: 8px 10px;
+  min-height: 40px;
+  width: 100%;
+}
+.console-stack textarea {
+  resize: vertical;
+}
+.console-actions,
+.architecture-path,
+.architecture-path li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.console-message,
+.console-details {
+  padding: 10px;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.console-message > label {
+  margin-top: 8px;
+}
+.console-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.console-details[open] summary {
+  margin-bottom: 8px;
+}
+.console-stack pre {
+  background: var(--canvas);
+  border: 1px solid var(--divider);
+  border-radius: 7px;
+  padding: 12px;
+  overflow: auto;
+  max-height: 24rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.console-metrics {
+  display: grid;
+  gap: 6px;
+  margin-block: 5px;
+}
+.console-metrics > div {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.85fr) minmax(0, 1.15fr);
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.console-metrics dt {
+  color: var(--secondary);
+}
+.console-comparison table {
+  min-width: 0;
+  table-layout: fixed;
+}
+.console-comparison :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.console-error {
+  color: var(--failure);
+}
+.console-outcome {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1px solid var(--divider);
+  border-radius: 5px;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.console-outcome:is([data-outcome='EXACT_HIT'], [data-outcome='SEMANTIC_HIT']) {
+  color: var(--success);
+}
+.console-outcome[data-outcome='MISS'] {
+  color: var(--warning);
+}
+.console-outcome[data-outcome='COALESCED'] {
+  color: var(--teal);
+}
+.console-primary,
+.architecture-path .button {
+  color: var(--blue);
+  border-color: color-mix(in srgb, var(--blue) 55%, var(--divider));
+}
+.console-stack button[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.architecture-path {
+  padding: 12px;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  background: var(--canvas);
+}
+.architecture-arrow {
+  color: var(--secondary);
+}

@@ -1,4 +1,7 @@
-type Endpoint = '/health/live' | '/health/ready' | '/v1/usage?limit=100'
+type Endpoint = '/health/live' | '/health/ready' | '/v1/usage?limit=100' | '/v1/models'
+type Operation =
+  | { path: Endpoint; bearer?: string }
+  | { path: '/v1/chat/completions'; bearer: string; body: string; mode: string }
 
 export class GatewayError extends Error {
   constructor(
@@ -15,26 +18,42 @@ export async function get<T>(
   signal: AbortSignal,
   bearer?: string,
 ): Promise<T> {
+  return gateway({ path, bearer }, signal, async (response) => {
+    if (!response.ok && !(path === '/health/ready' && response.status === 503)) {
+      throw new GatewayError('http', response.status)
+    }
+    return parse(response.status, await response.json())
+  })
+}
+
+export async function gateway<T>(
+  operation: Operation,
+  signal: AbortSignal,
+  read: (response: Response) => Promise<T>,
+): Promise<T> {
+  const { path, bearer } = operation
+  const chat = operation.path === '/v1/chat/completions' ? operation : null
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 5000)
+  const timeout = setTimeout(() => controller.abort(), chat ? 65_000 : 5000)
   const cancel = () => controller.abort()
   signal.addEventListener('abort', cancel, { once: true })
   try {
     signal.throwIfAborted()
     const response = await fetch(path, {
+      ...(chat ? { method: 'POST', body: chat.body } : {}),
       headers: {
         Accept: 'application/json',
         ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}),
+        ...(chat ? { 'Content-Type': 'application/json', 'X-Cache-Mode': chat.mode } : {}),
       },
       credentials: 'omit',
       cache: 'no-store',
       redirect: 'error',
       signal: controller.signal,
     })
-    if (!response.ok && !(path === '/health/ready' && response.status === 503)) {
-      throw new GatewayError('http', response.status)
-    }
-    return parse(response.status, await response.json())
+    const result = await read(response)
+    controller.signal.throwIfAborted()
+    return result
   } catch (error) {
     signal.throwIfAborted()
     if (controller.signal.aborted) throw new GatewayError('timeout')

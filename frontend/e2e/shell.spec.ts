@@ -22,7 +22,6 @@ test('desktop navigation, deep links, theme and fallback', async ({ page }) => {
     const label = await link.getAttribute('aria-label')
     await link.click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(label!)
-    await expect(page.getByText('This tool is not available yet')).toBeVisible()
   }
   await page.reload()
   await expect(page.getByRole('heading', { name: 'API Documentation' })).toBeVisible()
