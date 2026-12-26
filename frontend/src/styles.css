@@ -546,3 +546,175 @@ main {
     background-image: none;
   }
 }
+
+.dashboard-section {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+}
+.dashboard-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dashboard-panel,
+.dashboard-stat {
+  min-width: 0;
+  padding: 16px;
+}
+.dashboard-note {
+  font-size: 13px;
+}
+.dashboard-connect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.dashboard-connect > div {
+  flex: 1 1 320px;
+}
+.dashboard-connect label {
+  font-weight: 600;
+}
+.dashboard-connect input,
+.dashboard-heading select {
+  max-width: 100%;
+  min-height: 40px;
+  padding: 8px;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--canvas);
+}
+.dashboard-stats,
+.dashboard-charts {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+}
+.dashboard-charts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+.dashboard-stat dt {
+  font-size: 13px;
+  color: var(--secondary);
+}
+.dashboard-stat dd {
+  margin-top: 6px;
+  font-size: 19px;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.dashboard-skeleton {
+  min-height: 84px;
+  background: var(--raised);
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-block: 12px;
+  font-size: 12px;
+}
+.chart-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+.chart-plot {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  height: 100px;
+  border-bottom: 1px solid var(--divider);
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0% calc(25% - 1px),
+    var(--divider) calc(25% - 1px) 25%
+  );
+  position: relative;
+}
+.chart-bin {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 2px;
+  padding-inline: 3px;
+}
+.chart-bin > span {
+  flex: 1;
+  max-width: 22px;
+  border-radius: 3px 3px 0 0;
+}
+.chart-bin .chart-gap {
+  height: 4px;
+  opacity: 0.25;
+}
+.chart-bin .chart-zero {
+  min-height: 1px;
+}
+.chart-tooltip {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset: auto 4px calc(100% + 4px);
+  padding: 8px;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--raised);
+  font-size: 12px;
+  pointer-events: none;
+}
+.chart-bin:is(:hover, :focus) .chart-tooltip {
+  display: block;
+}
+.chart-data {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.chart-data summary {
+  min-height: 40px;
+  padding-block: 10px;
+  color: var(--blue);
+  cursor: pointer;
+}
+.chart-data dl > div {
+  padding-block: 6px;
+  border-top: 1px solid var(--divider);
+}
+.chart-data dd {
+  color: var(--secondary);
+}
+.dashboard-table {
+  overflow-x: auto;
+}
+.dashboard-table table {
+  width: 100%;
+  text-align: start;
+  font-size: 13px;
+}
+.dashboard-table :is(th, td) {
+  padding: 10px;
+  text-align: start;
+  border-bottom: 1px solid var(--divider);
+}
+.dashboard-table td:first-child {
+  white-space: nowrap;
+}
+.dashboard-table td:nth-child(3) {
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--secondary);
+  font-size: 12px;
+}

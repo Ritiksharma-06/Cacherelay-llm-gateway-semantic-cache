@@ -1,13 +1,53 @@
-import { ArrowUpRight, ChartSpline } from 'lucide-react'
+﻿import { useIsFetching, useQueryClient } from '@tanstack/react-query'
+import { ArrowUpRight, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { GatewayError } from '../../api/client'
 import { tools } from '../../app/navigation'
-import { Card, Planned } from '../../components/ui'
+import { Button, Planned } from '../../components/ui'
+import { DashboardUsage } from './DashboardUsage'
 import { GatewayHealth } from './GatewayHealth'
 
 export function Overview() {
+  const client = useQueryClient()
+  const predicate = ({
+    queryKey,
+    state,
+  }: {
+    queryKey: readonly unknown[]
+    state: { error: unknown }
+  }) =>
+    queryKey[0] === 'health' ||
+    (queryKey[0] === 'dashboard' &&
+      !(
+        state.error instanceof GatewayError &&
+        (state.error.status === 401 || state.error.status === 403)
+      ))
+  const busy = useIsFetching({ predicate }) > 0
   return (
     <>
+      <div className="page-title">
+        <div>
+          <h1>Overview</h1>
+          <p>Gateway health and tenant activity</p>
+        </div>
+        <div className="refresh">
+          <Button
+            disabled={busy}
+            onClick={() =>
+              void client.refetchQueries({ type: 'active', predicate }, { cancelRefetch: false })
+            }
+          >
+            <RefreshCw
+              className={busy ? 'motion-safe:animate-spin' : ''}
+              size={16}
+              aria-hidden="true"
+            />
+            Refresh
+          </Button>
+        </div>
+      </div>
       <GatewayHealth />
+      <DashboardUsage />
       <section className="tools" aria-labelledby="tools-heading">
         <div className="flex items-center gap-3">
           <h2 id="tools-heading">Console tools</h2>
@@ -28,14 +68,6 @@ export function Overview() {
           ))}
         </div>
       </section>
-      <Card className="metrics flex flex-wrap items-center gap-4">
-        <ChartSpline className="text-muted" size={22} />
-        <div className="flex-1 basis-56">
-          <h3>Operational metrics</h3>
-          <p>Throughput, cache hit rates and latency charts are pending.</p>
-        </div>
-        <Planned>7A.1</Planned>
-      </Card>
     </>
   )
 }

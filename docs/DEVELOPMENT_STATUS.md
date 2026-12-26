@@ -20,11 +20,19 @@ production build, 10 frontend tests, 6 Chrome browser tests and 5 existing
 backend health tests. The development server and built preview both
 reached the live liveness and readiness endpoints. Nine tools remain
 placeholders. No backend or Compose changes and no benchmark reruns.
-Next is [7A.1](FRONTEND_PLAN.md#delivery-gates) for authenticated overview
-data. The optional backend enhancements below remain unstarted.
 Final 7A.0 verification passed using system Node.js v24.22.3 and npm
 11.19.1. See the [frontend status](FRONTEND_STATUS.md) for the Windows
 install workaround and live browser outage and recovery checks.
+
+**Phase 7A.1 live overview complete.** Tenant-admin activity, capped
+accounting metrics and charts use the existing usage API. Health uses
+the public liveness and readiness contracts. Verified 18 frontend tests,
+8 Chrome tests against the live gateway and fixtures, 1 separate Chrome
+closed-port test, 13 backend unit tests and 3 backend integration tests. Lint, formatting, type
+checking and the production build passed. The live fake-provider smoke
+recorded a miss and an exact hit with one upstream call. See the
+[frontend status](FRONTEND_STATUS.md#phase-7a1-live-overview) for source,
+coverage and setup details. Phase 7A.2 is next.
 
 ### Historical Phase 6 review checkpoints
 

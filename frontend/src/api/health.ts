@@ -1,13 +1,9 @@
-import { GatewayError, get } from './client'
+import { GatewayError, get, record } from './client'
 
 type Check = 'up' | 'down'
 export type Readiness = {
   status: 'ready' | 'not_ready'
   checks: { redis: Check; postgres: Check }
-}
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function check(value: unknown): value is Check {
