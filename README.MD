@@ -463,6 +463,37 @@ Stop the stack with `docker compose down` to keep the PostgreSQL volume.
    reviewed weights and release. See [fault experiments](benchmarks/README.md#failure-and-profiling-commands)
    for crash recovery and Redis memory pressure.
 
+## Engineering console (Phase 7A foundation)
+
+Use system Node.js 24.15 or newer in the 24.x line and npm. The optional
+console runs separately from Compose.
+Start the gateway as in [local setup](#local-setup) to see real health checks.
+From the repository root run
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the printed loopback address (normally http://127.0.0.1:5173).
+On Windows use `npm.cmd` if PowerShell blocks npm scripts. No API key is
+needed. Vite proxies only GET health checks from the UI to the local
+gateway. If Compose uses a different host port, set `GATEWAY_PORT` in
+`frontend/.env.local` to match and restart Vite. Keep secrets out of
+frontend configuration. With the gateway stopped, the shell still works
+and reports unavailable health. Other tools are planned.
+
+From `frontend/` run `npm run lint`, `npm run format:check`, `npm test`
+and `npm run build` (includes type checking). Use `npm run preview` for
+local build verification. For browser tests run `npx playwright install chromium`
+once and then `npm run test:e2e`. To use installed Chrome instead, set
+`PLAYWRIGHT_CHANNEL=chrome` in the test environment. Tests use a dedicated
+Vite port (5179) and simulated health responses.
+
+See the [frontend plan](docs/FRONTEND_PLAN.md), [design system](docs/FRONTEND_DESIGN.md)
+and [verification status](docs/FRONTEND_STATUS.md).
+
 ## Limits and next work
 
 This is a local portfolio release candidate. Cache isolation trades away
