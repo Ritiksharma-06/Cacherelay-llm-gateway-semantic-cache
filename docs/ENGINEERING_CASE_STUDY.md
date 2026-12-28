@@ -1,0 +1,47 @@
+# Engineering case study
+
+CacheRelay explores two problems that show up together in LLM systems. A provider can be expensive to call repeatedly for stable answers, and high fan-in can turn one cold cache key into a burst of identical work. Putting a cache in front of the provider also puts authorization, invalidation and wrong-answer risk on the hot path.
+
+## How the design evolved
+
+| Step | Decision and consequence |
+| --- | --- |
+| Establish the gateway boundary | A modular FastAPI application kept failures and dependencies visible in one process. PostgreSQL owns identity, tenant policy and committed usage. Redis owns transient quota and coordination state shared across replicas. |
+| Make reuse explicit | Exact reuse requires tenant policy, opt-in and deterministic generation settings. The fingerprint incorporates ordered messages and options, route/model versions, tenant, key, role, policy and live generations. Per-key reuse trades hit rate for a smaller data-sharing boundary. |
+| Coalesce across replicas | A process-local mutex could protect one worker. A shared Redis lease lets independent workers cooperate, with deadlines and ownership checks limiting failure propagation. A durable work queue would change the synchronous interface and would still need a provider idempotency contract to avoid duplicate external work. |
+| Limit semantic blast radius | The approved, versioned FAQ catalog uses MiniLM, Redis FLAT cosine search and conservative serving guards. FLAT keeps exact nearest-neighbor evaluation simple for a small working set. At larger cardinalities, ANN would trade recall and index resources for query cost. |
+| Add reliability and evidence | Bounded routing, independent circuit breakers, buffered accounting and controlled failure drills exposed the trade-offs between low response latency, durability and upstream ambiguity. |
+
+[Design decisions](MASTER_CONTEX.md#decisions) · [Serving path](../app/gateway/service.py) · [Requirements](Requirements.md)
+
+## The races behind a cache hit
+
+Two workers can both read a miss. The winning lease holder checks again before generation because another worker can publish between that first read and lease acquisition. Followers poll with jitter, wait within their request budget and have limited takeover attempts. Publication uses Lua to check the random owner token and the active Redis and tenant/model generations before storing. The same token protects cleanup from deleting a successor's lease. Disconnect cancellation propagates into work, and lease TTL bounds abandoned ownership after termination. Upstream side effects may outlive cancellation.
+
+A second race occurs at the network boundary. A timeout can mean the command was never sent, or that Redis applied it and the reply was lost. There is also a scheduler race in which an already-ready reply resumes before asyncio delivers cancellation. Phase 7A.6.3 tested four ready-result cases and added a monotonic deadline check after the Redis await, using the same budget already checked before dispatch. Bounded recovery validates a published winner or reads the current lease state. A confirmed live owner with an unpublished result can stall followers until their deadlines. A conclusive absence can allow bounded local bypass. That bypass caps overlap per worker, and two workers can still make independent calls.
+
+The final direct experiment ran 42 bursts across 14 conditions. Three blocked-publication bursts generated six times total. Three paired-send failures produced 297 timeouts, while three owner exits caused 150 disconnects and 150 timeouts. All 48 follow-up requests passed after faults were removed and leases expired. The original unforced 7A.5 burst with 96 deadlines and three busy responses remains unexplained. Phase 8.1 later recorded intermittent failures in both full integration runs. Targeted reruns passed. [Lease implementation](../app/coordination/singleflight.py) · [Deadline and Lua fences](../app/cache/exact.py) · [Fault verification and interrupted runs](PHASE7A6_3_VERIFICATION.md#redis-coordination) · [Latest release checkpoint](DEPLOYMENT_STATUS.md#phase-81-deployment-checkpoint)
+
+## Isolation, invalidation and shared-state loss
+
+The gateway resolves bearer credentials to PostgreSQL identity and current policy before cache lookup. Quota admission debits the tenant and key together. Redis reads and publications check the live server process ID plus tenant and model generations. An admin rotates a generation with server-derived tenant scope. Old entries expire, stale writers cannot publish into the active namespace, and responses validated before rotation can finish.
+
+Cold Redis replacement creates a new cache namespace even when an old snapshot is present. It also resets transient quota and lease state. A replica promotion or live restore needs a durable authority fenced across both Redis primaries. A separate PostgreSQL version check would still leave a race before a Redis write without an atomic cross-store contract. [Key scope](../app/cache/identity.py) · [Invalidation and recovery](Architecture.md#invalidation-and-consistency) · [Operations](Operations.md#redis-recovery)
+
+## Where the latency went
+
+**Accounting saturation.** The pre-hardening warm exact run produced 28,638 HTTP hits, but 18,252 usage bundles dropped as the 1,024-slot queue filled. An instrumented singleton run measured mean queue wait of 15.715 s, checkout of 8.74 ms and commit work of 11.49 ms. Serial writes exceeded the 10 ms offered interval. The writer now drains up to 32 available bundles per transaction without a batching timer. Identity reads keep current policy checks and use a separate read-only gateway pool with statement autocommit. The subsequent hardened campaign reconciled all 178,948 sustained requests with zero loss. The queue remains volatile, as later overflow and abrupt owner exits demonstrated. [Accounting diagnosis](BENCHMARKS.md#why-accounting-saturated) · [Writer code](../app/usage/store.py) · [Identity pool](../app/db/postgres.py)
+
+**Redis checkout and reconnect.** The startup probe originally established one Redis socket per gateway, so the first burst grew the pool on the request path. In three covered startup bursts, median connection setup was 112?157 ms while Redis EVAL p99 stayed within microsecond-scale buckets across the baseline trials. The timeout covers client checkout and command work. Startup now warms up to 16 connections per worker under the existing health deadline. This moves some connection work earlier and consumes idle sockets. Later controlled reconnect and pool contention still raised checkout latency. Server command timings alone cannot account for the full client-side interval. [Pool findings](PHASE7A6_1_RELIABILITY_REPORT.md#findings) ? [Two-process follow-up](PHASE7A6_2_RELIABILITY_REPORT.md#interpretation) ? [Startup code](../app/core/lifespan.py)
+
+**Ingress and the remaining tail.** Four initial TLS requests closed before gateway accounting. Nginx had kept upstream connections idle longer than Uvicorn's five-second keepalive. The proxy now retires them after one second. The closures were absent in the three repeats. The precise socket race was not proven. Final TLS hit p95 still varied from 61 to 299 ms and all three runs dropped scheduled work. Loop lag, pool checkout and Redis timing moved during pressure, but aggregate counters cannot assign a cause to individual stalls. Two direct two-worker trials met the target and one missed. Time-aligned scheduler, TCP, Redis and pool measurements on reserved resources are the next step for live capacity qualification. [Direct and TLS evidence](PHASE7A6_3_VERIFICATION.md#direct-sustained-workload)
+
+## Semantic accuracy versus tail latency
+
+The threshold was selected on a topic-disjoint tuning split and frozen at 0.94. Against 560 held-out decisions it accepted 43 of 192 valid equivalents and none of 368 hard negatives. The 43 accepted results all matched their labels, but the interval around precision is wide. This design biases toward spending another call when the match is uncertain. A lower tuning threshold of 0.90 accepted three hard negatives. Serving also checks scope, catalog, signatures and the live exact response. Semantic replays cannot seed later semantic matches.
+
+Serial CPU embedding p95 was 27.38 ms; the 560-query functional replay was 54.80 ms p95 without HTTP or admission. In the warm mixed gateway workload, real local embeddings reduced fake provider calls by 38–39% while increasing median run p95 from 60 to 131.1 ms versus cache off. Embedding runs before exact-key election for semantic misses, so concurrent equivalent callers can compete for embedding capacity before they coalesce at the generation layer. Reuse can save work and still increase tail latency when the simulated upstream is fast. [Evaluation and guards](SEMANTIC_EVALUATION.md) · [Mixed workload](BENCHMARKS.md#current-mixed-workloads)
+
+## Release boundary
+
+The verified scope is a local fake-only gateway and a locally verified static showcase. Repeatable capacity, upstream qualification, hosted CI on an exact release revision, trusted staging and rollback remain open. The default image excludes the optional encoder while its tested dependencies await qualification. Shared stores have no qualified HA topology. Usage is best effort and separate from a billing ledger. Streaming is deferred. [Deployment evidence](DEPLOYMENT_STATUS.md) · [Release checklist](RELEASE_CHECKLIST.md)

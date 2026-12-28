@@ -15,6 +15,29 @@ and passed local static build and browser verification. The public deployment
 and edge verification are pending. See the
 [Phase 8.2 checkpoint](DEPLOYMENT_STATUS.md#phase-82-public-frontend-deployment-readiness).
 
+## Portfolio documentation checkpoint
+
+The [README](../README.MD), [documentation index](INDEX.md),
+[architecture guide](ARCHITECTURE_GUIDE.md), [case study](ENGINEERING_CASE_STUDY.md)
+and [local guide](LOCAL_DEVELOPMENT.md) cover the current implementation and
+release gates. The [presentation handoff](GITHUB_PRESENTATION.md) includes
+the metadata, visual assets and draft release notes.
+
+- Verified isolated Docker startup, readiness, Alembic schema, model discovery,
+  exact miss and hit, and a new miss after model invalidation. Chrome recorded
+  the connected replay with one and zero committed generation attempts.
+- The public build passed. The public Chrome suite recorded four passes and
+  one connected-only skip. Backend unit tests recorded 261 passes and 173
+  integration deselections. Six benchmark exporter tests passed. The exporter
+  reproduced all 96 historical checkpoints.
+- Cross-checked all 12 sustained trial rows and three healthy TLS bursts.
+  Scanned 911 benchmark files for credential and private-path patterns with
+  zero matches. No benchmark runs were repeated.
+- Verified local Markdown links and rendered six Mermaid diagrams in Chrome.
+  The README preview used GitHub-flavored Markdown locally. Hosted GitHub
+  rendering, the live CI badge, public Pages deployment and hosted capacity
+  remain unverified.
+
 ## Historical Phase 7A.6.3 exit assessment
 
 **Phase 7A.6.3 functional hardening verified locally. Phase 8.1 remains on
@@ -656,7 +679,7 @@ passed 244 tests with the optional real embedding replay skipped.
 - `app/providers` adds Ollama and shared bounded HTTPX handling. OpenAI and
   Ollama tests use controlled HTTP transports. The fake drives deterministic
   faults. `app/core`, `app/db/provision.py`, Compose and the environment
-  example expose the [configuration](../README.MD#configure-routing).
+  example expose the [configuration](LOCAL_DEVELOPMENT.md#configure-routing).
 - `app/gateway`, `app/api`, `app/cache/exact.py`, `app/coordination/singleflight.py`
   and `app/telemetry.py` preserve primary cache identity, exclude fallback
   publication and record sanitized route outcomes. The Redis test used four

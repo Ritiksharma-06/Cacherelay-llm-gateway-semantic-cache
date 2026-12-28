@@ -2,7 +2,7 @@
 
 ## Run locally
 
-Use the ordinary [Compose setup](../README.MD) for the gateway. The
+Use the ordinary [Compose setup](LOCAL_DEVELOPMENT.md#local-setup) for the gateway. The
 `observability` profile adds Prometheus and Grafana. Use recent Docker
 Compose with environment-backed secrets. In PowerShell, generate separate
 temporary secrets for a new stack and retain them in the current shell.
@@ -66,7 +66,7 @@ traffic in the corresponding series. Missing data can mean missing scrapes.
 
 ## Tenant history and pricing
 
-Provision an admin key as in the [cache example](../README.MD#try-exact-caching-and-invalidation).
+Provision an admin key as in the [cache example](LOCAL_DEVELOPMENT.md#try-exact-caching-and-invalidation).
 In Bash, query with the admin key in `key`.
 
 ```sh
