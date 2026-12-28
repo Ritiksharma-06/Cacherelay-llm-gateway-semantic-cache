@@ -40,7 +40,7 @@ export function Overview() {
           </Button>
         </div>
       </div>
-      <GatewayHealth />
+      {import.meta.env.MODE !== 'public' && <GatewayHealth />}
       <DashboardUsage />
       <div className="console-actions">
         <Link className="button" to="/?view=project">

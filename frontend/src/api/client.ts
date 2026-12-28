@@ -43,6 +43,7 @@ export async function gateway<T>(
   signal: AbortSignal,
   read: (response: Response) => Promise<T>,
 ): Promise<T> {
+  if (import.meta.env.MODE === 'public') throw new GatewayError('network')
   const { path, bearer } = operation
   const chat = operation.path === '/v1/chat/completions' ? operation : null
   const controller = new AbortController()

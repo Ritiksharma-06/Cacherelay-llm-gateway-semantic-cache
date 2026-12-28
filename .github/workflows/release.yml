@@ -1,0 +1,68 @@
+name: Publish release images
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing release tag to publish (vMAJOR.MINOR.PATCH)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghcr-release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the matching stable release tag
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          test "$GITHUB_REF" = "refs/tags/$VERSION"
+
+  checks:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: ghcr-release
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Authenticate and initialize builder
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --driver docker-container --use
+      - name: Publish both images with SBOM and provenance
+        run: |
+          for target in gateway frontend; do
+            context=.
+            [[ "$target" != frontend ]] || context=frontend
+            image="ghcr.io/${GITHUB_REPOSITORY,,}-$target"
+            docker buildx build --platform linux/amd64 --push --sbom=true --provenance=mode=max \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
+              --tag "$image:$GITHUB_REF_NAME" --tag "$image:sha-$GITHUB_SHA" \
+              --metadata-file "$RUNNER_TEMP/$target-build.json" "$context"
+            digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/$target-build.json")
+            printf '%s\n' "`$image@$digest`" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - if: always()
+        run: docker logout ghcr.io

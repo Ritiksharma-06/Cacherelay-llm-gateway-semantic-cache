@@ -4,6 +4,16 @@ Reconciled 28 December 2026 · Phase 7A.6.3 evidence
 
 ## Current phase
 
+Phase 8.1 adds release engineering for the public educational frontend and
+the fake-provider reference stack. See [deployment status](DEPLOYMENT_STATUS.md)
+for verified results, [deployment](DEPLOYMENT.md) for operator commands and
+the [release checklist](RELEASE_CHECKLIST.md) for approval gates. Phase 7A.6.3
+capacity and optional encoder distribution findings remain open. Both full
+local integration runs had intermittent coordination failures. The targeted
+reruns passed. Phase 8.2 has not started.
+
+## Historical Phase 7A.6.3 exit assessment
+
 **Phase 7A.6.3 functional hardening verified locally. Phase 8.1 remains on
 hold.** The loopback fake-provider demo is ready. The audit began with a
 clean checkout on `feat/deplloyment-release` at `264e5c4` (merge PR #8).
