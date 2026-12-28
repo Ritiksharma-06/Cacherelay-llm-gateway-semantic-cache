@@ -151,7 +151,7 @@ for results and omissions.
 
 ## Optional real-provider check
 
-Use the [Ollama setup](../README.MD#providers-and-metrics) on a separate
+Use the [Ollama setup](../docs/LOCAL_DEVELOPMENT.md#providers-and-metrics) on a separate
 ordinary stack with a trusted model tag. Provision with `--allow-ollama`.
 Send one example chat to `ollama-chat` with `X-Cache-Mode: off`, check
 `X-Provider`, returned model and usage history. Keep any real measurements
