@@ -1,6 +1,6 @@
 # Requirements — LLM Gateway & Semantic Caching Platform
 
-Design revision 2 | 18 December 2026 | See [Development Status](DEVELOPMENT_STATUS.md) for verified features and limitations.
+Original V1 contract retained. Acceptance status reconciled 28 December 2026 through Phase 7A.6.3. See [Development Status](DEVELOPMENT_STATUS.md) for measurements, verification history and release gates.
 
 ## 1. Functional requirements and acceptance
 
@@ -21,7 +21,7 @@ Design revision 2 | 18 December 2026 | See [Development Status](DEVELOPMENT_STAT
 | FR-13 | Load/failure testing | Repeatable k6 workloads and fault injection, compare identical baselines, record environment, settings, distributions, resource usage and quality. Include two replicas; publish raw results and interpretation. | 6 |
 | FR-14 | Streaming (optional) | SSE chat completion subset; no caching partial/canceled output, no fallback after first emitted byte. Initially bypass semantic and cache streaming; add exact replay with valid chunks only after independent tests. | 7 |
 
-API endpoints (see Architecture.md): chat completions, model list, liveness/readiness, metrics (internal), authenticated invalidation and tenant-admin usage. No management UI required. Responses include gateway request ID and cache outcome header. Cache mode off/exact/semantic defaults off unless trusted policy enables caching; caller can opt out, enable only with permission and cannot loosen server policy.
+The V1 surface covers chat completions, model list, liveness/readiness, internal metrics, tenant-admin invalidation and tenant-admin usage. No management UI is required for V1. Protected calls have a gateway request ID and chat has a cache outcome. An omitted cache mode is always off. Reuse requires explicit caller opt-in and trusted policy approval. See [the API and access contracts](Architecture.md#3-api-contracts).
 
 ### Phase 2 acceptance fixtures
 
@@ -40,7 +40,7 @@ These functional tests do not measure sustained throughput or latency percentile
 |---|---|---|
 | NFR-01 | Correctness & security | Zero tenant leaks, stale-generation reuse and cache-served mandatory hard negatives in automated fixtures; no secrets/raw prompts in logs/traces; payload bounds, least privilege, rate limits and auth checked even on hit. |
 | NFR-02 | Availability & failure isolation | Provider/embedding/cache operations bounded by one request deadline; healthy cache may serve positive hits if provider unavailable, subject to admission/auth; semantic failure bypasses semantic; cache-only bypass requires healthy auth/limiter and a local concurrency cap, unresolved repeated coordination timeouts fail safely with 503; rate-limiter/auth store failure returns 503. Test timeout, crash, Redis unavailable and primary outage. |
-| NFR-03 | Latency | Initial local mock workload goal warm exact-hit p95 <= 30 ms at 100 RPS across two replicas; report p50/p95/p99 and conditions. Separate Redis, embeddings, gateway overhead and provider time. Real-provider latency not controlled; report rather than assert. Revise targets with baseline evidence. |
+| NFR-03 | Latency | Initial local mock workload goal warm exact-hit p95 <= 30 ms at 100 RPS across two replicas; report p50/p95/p99 and conditions. Separate Redis, embeddings, gateway overhead and provider time. Real-provider latency not controlled; report rather than assert. Any future target revision requires an explicit decision supported by baseline evidence. |
 | NFR-04 | Semantic quality | Initial goal precision >= 99% on held-out eligible hits with representative dataset (target >= 1,000 labeled pairs including >= 100 hard negatives; report counts, confidence/sample limits, hard negative false acceptance and recall). Mandatory unacceptable negatives must produce zero served hits. If threshold cannot satisfy this, restrict scope or leave semantic disabled. A finite eval does not guarantee production correctness. |
 | NFR-05 | Concurrency & resources | Bounded upstream/embedding concurrency, request/stream size, cache TTL and memory, finite pools and waiter counts. No unbounded tasks/queues. Two instances share rate decisions and single-flight state. |
 | NFR-06 | Scaling | 1 vs 2 replicas at same trace and resources documented; target sustain 100 RPS for 5 min with <1% unexpected errors under healthy mock workload, predefined limits high enough for workload. Record actual capacity/bottleneck and expected vs unexpected errors. Do not promise linear scaling. |
@@ -66,3 +66,58 @@ Example initial target, not a guarantee: reduce model calls at least 50% on the 
 ## 4. Explicit exclusions
 
 No arbitrary client provider URLs or secrets forwarding, raw private prompt logging, global cross-tenant cache, uncontrolled semantic reuse for changing facts/tools/agent state, generic multi-modal/tool compatibility, payment-grade exact billing, multi-region durability, Kubernetes/Kafka/microservices or UI in v1. Provider prompt-prefix caching is a separate optimization from gateway response caching.
+
+## 5. Current acceptance status
+
+**Met** means verified within the stated scope. **Partially met** identifies
+limited coverage or a subset of the original acceptance criteria. **Unmet**
+marks a verified shortfall or missing implementation. **Not verified** marks
+missing evidence for the stated environment. A local pass establishes only
+the tested conditions.
+
+| ID | Status | Evidence and remaining condition |
+| --- | --- | --- |
+| FR-01 | Met | Typed chat and model discovery, OpenAI SDK, stable errors, payload bounds and rejected unsupported options tested locally. |
+| FR-02 | Met | Fresh PostgreSQL identity and policy, bearer digest verification, role and alias checks, cross-key and cross-tenant isolation, revocation and protected routes verified locally. |
+| FR-03 | Met | Atomic tenant plus key quota via Redis Lua, refill/burst, concurrent admission, 429 and fail-closed outage fixtures. Quota state is transient on restart. |
+| FR-04 | Met | Canonical digest fixtures, actual Redis exact replay and opt-in/authorization tests. Exact hits have no embedding or provider generation. |
+| FR-05 | Met | TTL/expiry, malformed/stale data, tenant and model invalidation, Redis restart and in-flight generation fences tested. Already validated responses may finish. |
+| FR-06 | Met | Healthy direct and local TLS two-worker bursts each showed a single provider dispatch. Crash, paired writes and ambiguous delivery can cause bounded failures or duplicate generation. Cause of the historical intermittent burst remains open. |
+| FR-07 | Met for the approved catalog | Exact-first FAQ path, pinned local MiniLM, FLAT filtering and fresh candidate/response validation. Broader semantic reuse remains unapproved. |
+| FR-08 | Met for the catalog protocol | Topic-disjoint labeled tuning/holdout, hard negatives, selected threshold 0.94, mistakes documented and 560 held-out decisions replayed against Redis. |
+| FR-09 | Partially met | Typed fake/OpenAI/Ollama adapters and controlled transport tests exist. Actual live-provider qualification is unverified. |
+| FR-10 | Met in local fixtures | Bounded attempts, classified delivery errors, capability-matched routing, per-worker breakers and cache isolation from fallbacks. Uncertain dispatch stops retries/failover. |
+| FR-11 | Met with best-effort delivery | Durable committed request and attempt rows, paginated admin query, nullable costs and versioned estimates. Overflow and hard crash can lose queued bundles. |
+| FR-12 | Met locally | Sanitized logs, generated IDs, private metrics, provisioned dashboard and sampled OTLP collection verified. Collector storage and hosted access are unverified. |
+| FR-13 | Met for repeatable testing | Fixed k6 traces, one/two-worker runs, fault campaigns, raw checkpoints and reconciliation exist. Capacity acceptance is tracked separately. |
+| FR-14 | Unmet, deferred | Optional SSE and completed-response replay remain outside the current release. |
+| NFR-01 | Met in tested fixtures | Isolation, stale entry/lease fencing, mandatory negative tests and sensitive-marker checks passed. Hosted security has separate gates. |
+| NFR-02 | Met with limits | Cache/provider failures, Redis and PostgreSQL interruption, cancellation, overdue replies and bounded failures tested. The original 7A.5 burst trigger remains unresolved. |
+| NFR-03 | Unmet | Exact-hit p95 ≤30 ms at 100 RPS. Two of three direct two-worker runs met it (68/27/28 ms). Final TLS p95 was 61/299/191 ms. All p99s and conditions are in development status. |
+| NFR-04 | Partially met | 1,120 labeled pairs total, with 560 held out. Observed holdout precision 43/43 and recall 43/192, with 0/368 hard and 0/112 mandatory false accepts. The approved FAQ gate passes; broader representativeness and a 99% population lower bound remain unverified. |
+| NFR-05 | Met locally | Bounded payload, request/provider and embedding permits, pools, queues and wait counts verified. Additional replicas add shared-store pressure and local permits. |
+| NFR-06 | Unmet | Full 100 RPS for 300 s is not repeatable. Two direct two-worker trials delivered 30,000 each. All final TLS trials had scheduling losses. All latest runs met the <1% issued-request error ceiling. |
+| NFR-07 | Partially met | Unit, integration and E2E plus local checks passed. Hosted evidence for this revision and live adapters remains outstanding. CI needs no paid calls. |
+| NFR-08 | Met within scope | Direct and final TLS warm work reconciled with zero loss. DB recovery and graceful shutdown passed. Tests also documented deliberate overflow and process-loss cases. Billing-grade durability was excluded. |
+| NFR-09 | Partially met | Local startup, migrations, pinned runtime/image definitions, health and telemetry verified. Optional encoder distribution remains blocked and hosted operations remain unverified. |
+
+### Post-V1 console and deployment
+
+| ID | Acceptance criterion | Status |
+| --- | --- | --- |
+| UI-01 | Signed-out education, architecture, engineering deep dive, conceptual timelines, historical benchmarks and examples work with a closed gateway target, without automatic live calls. | Met locally. Production bundle and deep links exercised. |
+| UI-02 | Member chat and session inspector, tenant-admin dashboard and scoped analytics, with explicit credential entry and user-initiated mutations. | Met locally. Recent usage is a bounded sample. Live circuit state, complete telemetry and stage trace lookup are outside the current browser contract. |
+| UI-03 | Responsive layout, focus/keyboard behavior, reduced motion, two themes and automated accessibility scans. | Met in the Chrome/axe test matrix. Comprehensive assistive technology and cross-browser coverage remain unverified. |
+| UI-04 | Historical measurements are field-allowlisted and distinguished from simulations and live data. | Met. The public projection verifies original protocol and content for 96 hardened checkpoints. It does not include the later direct or TLS campaigns. |
+| DEP-01 | Reproduce migrations, health, private metrics, dashboard and restart behavior locally. | Met in Docker and local CI-equivalent checks. |
+| DEP-02 | Verify two gateways behind TLS and a same-origin path allowlist, isolated tenant histories, protected operator routes, private traces and graceful drain. | Met on the loopback fixture. Its capacity gate failed. |
+| DEP-03 | Public educational hosting serves all deep links over trusted HTTPS without exposing live demo credentials or operator endpoints. | Not verified on a hosted target. Local standalone build and closed-target evidence pass. |
+| DEP-04 | Hosted checks for the exact release revision, authorized staging with trusted TLS and private services, repeatable capacity, migration and rollback rehearsal. | Not verified on staging. Local sustained capacity failed. |
+| DEP-05 | Distributable optional encoder dependencies must clear advisory review and full catalog correctness replay. | Unmet for the tested pins. Torch 2.10.0 and Transformers 4.57.6 had recorded advisories. Default gateway image excludes the encoder. |
+
+The illustrative ≥50% reduction was observed on the historical duplicate-heavy
+exact trace (90%). The warm mixed workload saved 38–39% of calls with the FAQ
+path and missed that illustrative value. Compare like workloads and include
+embedding expense and quality limits when discussing savings.
+[Benchmark evidence](BENCHMARKS.md) · [Semantic evidence](SEMANTIC_EVALUATION.md) ·
+[Hardening verification](PHASE7A6_3_VERIFICATION.md)

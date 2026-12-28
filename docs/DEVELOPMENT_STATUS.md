@@ -1,40 +1,96 @@
 # Development Status
 
-Updated: 28 December 2026 | Design revision 3
+Reconciled 28 December 2026 · Phase 7A.6.3 evidence
 
 ## Current phase
 
-**Phase 7A.6 completion assessment — NO-GO for Phase 8.** The loopback
-fake-provider demo is ready. See the [verification report](PHASE7A6_3_VERIFICATION.md)
-and [checkpoint](HARDENING_CHECKPOINT.md).
+**Phase 7A.6.3 functional hardening verified locally. Phase 8.1 remains on
+hold.** The loopback fake-provider demo is ready. The audit began with a
+clean checkout on `feat/deplloyment-release` at `264e5c4` (merge PR #8).
+Its tracked tree matches hardening commit `6736981`. The reports describe
+a disposable verification candidate over `93c1161`. Hosted CI and staging
+for the exact release remain unverified.
+[Verification report](PHASE7A6_3_VERIFICATION.md) · [Historical checkpoint](HARDENING_CHECKPOINT.md)
 
-| Acceptance item | Classification | Evidence |
-|---|---|---|
-| Intermittent 100-client burst failures | Passed with documented limitations | The original unforced Phase 7A.5 failure did not recur. All 42 direct burst assertions, 24 recovery pairs and three HTTPS bursts passed. Injected faults can produce bounded failures or duplicate generation. The original trigger remains unverified. |
-| Warm exact-hit p95 at 100 RPS across two replicas | Failed | Target ≤30 ms. Direct p95 was 68, 27 and 28 ms. Final HTTPS p95 was 61, 299 and 191 ms. |
-| Sustained request delivery | Failed | Target 100 RPS for five minutes with <1% unexpected errors. Two of three direct two-worker trials delivered all 30,000 requests. Final HTTPS delivered 99.534, 96.252 and 98.259 RPS with 1,788 total scheduling drops and one HTTP 503. The issued-request error threshold passed. |
-| Semantic caching correctness | Passed with documented limitations | Local MiniLM and Redis agreed on all 560 held-out decisions. All 43 accepted pairs were correct, with 22.40% recall and zero false accepts among 368 negatives, including 112 mandatory negatives. Approval covers the opt-in FAQ catalog. Broader correctness is not verified. |
-| Semantic caching performance | Passed with documented limitations | Local serial encoder p95 was 27.38 ms and functional replay p95 was 54.80 ms excluding HTTP and admission. Historical mixed-load p95 rose from 68.05 ms with exact caching and coalescing to 131.1 ms with semantic caching. Generation calls fell 38–39% against the no-cache baseline, below the illustrative 50% goal. Sustained semantic capacity and production savings are not verified. |
-| Optional encoder dependency security | Failed | The pinned Torch 2.10.0 and Transformers 4.57.6 have known advisories. Encoder distribution requires patched, compatible pins and a fresh advisory review and quality replay. The default image excludes these dependencies. |
-| Accounting recovery and durability | Passed with documented limitations | All 88,213 final HTTPS requests reconciled with zero lost bundles. PostgreSQL interruption and recovery, graceful drain and bounded queue overflow passed. The overflow test accounted for 12 deliberate drops. Abrupt worker loss can lose events before persistence. Accounting is best effort and carries no exactly-once billing guarantee. |
-| Local hosted-style deployment | Passed | Two Linux gateways behind loopback TLS passed authentication, isolation, private operator routes, OTLP collection and store recovery. Actual hosted staging and hosted CI are not verified. |
-| Public and authenticated frontend | Passed | Production HTTPS plus closed-target and development fixtures covered all 37 distinct Chrome cases, including anonymous access, authenticated workflows and tenant permissions. All 41 Vitest cases passed. |
+| Readiness area | Classification | Evidence and limit |
+| --- | --- | --- |
+| Backend correctness | PASS | Local SDK, auth, tenant/key scoping, admission, cache and routing regressions passed. Live provider endpoints remain unverified. |
+| Distributed coordination reliability | PASS WITH LIMITATIONS | 42 direct assertions, 24 recovery pairs and three HTTPS bursts passed their expected outcomes. The original unforced 7A.5 incident remains unexplained. Injected paired faults and owner exit demonstrate timeouts, disconnects and possible duplicated work. |
+| Performance targets | FAIL | Warm hit p95 ≤30 ms and complete five-minute delivery at 100/s remain nonrepeatable. The issued-request error target of <1% passed in the latest direct and TLS trials. |
+| Semantic cache correctness | PASS WITH LIMITATIONS | MiniLM/Redis agreed on 560 held-out decisions, 43/43 precision, 43/192 recall (22.40%), 0/368 hard-negative accepts including 0/112 mandatory. Scope is the approved FAQ catalog. Sustained semantic capacity and broader correctness are unverified. |
+| Dependency security | FAIL | Recorded Torch 2.10.0 and Transformers 4.57.6 advisories block optional encoder distribution. The stock image excludes both. The historical advisory snapshot and npm audit apply to their tested pins and date. |
+| Accounting limitations | PASS WITH LIMITATIONS | Nominal reconciliation and recovery passed. The deliberate four-slot overflow dropped 12 events. Abrupt worker loss can lose events before persistence. Usage remains best effort. |
+| Frontend completeness | PASS WITH LIMITATIONS | All shipped pages passed local verification for their contracts. Metrics derive from recent tenant records, provider observations and historical evidence. No live breaker feed, trace lookup or enabled production Demo Lab runner. |
+| Public access security | PASS WITH LIMITATIONS | Offline public routes and production-loopback auth, member denial, tenant isolation, approved proxy routes and operator denials passed. Public hosting configuration and hosted access controls remain unverified. |
+| Docker verification | PASS | Local images, migrations, dependency drills, two-worker smoke and disposable TLS with private OTLP passed functional checks. |
+| Deployment readiness | NOT VERIFIED | Actual staging, trusted hosted TLS, release-revision hosted CI and rollout/rollback are unverified. Local sustained-load failure blocks live release. |
+| Documentation consistency | PASS | Current context, requirements, architecture, status and frontend docs use the same scope and gates. Historical source revisions, failed trials and proposed work are labeled. |
 
-**Release blockers.** Repeatable exact-hit latency and five-minute delivery
-remain open. Hosted release also requires staging evidence and CI for the
-exact release revision. The encoder advisories block distribution of the
-optional encoder. Its broader correctness and sustained capacity remain
-unverified, so any hosted encoder scope requires separate qualification.
+### Release decisions and exact next task
 
-**Accepted limitations for the local demo.** Single-flight is best effort
-under injected failures, accounting can lose uncommitted events, and
-semantic reuse is qualified for the offline FAQ catalog only. The original
-intermittent burst trigger remains unknown.
+- **Phase 8.1 CI/CD and release engineering — hold.** Retain the Phase
+  7A.6 exit decision. GitHub Actions definitions and local equivalents exist.
+  Hosted checking of the exact candidate is a later release requirement.
+- **Public educational frontend — conditional go for a static release.**
+  Approve publication separately, then verify trusted HTTPS, deep links and
+  the built assets on the chosen host without exposing private routes or
+  provisioning live credentials. The signed-out experience works offline.
+- **Hosted live backend — hold.** Establish repeatable direct and ingress
+  capacity, exact-revision hosted CI, and real staging with trusted TLS,
+  isolated stores and telemetry, rollback and restart headroom. Qualify
+  live providers and the optional encoder separately if included.
 
-Rechecked saved burst assertions, strict accounting for all six direct
-checkpoints and final HTTPS totals. Compared 154 relevant files against
-the clean verification copy and found no differences. Existing functional
-test evidence remains applicable.
+**Next development task:** reserve resources and capture time-aligned
+scheduler, pool, Redis and TCP data during the existing direct two-worker
+k6 warm exact trace (100/s, 300 seconds, 32 fixed VUs). Preserve successes
+and failures. Require repeatable full delivery, p95 ≤30 ms and <1%
+unexpected errors, with durable reconciliation. Qualify ingress separately
+using the same targets and its stricter zero-error runner. Keep dependency
+qualification separate if encoder distribution is in scope.
+
+### Latest measurements
+
+The direct campaign used Windows, two Uvicorn worker processes for paired
+trials, shared Docker Desktop stores, k6 1.2.3, ten warm anchors and a
+50 ms fake configuration. The TLS campaign used Linux k6 through Nginx
+to two containers, 5% trace sampling and 128 request/provider permits per
+worker. Both used the same warm exact trace at 100/s for 300 seconds with
+32 VUs. Results below follow repetition order within each protocol.
+
+| Protocol | Delivered RPS | Exact-hit p50 / p95 / p99 ms | Scheduled drops | HTTP errors |
+| --- | --- | --- | --- | --- |
+| Direct, one worker | 99.313 / 99.010 / 99.774 | 14/181/383 · 14/258/405 · 13/123/262 | 206 / 297 / 67 | 0 / 0 / 0 |
+| Direct, two workers | 99.208 / 100 / 100 | 15/68/296.49 · 12/27/34 · 12/28/36 | 237 / 0 / 0 | 11 / 0 / 0 |
+| Initial TLS, two workers | 99.481 / 97.426 / 98.879 | 8/41/256.59 · 9/133/729.82 · 10/125/447 | 159 / 780 / 342 | 0 / 2 / 2 |
+| Final TLS, two workers | 99.534 / 96.252 / 98.259 | 10/61/145 · 12/299/817.23 · 12/191/530 | 143 / 1,121 / 524 | 0 / 1 / 0 |
+
+All 179,195 direct and 88,213 final TLS requests reconciled with
+PostgreSQL, with zero timed provider attempts and zero lost bundles.
+Initial TLS had four unaccounted upstream closures. After shortening
+proxy upstream idle reuse, the final set had zero proxy errors and one
+gateway `coordination_busy` 503. The underlying tail cause remains open.
+[Direct CSV](../benchmarks/results/phase7a63/runs.csv) ·
+[Initial TLS](PHASE7A6_3_TLS_INITIAL.jsonl) · [Final TLS](PHASE7A6_3_TLS_FINAL.jsonl)
+
+Healthy direct 7A.6.3 bursts served 100/100 per repetition with one
+generation through startup, restart, warm pool, disconnect and saturation
+conditions. Three HTTPS bursts each served 100/100, one generation and
+100 committed requests. Phase 7A.5 recorded one unforced burst with 96
+deadlines and three busy responses despite one generation. The final
+injected paired-send fault produced 297 HTTP 504s across three bursts.
+Owner death dropped 150 connections and left 150 other callers with
+HTTP 504; three completed attempts were lost before enqueue.
+[Phase 7A.5 incident](PHASE7A5_REVIEW.md) · [Final direct bursts](PHASE7A6_3_BURSTS.jsonl) ·
+[HTTPS bursts](PHASE7A6_3_TLS_BURSTS.jsonl)
+
+The historical warm mixed 100-request, 20 RPS, single-worker trials used a
+50 ms fake and real local embeddings in D. A/C/D made 100/75/61–62
+generation calls per trial, with median run p95 of 60/68.05/131.1 ms.
+D saved 38–39% against A, below the illustrative 50% on that mix. The
+historical duplicate-heavy cold exact trace saved 90% (10 versus 100
+calls). FAQ justifies separate assessment of the local encoder p95
+27.38 ms and functional replay p95 54.80 ms without HTTP/admission.
+[Historical measurements](BENCHMARKS.md) · [Evaluation](SEMANTIC_EVALUATION.md)
 
 ### Phase 7A.6.3 verification summary
 
@@ -125,7 +181,7 @@ No deployment, runtime architecture change or new load campaign.
   temporary copies. The 30 ms and repeatable 100 RPS goals remain open.
   Optional encoder pins have advisories. Requalify before expanding use.
 
-### Earlier milestones
+### Earlier milestones (historical scope)
 
 **READY WITH DOCUMENTED LIMITATIONS** for a local V1 portfolio release.
 Phase 6 hardening and the new measurement campaign are complete.
@@ -141,8 +197,7 @@ and [reproduction guide](../benchmarks/README.md).
 Verified clean npm install, strict type checking, lint, formatting,
 production build, 10 frontend tests, 6 Chrome browser tests and 5 existing
 backend health tests. The development server and built preview both
-reached the live liveness and readiness endpoints. Nine tools remain
-placeholders. No backend or Compose changes and no benchmark reruns.
+reached the live liveness and readiness endpoints. Nine tools were placeholders at foundation and received implementations later. No backend or Compose changes and no benchmark reruns.
 Final 7A.0 verification passed using system Node.js v24.22.3 and npm
 11.19.1. See the [frontend status](FRONTEND_STATUS.md) for the Windows
 install workaround and live browser outage and recovery checks.
@@ -239,7 +294,7 @@ That extension made no backend changes or new benchmark runs.
 
 Starting point on `feat/project-foundation` at `9a786f8` was a tracked README and .gitignore, with AGENTS.md and docs untracked. The Python 3.12.10 environment contained only pip 26.3.1. Both app/ and tests/ were empty. No manifest, routes, migrations, container configuration or workflows existed.
 
-## Completed
+## Historical implementation checklist
 
 - [x] Project goal, positioning and initial requirements defined.
 - [x] Initial architecture defined; revised based on gateway industry references.
@@ -307,12 +362,12 @@ Exit: another developer can clone, run, reproduce and discuss the trade-offs.
 - [ ] Third provider, SSE streaming handling and independently tested completed exact replay.
 - [ ] HNSW comparison if FLAT is measured bottleneck; optional token/budget quota only if justified by accounting guarantees.
 
-## Current blockers / bugs
+## Earlier release notes
 
 OpenAI and Ollama have controlled transport coverage only. Single-flight
 can duplicate work under repeated Redis timeouts. Generalization beyond
 the FAQ catalog is unverified.
-Hosted GitHub Actions has not run. Compose uses loopback ports and local-only
+The historical review had no hosted GitHub Actions result. Compose uses loopback ports and local-only
 database credentials. Redis state loss resets request quotas. Provider concurrency
 is bounded independently per process.
 

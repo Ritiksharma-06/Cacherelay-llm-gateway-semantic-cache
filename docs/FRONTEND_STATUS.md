@@ -1,5 +1,31 @@
 # Frontend status
 
+## Current verification through Phase 7A.6.3
+
+All ten console routes ship. The [access matrix](#public-explorer-and-live-console)
+describes the current offline and authorized views. Phase headings below
+record historical delivery and verification. Current hosted status is
+tracked in [development status](DEVELOPMENT_STATUS.md#current-phase).
+
+- Clean install, historical npm audit with zero findings, TypeScript,
+  ESLint, Prettier, production build, 41 Vitest cases and six exporter
+  cases passed. The exporter pins the original measured protocol and
+  checks checkpoint contents. The 96-run public projection matched.
+- Chrome passed 32 production HTTPS cases. Closed-target and development
+  FAQ fixture checks brought the total to 37 distinct passes. The
+  historical responsive/axe checks exercised ten console routes at six
+  widths in both themes and 64 public/console scans. Cross-browser and
+  comprehensive screen reader coverage remain unverified.
+- Local production ingress allowed explicit health, models, chat and
+  the fixed latest usage query only. Anonymous protected requests,
+  member restrictions, tenant histories and private operator paths were
+  verified. Public pages and conceptual playback worked with a closed
+  gateway. The live Demo Lab remains development-only.
+- Static publishing is conditional on host-specific HTTPS and deep-link
+  validation. Live hosted console release is held with the backend.
+  The local TLS functional checks passed and its sustained-load gate
+  failed. [Verification report](PHASE7A6_3_VERIFICATION.md)
+
 ## Phase 7A.5 release review
 
 27 December 2026 · [Findings and full matrix](PHASE7A5_REVIEW.md).
@@ -414,8 +440,9 @@ rejection, bypass, a coalesced follower, quota rejection and failover.
   and limits. All 35 distinct referenced repository paths resolved.
 - The seven local timelines cover stampedes, semantic eligibility, failover,
   tenant boundaries, invalidation, replication and accounting. The two-worker
-  benchmark used direct harness traffic. Production balancing and redundant
-  stores are future deployment options. Failure injection stays outside the UI.
+  benchmark used direct harness traffic. The later local overlay exercised
+  Nginx balancing across two workers. Hosted balancing and redundant stores
+  remain future deployment work. Failure injection stays outside the UI.
 
 ### Security and benchmark publication
 
@@ -427,8 +454,8 @@ while preserving member capabilities. Reload clears the session. Connecting
 keeps the requested page and public Playground draft without sending chat.
 Only the theme persists. No operator metrics or trace endpoint was added.
 
-The public campaign comes from `benchmarks/results/hardened/`. The existing
-`frontend/scripts/export_benchmarks.py` verifies the protocol and each run,
+The historical public campaign comes from `benchmarks/results/hardened/`. The existing
+`frontend/scripts/export_benchmarks.py` verifies the original protocol and checkpoint contents,
 compares matched trials and exports approved fields to
 `frontend/src/features/benchmarks/hardened.json`. The exporter check matched
 all 96 reconciled checkpoints across seven workloads. Inspected the fields
