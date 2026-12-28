@@ -37,6 +37,17 @@ const journey = [
   ['Analyze the results', 'Compare measured workloads in Benchmark Explorer.', '/benchmarks'],
 ] as const
 
+const publicJourney = [
+  ['Follow a request', 'Step through cache lookups and provider routing.', '/architecture'],
+  [
+    'Explore engineering decisions',
+    'See the trade-offs behind cache identity, quotas, and single-flight.',
+    '/architecture?view=engineering',
+  ],
+  ['Try a simulation', 'Step through concurrent requests sharing one generation.', '/demo'],
+  ['Compare historical results', 'Filter measured workloads in Benchmark Explorer.', '/benchmarks'],
+] as const
+
 const applications = [
   [
     Headphones,
@@ -100,6 +111,7 @@ function Comparison({ relay }: { relay: boolean }) {
 }
 
 export function Introduction() {
+  const publicShowcase = import.meta.env.MODE === 'public'
   return (
     <div className="intro">
       <section className="card intro-hero">
@@ -119,6 +131,12 @@ export function Introduction() {
             <KeyRound size={16} />
             Connect to Gateway
           </Link>
+          <a
+            className="button"
+            href="https://github.com/Ritiksharma-06/Cacherelay-llm-gateway-semantic-cache"
+          >
+            View source on GitHub
+          </a>
         </div>
         <p className="dashboard-note">
           Explore diagrams and historical results offline. Live requests and tenant data require a
@@ -141,7 +159,7 @@ export function Introduction() {
       <section>
         <h2>Get started with CacheRelay</h2>
         <ol className="journey">
-          {journey.map(([title, detail, path], i) => (
+          {(publicShowcase ? publicJourney : journey).map(([title, detail, path], i) => (
             <li key={title}>
               <Link to={path}>
                 <span>{i + 1}</span>
@@ -154,17 +172,27 @@ export function Introduction() {
             </li>
           ))}
         </ol>
-        <p>
-          For live results, connect a tenant admin key to view{' '}
-          <Link className="text-accent underline" to="/cache">
-            Cache Analytics
-          </Link>{' '}
-          and{' '}
-          <Link className="text-accent underline" to="/usage">
-            Usage &amp; Cost
-          </Link>
-          .
-        </p>
+        {publicShowcase ? (
+          <p>
+            The public showcase runs without a gateway. Read the{' '}
+            <Link className="text-accent underline" to="/docs">
+              live console setup guide
+            </Link>{' '}
+            to connect with a gateway you operate.
+          </p>
+        ) : (
+          <p>
+            For live results, connect a tenant admin key to view{' '}
+            <Link className="text-accent underline" to="/cache">
+              Cache Analytics
+            </Link>{' '}
+            and{' '}
+            <Link className="text-accent underline" to="/usage">
+              Usage &amp; Cost
+            </Link>
+            .
+          </p>
+        )}
       </section>
       <section>
         <h2>Where this design fits</h2>

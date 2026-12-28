@@ -10,7 +10,10 @@ for verified results, [deployment](DEPLOYMENT.md) for operator commands and
 the [release checklist](RELEASE_CHECKLIST.md) for approval gates. Phase 7A.6.3
 capacity and optional encoder distribution findings remain open. Both full
 local integration runs had intermittent coordination failures. The targeted
-reruns passed. Phase 8.2 has not started.
+reruns passed. Phase 8.2 prepared the public showcase for Cloudflare Pages
+and passed local static build and browser verification. The public deployment
+and edge verification are pending. See the
+[Phase 8.2 checkpoint](DEPLOYMENT_STATUS.md#phase-82-public-frontend-deployment-readiness).
 
 ## Historical Phase 7A.6.3 exit assessment
 

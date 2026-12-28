@@ -1,7 +1,28 @@
-# Phase 8.1 deployment checkpoint
+# Deployment checkpoints
 
 See [deployment commands](DEPLOYMENT.md) and the
 [release checklist](RELEASE_CHECKLIST.md).
+
+## Phase 8.2 public frontend deployment readiness
+
+Verified from a clean starting tree on `feat/public-frontend-development`
+at `e47416fcfdb2281861f4168f1c09743b11f7172f` with the Phase 8.2 changes
+in the working tree. The public artifact is ready for an authorized Cloudflare
+Pages deployment. Public deployment and edge verification are pending.
+
+| Area | Local evidence |
+| --- | --- |
+| Build | Lockfile install on Node 24.22.3, ESLint, strict TypeScript, 41 unit and component cases, and production builds for public and connected modes. |
+| Format | Default Windows checkout reported 56 existing line-ending differences. Prettier passed with `--end-of-line auto`. |
+| Public browser | Chrome loaded `dist` with the static headers applied by the smoke server. Four cases passed and one connected-only case was skipped. The public route journey, mobile navigation, refresh, history, unknown routes, theme persistence, historical explorer and conceptual simulations passed without gateway requests. |
+| Artifact review | Benchmark exporter passed six tests and reproduced all 96 projected results. The compiled public tree has no source maps or matches for the credential and private endpoint patterns scanned. |
+| Bundle | Vite's main JavaScript entry changed from 332.56 to 313.80 kB raw and from 106.61 to 100.81 kB gzip. A new entry preload adds 0.59 kB raw and 0.35 kB gzip. The full public artifact is 716,423 bytes uncompressed. Architecture and benchmarks load in separate route chunks. |
+| Connected console | Chrome development-server regression suite had 29 passes and nine skips. Mocked cases covered authorization failures, private draft cleanup, disconnect and recovery. Eight cases require live gateway or lab fixtures and one requires the public build. No authorized disposable key was available for this run. |
+
+The Pages launch, custom domain, trusted edge verification and rollback
+remain operator steps. Use the [Pages runbook](DEPLOYMENT.md#publish-the-educational-site-on-cloudflare-pages).
+
+## Phase 8.1 deployment checkpoint
 
 ## Implementation
 
@@ -50,4 +71,3 @@ optional encoder distribution until its dependencies and replay are qualified.
 Use the commands in the runbook to verify an exact candidate. Authorize and
 evaluate the educational site separately. Keep a public live backend release
 on hold pending clean integration evidence, staging and capacity qualification.
-Phase 8.2 has not started.

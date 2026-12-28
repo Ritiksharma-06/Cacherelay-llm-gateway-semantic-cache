@@ -58,3 +58,16 @@ their development versions until an approved version bump.
 4. Use the [deployment runbook](DEPLOYMENT.md) to upload the public artifact
    after authorization. For backend promotion, update both digest references
    and rehearse the authorized staging rollout and rollback first.
+
+## Publish the Phase 8.2 public showcase
+
+- [ ] Confirm the selected revision and the Phase 8.2 verification results.
+  Rebuild with the Pages Node pin and npm lockfile. Verify the historical
+  projection and inspect the compiled artifact before upload.
+- [ ] Confirm anonymous visitors can open the GitHub source link and select
+  the approved Pages production branch or Direct Upload project.
+- [ ] Publish after approval. Record the production URL, deployment ID and
+  source revision. Keep gateway and provider settings out of Pages.
+- [ ] Complete the deployed-site smoke in the [runbook](DEPLOYMENT.md#verify-and-roll-back),
+  including HTTPS, deep links, asset headers, mobile and backend-free access.
+  Record the previous verified production deployment for rollback when available.

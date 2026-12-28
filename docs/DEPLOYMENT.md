@@ -1,7 +1,8 @@
 # Deploy CacheRelay
 
-Phase 8.1 provides a static public site and a single-host, fake-provider
-reference deployment. See [deployment status](DEPLOYMENT_STATUS.md) for the
+Phase 8.2 prepares the static public showcase for Cloudflare Pages. The
+single-host, fake-provider reference deployment serves the live console.
+See [deployment status](DEPLOYMENT_STATUS.md) for the
 verification record and [release checklist](RELEASE_CHECKLIST.md) for the
 approval gates. The hosted example still requires staging qualification.
 
@@ -157,36 +158,102 @@ the disposable tenant setup and browser selectors for the TLS stack.
 
 ## Publish the educational site on Cloudflare Pages
 
-From the approved release checkout with Node 24.22.3, build the public mode.
+The Pages artifact is a root-mounted React Router SPA. Vite copies
+`frontend/public` to the artifact root (`/relay.svg`, `/gateway.svg`,
+`/theme.js`, and the Pages `_headers` config) and puts hashed JavaScript,
+CSS and fonts under `/assets/`. Keep the automatic Pages SPA fallback
+by leaving the top-level `404.html` absent. React Router provides the
+not-found screen for unmatched paths served via the HTTP 200 fallback.
+Keep hashed assets immutable for one year. HTML and unversioned files
+use Pages defaults. Cloudflare negotiates compression for eligible
+responses. [Routing and caching](https://developers.cloudflare.com/pages/configuration/serving-pages/)
+· [Static headers](https://developers.cloudflare.com/pages/configuration/headers/)
+
+### Git integration
+
+1. After approval, open Workers & Pages in the Cloudflare dashboard, choose
+   **Create application**, continue to **Pages**, and choose **Import an
+   existing Git repository**. Connect the CacheRelay GitHub repository.
+2. Choose the approved production branch containing the verified revision.
+   Select **None** for the framework preset and apply these build settings
+   to production and any enabled preview environments.
+
+   | Setting | Value |
+   | --- | --- |
+   | Root directory | `frontend` |
+   | Build system | v3 |
+   | Build command | `npm ci --no-audit --no-fund && npm run build:public` |
+   | Build output directory | `dist` |
+   | Build variable `NODE_VERSION` | `24.22.3` |
+   | Build variable `SKIP_DEPENDENCY_INSTALL` | `1` |
+
+3. Review production and preview branch controls before starting the build.
+   Record the commit, deployment ID and assigned production URL.
+
+The package also supports Node `^22.22.2 || ^24.15.0 || >=26.0.0`.
+Use the verified Node 24.22.3 pin for publishing. The frontend needs no
+runtime configuration or `VITE_*` variables. Keep credentials, private
+gateway URLs, Pages Functions and Workers out of the public project.
+[Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/)
+· [Build image](https://developers.cloudflare.com/pages/configuration/build-image/)
+
+### Manual deployment
+
+From the approved checkout with Node 24.22.3, build and verify the artifact.
 
 ```bash
 cd frontend
 npm ci --no-audit --no-fund
 npm run build:public
 npx playwright install chromium
-CACHERELAY_PUBLIC_TEST=1 npm run test:e2e -- public.spec.ts -g 'public journey'
+CACHERELAY_PUBLIC_TEST=1 npm run test:e2e -- public.spec.ts --workers=1
 ```
 
-After approval, upload `frontend/dist` to a Cloudflare Pages Direct Upload
-project using the dashboard. If using an already authorized Git-integrated
-project, set root directory `frontend`, `NODE_VERSION=24.22.3`,
-`SKIP_DEPENDENCY_INSTALL=1`, build command
-`npm ci --no-audit --no-fund && npm run build:public`, and output directory
-`dist`. Control production branch deployments in the Pages settings.
-Use a root-mounted origin. Publish `dist/_headers` with the build. Pages serves
-SPA deep links when no top-level `404.html` is present. Keep Functions, workers,
-gateway URLs, and secrets out of this site. Use the separate TLS origin if
-users need authenticated live tools.
-[Pages build image](https://developers.cloudflare.com/pages/configuration/build-image/)
-· [Pages routing](https://developers.cloudflare.com/pages/configuration/serving-pages/)
-· [Pages response headers](https://developers.cloudflare.com/pages/configuration/headers/)
+After approval, open a Pages **Direct Upload** project in **Workers & Pages**,
+choose **Create a new deployment**, select production or preview, then upload
+the contents of `frontend/dist` including `_headers` and select **Save and
+Deploy**. A Direct Upload project requires a new project if you later want
+Git integration. [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/)
 
-On the uploaded site, check trusted HTTPS, headers including
-`Content-Security-Policy`, assets, hard refresh of
-`/architecture?view=engineering`, simulations in `/demo`, historical results
-in `/benchmarks`, and the disconnected Playground. Confirm the browser issues
-no gateway requests while navigating the public pages. Roll back a static
-release to the previous verified Pages deployment if needed.
+### Custom domain
+
+In the Pages project, select **Custom domains** → **Set up a custom domain**.
+Follow the DNS instructions and wait for the domain to become active before
+verifying HTTPS. An apex domain requires a Cloudflare zone on the same
+account and Cloudflare nameservers. For a subdomain on external DNS, associate
+it in Pages first, then set the CNAME to the assigned Pages hostname.
+Use `<PUBLIC_SITE_URL>` in release records until the production URL is assigned.
+Once the final origin is chosen, use it for canonical or absolute social
+metadata if those fields are added. [Custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/)
+
+### Hosted gateway connection
+
+Serve the regular build (`npm run build`) from the gateway's trusted HTTPS
+origin using the existing Nginx edge. Open that console and enter a scoped
+gateway key when ready to use live tools. This keeps browser requests same
+origin and allows the Pages site to use its deny-network CSP. An HTTPS page
+cannot fetch a plain HTTP remote gateway. A future separate-origin integration
+would need explicit HTTPS on both origins, a reviewed CSP allowlist and
+narrow gateway CORS rules covering the exact console origin, allowed methods
+and input headers, and exposed response headers. See [host smoke](#start-migrate-and-smoke-test).
+
+### Verify and roll back
+
+1. Open `<PUBLIC_SITE_URL>` in a fresh browser and verify trusted HTTPS,
+   title, description, social metadata, favicon and GitHub link.
+2. Open `/architecture?view=engineering` and refresh. Use back and forward,
+   verify the in-app unknown-route screen, and check mobile navigation and
+   theme persistence.
+3. Run a request lifecycle, open the distributed systems and engineering
+   views, filter historical results in `/benchmarks`, and step through
+   `/demo`. Check the setup guide at `/docs`.
+4. In the Network panel, verify security headers on HTML and immutable caching
+   on a hashed `/assets/` response. Confirm no gateway calls and no credential
+   entry at `/?live=1` or `/playground`. Record the URL, ID, revision and results.
+5. If required, open **Deployments**, find the previous verified production
+   deployment, choose **Rollback to this deployment** from its actions menu,
+   confirm, and repeat the verification. Preview deployments are ineligible.
+   [Pages rollbacks](https://developers.cloudflare.com/pages/configuration/rollbacks/)
 
 ## Operate and roll back
 

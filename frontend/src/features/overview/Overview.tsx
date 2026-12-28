@@ -3,20 +3,34 @@ import { ArrowUpRight, RefreshCw } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Introduction } from './Introduction'
 import { tools } from '../../app/navigation'
-import { useWorkspace } from '../../app/session'
+import { ConnectKey, useWorkspace } from '../../app/session'
 import { Button } from '../../components/ui'
 import { DashboardUsage } from './DashboardUsage'
 import { GatewayHealth } from './GatewayHealth'
 
 export function Overview() {
-  const client = useQueryClient()
   const { session } = useWorkspace()
   const [params] = useSearchParams()
+  if (params.get('view') === 'project' || (!session && params.get('live') !== '1'))
+    return <Introduction />
+  if (import.meta.env.MODE === 'public')
+    return (
+      <>
+        <h1>Overview</h1>
+        <ConnectKey />
+        <Link className="button mt-4" to="/?view=project">
+          Project introduction
+        </Link>
+      </>
+    )
+  return <LiveOverview />
+}
+
+function LiveOverview() {
+  const client = useQueryClient()
   const predicate = ({ queryKey }: { queryKey: readonly unknown[] }) =>
     queryKey[0] === 'health' || queryKey[0] === 'dashboard'
   const busy = useIsFetching({ predicate }) > 0
-  if (params.get('view') === 'project' || (!session && params.get('live') !== '1'))
-    return <Introduction />
   return (
     <>
       <div className="page-title">
@@ -40,7 +54,7 @@ export function Overview() {
           </Button>
         </div>
       </div>
-      {import.meta.env.MODE !== 'public' && <GatewayHealth />}
+      <GatewayHealth />
       <DashboardUsage />
       <div className="console-actions">
         <Link className="button" to="/?view=project">
