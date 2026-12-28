@@ -1,5 +1,18 @@
 # Frontend status
 
+## Phase 8.2 public showcase
+
+The public Overview guides visitors through Architecture Explorer, Engineering
+Deep Dive, Demo Lab and Benchmark Explorer. The same site includes the live
+console setup guide and links to the GitHub source. Gateway routes show
+connection guidance. The connected build serves the live dashboard from the
+gateway's HTTPS origin.
+
+Chrome exercised the public artifact with its CSP, six viewport widths and
+both themes. The early theme script restores the saved preference on refresh.
+The [deployment checkpoint](DEPLOYMENT_STATUS.md#phase-82-public-frontend-deployment-readiness)
+records local validation and the pending Pages deployment.
+
 ## Phase 8.1 public build
 
 `npm run build:public` produces the Cloudflare Pages artifact in `dist` with

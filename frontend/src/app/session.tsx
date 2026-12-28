@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { GatewayError } from '../api/client'
 import { getModels, sendChat, validate, type ChatResponse, type Submission } from '../api/chat'
 import { Button, Card } from '../components/ui'
@@ -206,7 +207,13 @@ export function ConnectKey({ admin = false }: { admin?: boolean }) {
     return (
       <Card className="dashboard-panel">
         <h2 className="mb-3">Gateway disconnected</h2>
-        <p>Open a console served by your CacheRelay instance to use live tools.</p>
+        <p>
+          Open the console served by your CacheRelay instance to use live tools. See the{' '}
+          <Link className="text-accent underline" to="/docs">
+            gateway setup guide
+          </Link>
+          .
+        </p>
       </Card>
     )
   }

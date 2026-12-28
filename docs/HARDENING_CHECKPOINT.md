@@ -5,6 +5,9 @@ instructions and disposable environment below describe that session. See
 [current development status](DEVELOPMENT_STATUS.md#current-phase) for the
 audited checkout and release decision.
 
+The frontend release has its own
+[Phase 8.2 checkpoint](DEPLOYMENT_STATUS.md#phase-82-public-frontend-deployment-readiness).
+
 28 December 2026 · Phase 7A.6.3 · `feat/frontend-dashboard` over
 `93c11618131158c473af8fb6ebd42faff4403d38`. Nothing staged. Preserve the
 pending frontend, startup and test changes. No commit, push or deployment.

@@ -1,7 +1,11 @@
 ﻿import { createRequire } from 'node:module'
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 
-const axeScript = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+const axeScript = readFileSync(
+  createRequire(import.meta.url).resolve('axe-core/axe.min.js'),
+  'utf8',
+)
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } })
 const models = { object: 'list', data: [{ object: 'model', id: 'fake-chat' }] }
 async function connect(page: Page, key: string) {
@@ -82,7 +86,7 @@ test('the public journey never touches the gateway', async ({ page }, info) => {
         const theme = width === 390 ? 'light' : 'dark'
         if ((await page.locator('html').getAttribute('data-theme')) !== theme)
           await page.getByRole('button', { name: 'Switch to ' + theme + ' theme' }).click()
-        await page.addScriptTag({ path: axeScript })
+        await page.evaluate(axeScript)
         const violations = await page.evaluate(async () =>
           (
             await window.axe.run({
@@ -102,6 +106,46 @@ test('the public journey never touches the gateway', async ({ page }, info) => {
     }
   }
   expect(calls).toEqual([])
+})
+
+test('public production headers, navigation, and saved theme', async ({ page }) => {
+  test.skip(process.env.CACHERELAY_PUBLIC_TEST !== '1', 'Build the public artifact first.')
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.setViewportSize({ width: 390, height: 844 })
+  const response = await page.goto('/')
+  expect(response?.headers()['content-security-policy']).toContain("connect-src 'none'")
+  await expect(page.getByRole('link', { name: 'View source on GitHub' })).toHaveAttribute(
+    'href',
+    'https://github.com/Ritiksharma-06/Cacherelay-llm-gateway-semantic-cache',
+  )
+  await page.getByRole('link', { name: 'Connect to Gateway' }).click()
+  await expect(page.getByRole('heading', { name: 'Gateway disconnected' })).toBeVisible()
+  await expect(page.getByLabel('Gateway API key')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Switch to light theme' }).click()
+  await page.getByRole('button', { name: 'Open navigation' }).press('Enter')
+  await page.getByRole('dialog').getByRole('link', { name: 'Architecture Explorer' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page).toHaveTitle('Architecture Explorer · CacheRelay')
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Gateway disconnected' })).toBeVisible()
+  await page.goForward()
+  await expect(page).toHaveTitle('Architecture Explorer · CacheRelay')
+  const missing = await page.goto('/unknown/nested/page')
+  expect(missing?.status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+  await page.getByRole('link', { name: 'Back to overview' }).click()
+  await expect(page).toHaveTitle('Overview · CacheRelay')
+  const entry = await page.locator('script[type=module]').getAttribute('src')
+  const asset = await page.request.get(entry!)
+  expect(asset.headers()['cache-control']).toBe('public, max-age=31536000, immutable')
+  expect(errors).toEqual([])
 })
 
 test('the map stays fitted on first load near the scrollbar threshold', async ({ page }) => {
@@ -180,6 +224,7 @@ test('local lifecycle playback, branching, viewport controls and reduced motion'
 test('invalid and revoked keys clear private drafts and never submit on reconnect', async ({
   page,
 }) => {
+  test.skip(process.env.CACHERELAY_PUBLIC_TEST === '1', 'Requires the connected console build.')
   let status = 401
   let submitted = 0
   await page.route('**/v1/models', (route) => route.fulfill({ status, json: models }))
