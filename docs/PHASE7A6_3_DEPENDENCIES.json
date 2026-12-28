@@ -1,0 +1,699 @@
+{
+ "utc": "2026-12-28T03:17:24.058972+00:00",
+ "packages": [
+  {
+   "name": "alembic",
+   "version": "1.20.1",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "annotated-doc",
+   "version": "0.0.7",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "annotated-types",
+   "version": "0.8.0",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "anyio",
+   "version": "4.16.0",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "ast-serialize",
+   "version": "0.13.1",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "asyncpg",
+   "version": "0.32.0",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "build",
+   "version": "1.6.1",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "certifi",
+   "version": "2026.11.20",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "charset-normalizer",
+   "version": "3.5.3",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements-semantic.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "click",
+   "version": "8.5.1",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "colorama",
+   "version": "0.4.6",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "coverage",
+   "version": "7.18.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "distro",
+   "version": "1.9.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "fastapi",
+   "version": "0.168.3",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "filelock",
+   "version": "4.6.2",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "fsspec",
+   "version": "2026.9.0",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "googleapis-common-protos",
+   "version": "1.76.0",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "greenlet",
+   "version": "3.5.6",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "h11",
+   "version": "0.16.0",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "httpcore",
+   "version": "1.0.9",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "httpx",
+   "version": "0.29.0",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "huggingface-hub",
+   "version": "0.36.2",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "idna",
+   "version": "3.22",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "iniconfig",
+   "version": "2.3.1",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "jinja2",
+   "version": "3.1.6",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "jiter",
+   "version": "0.21.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "librt",
+   "version": "0.17.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "mako",
+   "version": "1.4.3",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "markupsafe",
+   "version": "3.0.4",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "mpmath",
+   "version": "1.3.0",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "mypy",
+   "version": "2.5.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "mypy-extensions",
+   "version": "1.2.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "networkx",
+   "version": "3.7",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "numpy",
+   "version": "2.5.5",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "openai",
+   "version": "2.54.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "opentelemetry-api",
+   "version": "1.46.2",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "opentelemetry-exporter-http-transport",
+   "version": "0.67b2",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "opentelemetry-exporter-otlp-common",
+   "version": "0.67b2",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "opentelemetry-exporter-otlp-proto-common",
+   "version": "1.46.2",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "opentelemetry-exporter-otlp-proto-http",
+   "version": "1.46.2",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "opentelemetry-proto",
+   "version": "1.46.2",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "opentelemetry-sdk",
+   "version": "1.46.2",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "opentelemetry-semantic-conventions",
+   "version": "0.67b2",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "packaging",
+   "version": "26.4",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pathspec",
+   "version": "1.1.1",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pip",
+   "version": "26.3.1",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pip-tools",
+   "version": "7.7.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pluggy",
+   "version": "1.7.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "prometheus-client",
+   "version": "0.27.0",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "protobuf",
+   "version": "7.37.1",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pydantic",
+   "version": "2.14.4",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pydantic-core",
+   "version": "2.50.5",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pydantic-settings",
+   "version": "2.16.4",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pygments",
+   "version": "2.21.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pyproject-hooks",
+   "version": "1.3.3",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pytest",
+   "version": "9.2.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pytest-asyncio",
+   "version": "1.5.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pytest-cov",
+   "version": "7.1.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "python-dotenv",
+   "version": "1.2.4",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "pyyaml",
+   "version": "6.0.5",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "redis",
+   "version": "8.2.1",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "regex",
+   "version": "2026.12.10",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "requests",
+   "version": "2.34.2",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements-semantic.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "ruff",
+   "version": "0.17.8",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "safetensors",
+   "version": "0.8.0",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "setuptools",
+   "version": "84.2.1",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "sniffio",
+   "version": "1.3.1",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "sqlalchemy",
+   "version": "2.1.10",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "starlette",
+   "version": "1.10.0",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "sympy",
+   "version": "1.14.0",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "tokenizers",
+   "version": "0.22.2",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "torch",
+   "version": "2.10.0",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": [
+    "PYSEC-2026-139",
+    "GHSA-rrmf-rvhw-rf47"
+   ]
+  },
+  {
+   "name": "tqdm",
+   "version": "4.70.2",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements-semantic.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "transformers",
+   "version": "4.57.6",
+   "locks": [
+    "requirements-semantic.lock"
+   ],
+   "active": [
+    "PYSEC-2025-217",
+    "GHSA-69w3-r845-3855",
+    "GHSA-29pf-2h5f-8g72",
+    "PYSEC-2026-2290",
+    "PYSEC-2026-2288",
+    "PYSEC-2026-2289",
+    "GHSA-fgcw-684q-jj6r",
+    "GHSA-x9r9-c232-4q39",
+    "GHSA-xrqw-3rrv-vx5w",
+    "PYSEC-2026-3929",
+    "PYSEC-2026-4174",
+    "GHSA-p9cj-vqc4-6qf6"
+   ]
+  },
+  {
+   "name": "typing-extensions",
+   "version": "4.16.0",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "typing-inspection",
+   "version": "0.4.5",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "urllib3",
+   "version": "2.8.1",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements-semantic.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "uvicorn",
+   "version": "0.58.0",
+   "locks": [
+    "requirements-dev.lock",
+    "requirements.lock"
+   ],
+   "active": []
+  },
+  {
+   "name": "wheel",
+   "version": "0.48.0",
+   "locks": [
+    "requirements-dev.lock"
+   ],
+   "active": []
+  }
+ ]
+}

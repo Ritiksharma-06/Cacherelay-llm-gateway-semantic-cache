@@ -463,7 +463,66 @@ Stop the stack with `docker compose down` to keep the PostgreSQL volume.
    reviewed weights and release. See [fault experiments](benchmarks/README.md#failure-and-profiling-commands)
    for crash recovery and Redis memory pressure.
 
+## Engineering console (Phase 7A foundation)
+
+Use system Node.js 24.15 or newer in the 24.x line and npm. The optional
+console runs separately from Compose. You can explore the project without
+Docker, an API key or a running gateway.
+From the repository root run
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the printed loopback address (normally http://127.0.0.1:5173).
+On Windows use `npm.cmd` if PowerShell blocks npm scripts.
+
+1. Choose **Explore Architecture**. Play **Exact cache miss**, then
+   **Exact cache hit**. Select Redis to see the decision and source files.
+2. In **Distributed systems**, advance the single-flight timeline. See
+   why healthy followers can share a result and what happens if a lease expires.
+3. In **Benchmark Explorer**, choose **Single-flight bursts**. Compare
+   the recorded provider calls for variants A and C at matching worker counts.
+
+For live requests, follow [local setup](#local-setup) and open **API
+Documentation** for development key instructions. **Connect to Gateway**
+opens the health checks and tenant dashboard. A member can connect in
+**API Playground**. The default member key has caching disabled. For an
+exact-cache demo, provision a fresh tenant from the repository root.
+
+```powershell
+$demoKey = docker compose exec -T gateway python -m app.db.provision --name console-demo --exact-ttl-seconds 600
+```
+
+Enter the key privately and choose **Exact miss and repeat**. Compare
+`MISS` and `EXACT_HIT` in **Request Inspector**. Add `--admin` when
+provisioning a separate disposable tenant for server accounting. Each
+provisioning creates a new tenant, so run the demonstration with that
+admin key to inspect its own server records.
+
+Vite proxies health, model discovery, chat and the latest tenant usage
+page to the loopback gateway. If Compose uses a different host port, set
+`GATEWAY_PORT` in `frontend/.env.local` and restart Vite. Keep secrets out of
+frontend configuration. [Access rules and verification](docs/FRONTEND_STATUS.md#public-explorer-and-live-console)
+cover local demos, benchmark provenance and limits.
+
+From `frontend/` run `npm run lint`, `npm run format:check`, `npm test`
+and `npm run build` (includes type checking). Use `npm run preview` for
+local build verification. For browser tests run `npx playwright install chromium`
+once and then `npm run test:e2e`. To use installed Chrome instead, set
+`PLAYWRIGHT_CHANNEL=chrome` in the test environment. Tests use a dedicated
+Vite port (5179). The public and fixture tests work without a backend.
+Live suites require disposable keys and an isolated fake-provider gateway.
+
+See the [frontend plan](docs/FRONTEND_PLAN.md), [design system](docs/FRONTEND_DESIGN.md)
+and [verification status](docs/FRONTEND_STATUS.md).
+
 ## Limits and next work
+
+See the [Phase 7A.5 review](docs/PHASE7A5_REVIEW.md) for the release
+decision, verification results and optional encoder dependency advisories.
 
 This is a local portfolio release candidate. Cache isolation trades away
 cross-key reuse. Losing Redis resets quota state. One shared Redis and one

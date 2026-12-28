@@ -207,6 +207,9 @@ async def test_late_optional_result_is_discarded(
     now = perf_counter()
     monkeypatch.setattr("time.perf_counter", lambda: now)
     monkeypatch.setattr("app.cache.semantic.perf_counter", lambda: now)
+    # The next exact command starts after the optional stage advanced the
+    # clock. Its start and remaining budget must use the same instant.
+    monkeypatch.setattr("app.cache.exact.perf_counter", lambda: now)
     target = demo.model if stage == "embed" else demo.semantic
     original = getattr(target, stage)
 

@@ -41,7 +41,7 @@ class Resources:
             await connection.execute(IDENTITY_QUERY.limit(0))
             return True
 
-    async def checks(self) -> dict[str, str]:
+    async def checks(self, *, redis_probes: int = 1) -> dict[str, str]:
         deadline = asyncio.get_running_loop().time() + self.health_timeout
 
         async def probe(check: Callable[[], Awaitable[object]]) -> str:
@@ -52,8 +52,12 @@ class Resources:
                 # Pool and driver errors can include credentials. Cancellation propagates.
                 return "down"
 
-        redis, postgres = await asyncio.gather(probe(self.redis.ping), probe(self._postgres_ok))
-        return {"redis": redis, "postgres": postgres}
+        async with asyncio.TaskGroup() as group:
+            count = min(16, max(1, redis_probes))
+            redis = [group.create_task(probe(self.redis.ping)) for _ in range(count)]
+            postgres = group.create_task(probe(self._postgres_ok))
+        ready = all(task.result() == "up" for task in redis)
+        return {"redis": "up" if ready else "down", "postgres": postgres.result()}
 
 
 @asynccontextmanager
@@ -75,7 +79,12 @@ async def open_resources(
             async_sessionmaker(engine, expire_on_commit=False),
             settings.health_check_timeout_seconds,
         )
-        failed = [name for name, state in (await resources.checks()).items() if state != "up"]
+        # A cold pool can spend the entire cache command budget connecting.
+        # Warm gateway sockets concurrently under the original startup deadline.
+        # Keep readiness and non-serving clients at one PING.
+        probes = min(settings.redis_max_connections, settings.max_inflight_requests)
+        checks = await resources.checks(redis_probes=probes if identity_only else 1)
+        failed = [name for name, state in checks.items() if state != "up"]
         if failed:
             raise RuntimeError("Unavailable at startup: " + ", ".join(failed))
         yield resources

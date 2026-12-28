@@ -4,6 +4,7 @@ import asyncio
 import random
 import re
 from secrets import token_hex
+from time import perf_counter
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -200,9 +201,14 @@ class ExactCache:
     async def _command(self, deadline: float, operation: str, *args: EncodableT) -> object:
         with span("cache." + operation), self.metrics.cache_duration.labels(operation).time():
             try:
-                async with asyncio.timeout(min(self.timeout, remaining(deadline))):
+                end = min(deadline, perf_counter() + self.timeout)
+                async with asyncio.timeout(remaining(end)):
                     # redis-py 8.2.1 leaves the raw command dispatcher untyped.
-                    return await self.redis.execute_command(*args)  # type: ignore[no-untyped-call]
+                    reply = await self.redis.execute_command(*args)  # type: ignore[no-untyped-call]
+                    # A ready reply can beat the timer callback after a loop stall.
+                    # A late write is still ambiguous and must not be replayed.
+                    remaining(end)
+                    return reply
             except (TimeoutError, RedisError, OSError) as exc:
                 self.metrics.cache_errors.labels(operation).inc()
                 if operation in {"snapshot", "lookup", "acquire"} and isinstance(

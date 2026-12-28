@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 520 210" fill="none">
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#6097e5" opacity=".38"/></pattern>
+    <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".4" stop-color="white"/></linearGradient>
+    <mask id="field"><rect width="520" height="210" fill="url(#fade)"/></mask>
+    <linearGradient id="edge"><stop stop-color="#2961b9"/><stop offset=".5" stop-color="#4e99ff"/><stop offset=".52" stop-color="#204889"/><stop offset="1" stop-color="#112e68"/></linearGradient>
+    <linearGradient id="lid" x2=".85" y2="1"><stop stop-color="#397fee"/><stop offset="1" stop-color="#122e70"/></linearGradient>
+    <g id="layer" stroke="#70b5ff" stroke-linejoin="round">
+      <path fill="url(#edge)" d="M-75 0v12q0 3 5 6l64 33q6 3 12 0l64-33q5-3 5-6V0z"/>
+      <path fill="url(#lid)" d="M-70-6l64-33q6-3 12 0L70-6q10 6 0 12L6 39q-6 3-12 0L-70 6q-10-6 0-12z"/>
+      <path d="M-61 0L0-32 61 0 0 32z" stroke-opacity=".45"/>
+      <path d="M50 21l13-7" stroke="#7de3ff" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+    <g id="node"><circle r="7" fill="#368aff" opacity=".22"/><circle r="3" stroke="#76dfff" fill="#297bee"/></g>
+  </defs>
+  <g mask="url(#field)">
+    <rect width="520" height="210" fill="url(#dots)"/>
+    <g stroke="#488deb" stroke-opacity=".65">
+      <path d="M0 86h123l75 42h105l110-63h67l52-30M16 177h110l96-55M100 0l97 56h92l78-45h64M393 211l-78-45 121-69h84M515 179h-70l-83-48M0 57h141l114 65M178 210l87-50"/>
+      <path d="M121 204l85-49h90M220 0l52 30h61l58-34M349 147l108 63M355 168l125-72M385 117h95l40 23" opacity=".5"/>
+    </g>
+    <use xlink:href="#node" x="123" y="86"/><use xlink:href="#node" x="126" y="177"/>
+    <use xlink:href="#node" x="413" y="65"/><use xlink:href="#node" x="445" y="179"/>
+    <use xlink:href="#node" x="197" y="56"/><use xlink:href="#node" x="480" y="117"/>
+    <g transform="translate(288 98)">
+      <use xlink:href="#layer" y="34"/><use xlink:href="#layer"/><use xlink:href="#layer" y="-34"/>
+      <path d="M-26-35L0-49l26 14L0-21z" fill="#a1dcff"/>
+      <path d="M-16-25l16 8 16-8" stroke="#a1dcff" stroke-width="3" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>

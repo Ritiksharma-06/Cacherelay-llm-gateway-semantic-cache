@@ -3,6 +3,7 @@
 import asyncio
 import struct
 from dataclasses import replace
+from time import perf_counter
 from uuid import uuid4
 
 import pytest
@@ -14,9 +15,12 @@ from redis.commands.search.index_definition import IndexDefinition, IndexType
 from redis.commands.search.query import Query
 from sqlalchemy import text
 
+from app.cache.exact import CoordinationTimeout, ExactCache
+from app.cache.identity import epoch_keys
 from app.core.config import Settings
 from app.core.lifespan import open_resources
 from app.main import create_app
+from app.telemetry import Metrics
 
 pytestmark = pytest.mark.integration
 
@@ -86,6 +90,32 @@ async def test_pool_timeout_and_recovery(settings: Settings) -> None:
             async with asyncio.timeout(2):
                 assert await probe.checks() == {"redis": "up", "postgres": "down"}
         assert await resources.checks() == {"redis": "up", "postgres": "up"}
+
+
+@pytest.mark.asyncio
+async def test_warm_pool_checkout_still_consumes_cache_budget(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = settings.model_copy(update={"redis_max_connections": 2})
+    async with open_resources(config, identity_only=True) as resources:
+        redis = resources.redis
+        cache = ExactCache(redis, config, Metrics())
+        tenant = uuid4()
+
+        def unexpected_connect() -> None:
+            pytest.fail("first burst needed another connection")
+
+        monkeypatch.setattr(redis.connection_pool, "make_connection", unexpected_connect)
+        async with asyncio.timeout(2), redis.client(), redis.client():
+            with pytest.raises(CoordinationTimeout) as error:
+                await cache.snapshot(tenant, "fake-chat", perf_counter() + 5)
+            assert error.value.operation == "snapshot"
+        # After a cancelled checkout both the pool and read permit must be reusable.
+        async with asyncio.timeout(2), redis.client():
+            try:
+                await cache.snapshot(tenant, "fake-chat", perf_counter() + 5)
+            finally:
+                await redis.delete(*epoch_keys(tenant, "fake-chat"))
 
 
 @pytest.mark.asyncio
