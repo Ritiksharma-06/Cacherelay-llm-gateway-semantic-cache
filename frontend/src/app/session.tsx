@@ -202,6 +202,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
 export function ConnectKey({ admin = false }: { admin?: boolean }) {
   const { connect, rejected } = useWorkspace()
+  if (import.meta.env.MODE === 'public') {
+    return (
+      <Card className="dashboard-panel">
+        <h2 className="mb-3">Gateway disconnected</h2>
+        <p>Open a console served by your CacheRelay instance to use live tools.</p>
+      </Card>
+    )
+  }
   return (
     <Card className="dashboard-panel">
       <h2 className="mb-3">Connect to Gateway</h2>

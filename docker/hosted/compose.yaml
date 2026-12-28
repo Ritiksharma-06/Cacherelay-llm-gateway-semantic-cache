@@ -1,0 +1,166 @@
+x-app: &app
+  image: ${GATEWAY_IMAGE:-cacherelay-gateway:local}
+  build:
+    context: ../..
+  environment: &app-env
+    DATABASE_URL: postgresql+asyncpg://cacherelay:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@postgres:5432/cacherelay
+    REDIS_URL: redis://redis:6379/0
+    FORWARDED_ALLOW_IPS: ""
+  networks: [data]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  read_only: true
+  mem_limit: 512m
+  cpus: 1.0
+  pids_limit: 128
+
+x-replica: &replica
+  <<: *app
+  environment:
+    <<: *app-env
+    METRICS_TOKEN: ${METRICS_TOKEN:?Set METRICS_TOKEN}
+  networks: [ingress, data]
+  restart: unless-stopped
+  stop_grace_period: 20s
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sh:/docker-entrypoint-initdb.d/cacherelay.sh:ro
+    networks: [data]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "cacherelay"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  redis:
+    image: redis:8@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction", "--save", "", "--appendonly", "no"]
+    tmpfs: [/data]
+    mem_limit: 384m
+    networks: [data]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG && redis-cli -e FT._LIST >/dev/null"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gateway:
+    <<: *replica
+
+  peer:
+    <<: *replica
+
+  edge:
+    image: ${FRONTEND_IMAGE:-cacherelay-frontend:local}
+    build:
+      context: ../../frontend
+    ports:
+      - "${EDGE_BIND:-127.0.0.1}:${HTTPS_PORT:-38443}:443"
+    volumes:
+      - type: bind
+        source: ${TLS_DIR:?Set TLS_DIR}
+        target: /tls
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [public, ingress]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 128
+    restart: unless-stopped
+    stop_grace_period: 40s
+    depends_on:
+      gateway:
+        condition: service_healthy
+      peer:
+        condition: service_healthy
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=7d", "--storage.tsdb.retention.size=512MB"]
+    secrets: [metrics_token]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus:/prometheus
+    networks: [data, telemetry]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.2.1@sha256:35c41e0fd0295f5d0ee5db7e780cf33506abfaf47686196f825364889dee878b
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    secrets: [grafana_password]
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    networks: [telemetry, operator]
+    restart: unless-stopped
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+networks:
+  public:
+  operator:
+  ingress:
+    internal: true
+  data:
+    internal: true
+  telemetry:
+    internal: true
+
+secrets:
+  metrics_token:
+    environment: METRICS_TOKEN
+  grafana_password:
+    environment: GRAFANA_PASSWORD
+
+volumes:
+  pgdata:
+  prometheus:
+  grafana:

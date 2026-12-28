@@ -53,6 +53,10 @@ test('the public journey never touches the gateway', async ({ page }, info) => {
       await expect(page.getByRole('table', { name: 'Benchmark comparison' })).toBeVisible()
     }
     if (name === 'playground') {
+      if (process.env.CACHERELAY_PUBLIC_TEST === '1') {
+        await expect(page.getByText('Gateway disconnected')).toBeVisible()
+        await expect(page.getByLabel('Gateway API key')).toHaveCount(0)
+      }
       await page.getByLabel('Prompt').fill('Example in the public editor')
       await expect(page.getByRole('button', { name: 'Send request' })).toBeDisabled()
       await page.getByText('cURL (Bash)', { exact: true }).click()

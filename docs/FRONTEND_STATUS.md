@@ -1,5 +1,20 @@
 # Frontend status
 
+## Phase 8.1 public build
+
+`npm run build:public` produces the Cloudflare Pages artifact in `dist` with
+gateway fetches and credential entry disabled. Its Pages response headers
+also block outbound browser connections. Architecture Explorer, conceptual
+simulations, Engineering Deep Dive and the historical benchmark explorer
+remain available. The regular container build retains the same-origin live
+console.
+
+In a clean Node 24.22.3 install, ESLint, strict TypeScript, 41 Vitest cases,
+both production builds and the Chrome public journey passed. Prettier passed
+on a checkout-equivalent LF copy. Chrome verified deep links and refresh,
+public content, disconnected Playground and no gateway requests. The
+Cloudflare deployment itself is pending. See [deployment](DEPLOYMENT.md).
+
 ## Current verification through Phase 7A.6.3
 
 All ten console routes ship. The [access matrix](#public-explorer-and-live-console)

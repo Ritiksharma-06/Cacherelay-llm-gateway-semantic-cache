@@ -46,6 +46,15 @@ k6, Prometheus, Grafana and OpenTelemetry workflows.
 
 ## Measured performance
 
+Latest Phase 7A.6.3 results at 100 offered requests/s for five minutes
+showed direct two-worker exact-hit p95/p99 of 68/296.49, 27/34 and
+28/36 ms. Two direct trials delivered every scheduled request. The final
+local two-worker HTTPS trials measured 61/145, 299/817.23 and 191/530 ms
+and missed full delivery in all three trials. These were warm exact,
+fake-only tests. See [current measurements and release gates](docs/DEVELOPMENT_STATUS.md#latest-measurements).
+
+### Historical Phase 6 measurements
+
 In three single-replica runs of a warm, fixed 100-request mix at 20 RPS,
 the fake provider received 100 calls without caching, 75 with exact caching
 and single-flight, and 61-62 with the approved FAQ pipeline. Median
@@ -66,7 +75,7 @@ These measurements support a local V1 demo with documented limits.
 They do not establish a production latency or throughput guarantee.
 
 See the [benchmark report](docs/BENCHMARKS.md), [k6 commands](benchmarks/README.md),
-[current results](benchmarks/results/hardened/), [original campaign](benchmarks/results/v1/)
+[historical hardened results](benchmarks/results/hardened/), [original campaign](benchmarks/results/v1/)
 and [quality evaluation](docs/SEMANTIC_EVALUATION.md).
 These are local mock measurements. No vendor cost or production throughput
 is implied.
@@ -521,8 +530,12 @@ and [verification status](docs/FRONTEND_STATUS.md).
 
 ## Limits and next work
 
-See the [Phase 7A.5 review](docs/PHASE7A5_REVIEW.md) for the release
-decision, verification results and optional encoder dependency advisories.
+Phase 7A.6.3 verified the local functional and HTTPS demo. Phase 8.1
+remains on hold pending repeatable capacity. A static educational release
+requires separate publication approval and hosting checks. A live backend
+also needs exact-revision hosted CI and real staging evidence. The optional
+encoder remains blocked for distribution by advisories in its tested pins.
+[Current readiness](docs/DEVELOPMENT_STATUS.md#current-phase)
 
 This is a local portfolio release candidate. Cache isolation trades away
 cross-key reuse. Losing Redis resets quota state. One shared Redis and one
