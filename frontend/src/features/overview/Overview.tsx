@@ -1,28 +1,22 @@
 ﻿import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { ArrowUpRight, RefreshCw } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { GatewayError } from '../../api/client'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Introduction } from './Introduction'
 import { tools } from '../../app/navigation'
+import { useWorkspace } from '../../app/session'
 import { Button } from '../../components/ui'
 import { DashboardUsage } from './DashboardUsage'
 import { GatewayHealth } from './GatewayHealth'
 
 export function Overview() {
   const client = useQueryClient()
-  const predicate = ({
-    queryKey,
-    state,
-  }: {
-    queryKey: readonly unknown[]
-    state: { error: unknown }
-  }) =>
-    queryKey[0] === 'health' ||
-    (queryKey[0] === 'dashboard' &&
-      !(
-        state.error instanceof GatewayError &&
-        (state.error.status === 401 || state.error.status === 403)
-      ))
+  const { session } = useWorkspace()
+  const [params] = useSearchParams()
+  const predicate = ({ queryKey }: { queryKey: readonly unknown[] }) =>
+    queryKey[0] === 'health' || queryKey[0] === 'dashboard'
   const busy = useIsFetching({ predicate }) > 0
+  if (params.get('view') === 'project' || (!session && params.get('live') !== '1'))
+    return <Introduction />
   return (
     <>
       <div className="page-title">
@@ -48,6 +42,17 @@ export function Overview() {
       </div>
       <GatewayHealth />
       <DashboardUsage />
+      <div className="console-actions">
+        <Link className="button" to="/?view=project">
+          Project introduction
+        </Link>
+        <Link className="button" to="/docs">
+          Local setup and development keys
+        </Link>
+        <Link className="button" to="/architecture">
+          Explore Architecture
+        </Link>
+      </div>
       <section className="tools" aria-labelledby="tools-heading">
         <div className="flex items-center gap-3">
           <h2 id="tools-heading">Console tools</h2>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getModels } from '../../api/chat'
-import { GatewayError } from '../../api/client'
+import { accountingAccessMessage, authorizationStatus } from '../../api/client'
 import { getUsage } from '../../api/usage'
 import { ConnectKey, useWorkspace, type Session } from '../../app/session'
 import { Button, Card } from '../../components/ui'
@@ -22,10 +22,6 @@ type Panel = keyof typeof descriptions
 export const CacheAnalytics = () => <Analytics panel="cache" />
 export const ProviderHealth = () => <Analytics panel="providers" />
 export const UsageCost = () => <Analytics panel="usage" />
-
-function denied(error: unknown) {
-  return error instanceof GatewayError && (error.status === 401 || error.status === 403)
-}
 
 function Analytics({ panel }: { panel: Panel }) {
   const { session, disconnect } = useWorkspace()
@@ -88,27 +84,30 @@ function Accounting({ session, panel }: { session: Session; panel: Panel }) {
     queryKey: ['analytics', session.id],
     queryFn: async ({ signal }) => {
       try {
-        return { page: await getUsage(session.token, signal), rejected: false }
+        return { page: await getUsage(session.token, signal), denied: null }
       } catch (error) {
         // Replace the last accepted snapshot after revocation, including on later outages.
-        if (denied(error)) return { rejected: true }
+        const denied = authorizationStatus(error)
+        if (denied === 403) return { denied }
         throw error
       }
     },
-    refetchInterval: (query) => (query.state.data?.rejected ? false : 30_000),
+    refetchInterval: (query) => (query.state.data?.denied ? false : 30_000),
     staleTime: 60_000,
     gcTime: 0,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   })
   const page = usage.data?.page
+  // The filter is also tenant data. A denial must clear it along with the snapshot.
+  if (usage.data?.denied && alias) setAlias('')
   const aliases = [
     ...new Set(
       page?.entries.flatMap(({ route, alias }) => (route === 'chat' && alias ? [alias] : [])),
     ),
   ].sort()
   const base = page && windowData(page, range)
-  const view = page && windowData(page, range, alias)
+  const view = alias && page ? windowData(page, range, alias) : base
 
   return (
     <>
@@ -156,9 +155,7 @@ function Accounting({ session, panel }: { session: Session; panel: Panel }) {
           </p>
         )}
         {usage.isPending && <p role="status">Loading tenant accounting…</p>}
-        {usage.data?.rejected && (
-          <p role="alert">Tenant accounting requires a valid tenant admin key.</p>
-        )}
+        {usage.data?.denied && <p role="alert">{accountingAccessMessage(usage.data.denied)}</p>}
         {usage.isError && <p role="alert">Tenant accounting unavailable. Refresh to retry.</p>}
       </Card>
       {view &&

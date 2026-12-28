@@ -29,7 +29,7 @@ def clients(monkeypatch: pytest.MonkeyPatch) -> tuple[AsyncMock, MagicMock]:
     engine = MagicMock()
     engine.dispose = AsyncMock()
     monkeypatch.setattr(lifespan, "create_redis", lambda _: redis)
-    monkeypatch.setattr(lifespan, "create_engine", lambda _: engine)
+    monkeypatch.setattr(lifespan, "create_engine", lambda _, **kwargs: engine)
     return redis, engine
 
 
@@ -85,6 +85,61 @@ async def test_partial_setup_cleanup(
     redis.aclose.assert_awaited_once()
 
 
+@pytest.mark.parametrize(("pool", "limit", "expected"), [(2, 64, 2), (64, 32, 16), (16, 3, 3)])
+async def test_gateway_warms_bounded_pool_once(
+    settings: Settings,
+    clients: tuple[AsyncMock, MagicMock],
+    pool: int,
+    limit: int,
+    expected: int,
+) -> None:
+    redis, _ = clients
+    config = settings.model_copy(
+        update={"redis_max_connections": pool, "max_inflight_requests": limit}
+    )
+    barrier = asyncio.Barrier(expected)
+
+    async def concurrent_ping() -> bool:
+        await barrier.wait()
+        return True
+
+    redis.ping.side_effect = concurrent_ping
+    async with lifespan.open_resources(config, identity_only=True) as resources:
+        assert redis.ping.await_count == expected
+        redis.ping.side_effect = None
+        assert (await resources.checks())["redis"] == "up"
+        assert redis.ping.await_count == expected + 1
+
+
+async def test_gateway_warmup_timeout_joins_pending_probes(
+    settings: Settings, clients: tuple[AsyncMock, MagicMock]
+) -> None:
+    redis, engine = clients
+    config = settings.model_copy(
+        update={"redis_max_connections": 3, "health_check_timeout_seconds": 0.1}
+    )
+    pending = 0
+
+    async def stall() -> bool:
+        nonlocal pending
+        if redis.ping.await_count == 1:
+            return True
+        pending += 1
+        try:
+            await asyncio.Event().wait()
+        finally:
+            pending -= 1
+        raise AssertionError
+
+    redis.ping.side_effect = stall
+    with pytest.raises(RuntimeError, match="^Unavailable at startup: redis$"):
+        async with lifespan.open_resources(config, identity_only=True):
+            pytest.fail("partial warmup accepted")
+    assert redis.ping.await_count == 3 and pending == 0
+    redis.aclose.assert_awaited_once()
+    engine.dispose.assert_awaited_once()
+
+
 async def test_failed_startup(settings: Settings, clients: tuple[AsyncMock, MagicMock]) -> None:
     redis, engine = clients
     redis.ping.side_effect = ConnectionError("secret")
@@ -114,16 +169,26 @@ async def test_concurrent_timeout(settings: Settings, clients: tuple[AsyncMock, 
         assert await asyncio.wait_for(fast.checks(), 2) == {"redis": "down", "postgres": "up"}
 
 
-async def test_cancel_startup(settings: Settings, clients: tuple[AsyncMock, MagicMock]) -> None:
+@pytest.mark.parametrize("gateway", [False, True])
+async def test_cancel_startup(
+    settings: Settings, clients: tuple[AsyncMock, MagicMock], gateway: bool
+) -> None:
     redis, engine = clients
     started = asyncio.Event()
+    pending = 0
 
     async def hang() -> None:
-        started.set()
-        await asyncio.Event().wait()
+        nonlocal pending
+        pending += 1
+        if pending == (16 if gateway else 1):
+            started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            pending -= 1
 
     async def start() -> None:
-        async with lifespan.open_resources(settings):
+        async with lifespan.open_resources(settings, identity_only=gateway):
             pytest.fail("unexpected startup")
 
     redis.ping.side_effect = hang
@@ -132,5 +197,6 @@ async def test_cancel_startup(settings: Settings, clients: tuple[AsyncMock, Magi
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
+    assert pending == 0
     redis.aclose.assert_awaited_once()
     engine.dispose.assert_awaited_once()

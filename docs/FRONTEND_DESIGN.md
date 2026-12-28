@@ -20,6 +20,20 @@ Use locally bundled Inter with system sans fallback. Use system monospace for en
 
 ## Interaction conventions
 
+The default signed-out Overview introduces the gateway and offers **Explore
+Architecture** and **Connect to Gateway**. Health checks start on an explicit
+live visit. Preserve the requested page during authentication and leave
+generation under the visitor’s control.
+
+The explorer uses native buttons and an SVG overlay in the existing React
+shell. The previous linear diagram had no graph library installed. A fixed
+topology with two layouts keeps keyboard order independent of connector
+geometry. Use five columns on wide canvases and three below 680 px. The
+legend separates request paths, skipped work and side effects. Step text
+and the current marker must remain usable without animation. Component
+details disclose implementation, trade-offs, failure modes and sources.
+Keep educational timelines local and historical evidence explicitly labeled.
+
 - Use native buttons for actions, links for navigation, consistent outline focus and named icon controls. Use at least 40 px hit areas, aim for 44 on touch, 4.5:1 normal text and 3:1 large text and focus contrast. Respect reduced motion. Keep accessible text in collapsed navigation.
 - Cards have one clear heading and purpose. Use icons plus words for status. Loading means checking, unknown means unavailable, zero is measured. Offer a retry after errors. Keep checks independent. Mark planned features with their milestone and offer a way back.
 - Label data origin at point of use. Live data needs sample time and scope. Historical results need campaign and configuration. Mark fake output, educational examples and simulations explicitly. Never use decorative charts as placeholders.

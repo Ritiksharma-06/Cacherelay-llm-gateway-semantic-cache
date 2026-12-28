@@ -2,6 +2,11 @@
 
 ## Boundary and architecture
 
+**Phase 7A.4 implementation note.** The shipped explorer uses React buttons,
+Lucide and SVG for a fixed set of code-backed paths. The earlier graph and
+chart library suggestions below remain optional. See the
+[public and authenticated route matrix](FRONTEND_STATUS.md#public-explorer-and-live-console).
+
 The [V1 exclusions](Requirements.md#4-explicit-exclusions) and [master decisions](MASTER_CONTEX.md) apply to the shipped backend. This post-V1 client is optional. The modular monolith, Compose topology, V1 measurements and optional streaming roadmap are unchanged. See [status](FRONTEND_STATUS.md) for what actually runs and [design](FRONTEND_DESIGN.md) for UI rules.
 
 A React SPA in `frontend/` uses strict TypeScript, Vite, Tailwind, local UI primitives following shadcn/ui conventions and Lucide. React Router owns URLs and the shared shell. TanStack Query owns cancellable server reads. Keep drafts and presentation state local. A central fetch client accepts known same-origin operations and validates unknown JSON before features consume it. Keep server timestamps, client elapsed time and sample windows distinct. Introduce Recharts with real datasets and React Flow with the architecture graph. Provide a table or structured text equivalent for every visualization.

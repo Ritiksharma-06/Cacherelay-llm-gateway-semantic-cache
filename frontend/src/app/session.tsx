@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { GatewayError } from '../api/client'
 import { getModels, sendChat, validate, type ChatResponse, type Submission } from '../api/chat'
@@ -14,6 +22,8 @@ export type Run = {
   failure?: string
 }
 type Workspace = {
+  rejected: boolean
+  resetCount: number
   session: Session | null
   connect: (token: string) => void
   disconnect: () => void
@@ -45,21 +55,37 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [runs, setRuns] = useState<Run[]>([])
   const [busy, setBusy] = useState(false)
+  const [rejected, setRejected] = useState(false)
+  const [resetCount, reset] = useState(0)
   const batch = useRef<AbortController | null>(null)
   useEffect(() => () => batch.current?.abort(), [])
 
-  function disconnect() {
-    batch.current?.abort()
-    batch.current = null
-    setBusy(false)
-    if (session) {
-      for (const area of ['dashboard', 'models', 'inspector', 'analytics']) {
-        client.removeQueries({ queryKey: [area, session.id] })
+  const clear = useCallback(
+    (invalid: boolean) => {
+      batch.current?.abort()
+      batch.current = null
+      setBusy(false)
+      if (session) {
+        for (const area of ['dashboard', 'models', 'inspector', 'analytics']) {
+          client.removeQueries({ queryKey: [area, session.id] })
+        }
       }
-    }
-    setSession(null)
-    setRuns([])
-  }
+      setSession(null)
+      setRuns([])
+      setRejected(invalid)
+      reset((value) => value + 1)
+    },
+    [client, session],
+  )
+
+  useEffect(() => {
+    if (!session) return
+    return client.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated' || event.query.queryKey[1] !== session.id) return
+      const error = event.query.state.error
+      if (error instanceof GatewayError && error.status === 401) clear(true)
+    })
+  }, [client, session, clear])
 
   async function execute(jobs: Submission[], parallel = false, budgetMs?: number) {
     if (
@@ -98,9 +124,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             ? 'Cancelled in browser'
             : error instanceof GatewayError && error.reason === 'timeout'
               ? 'Browser request timed out'
-              : 'Gateway request failed before a valid response was available'
+              : 'No gateway response. Check Overview before sending another request.'
       }
       if (batch.current === controller) {
+        if (response?.status === 401) {
+          clear(true)
+          return
+        }
         const result = {
           id,
           submission,
@@ -119,7 +149,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         try {
           const aliases = await getModels(token, controller.signal)
           if (!hasOnlyFakeAlias(aliases)) return 'Lab requires a key authorized only for fake-chat.'
-        } catch {
+        } catch (error) {
+          if (batch.current === controller && error instanceof GatewayError && error.status === 401)
+            clear(true)
           return expired
             ? 'Browser run budget expired before dispatch'
             : controller.signal.aborted
@@ -151,8 +183,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         session,
         runs,
         busy,
-        disconnect,
-        connect: (token) => setSession({ id: crypto.randomUUID(), token }),
+        rejected,
+        resetCount,
+        disconnect: () => clear(false),
+        connect: (token) => {
+          if (session) clear(false)
+          setRejected(false)
+          setSession({ id: crypto.randomUUID(), token })
+        },
         execute,
         cancel: () => batch.current?.abort(),
       }}
@@ -163,9 +201,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 }
 
 export function ConnectKey({ admin = false }: { admin?: boolean }) {
-  const { connect } = useWorkspace()
+  const { connect, rejected } = useWorkspace()
   return (
     <Card className="dashboard-panel">
+      <h2 className="mb-3">Connect to Gateway</h2>
+      {rejected && (
+        <p role="alert" className="console-error">
+          HTTP 401 · This key was rejected or expired. Enter a valid gateway key.
+        </p>
+      )}
       <form
         className="dashboard-connect"
         autoComplete="off"
@@ -173,7 +217,10 @@ export function ConnectKey({ admin = false }: { admin?: boolean }) {
           event.preventDefault()
           const value = new FormData(event.currentTarget).get('gateway-key')
           event.currentTarget.reset()
-          if (typeof value === 'string' && value.trim()) connect(value.trim())
+          if (typeof value === 'string' && value.trim()) {
+            event.currentTarget.closest('main')?.focus({ preventScroll: true })
+            connect(value.trim())
+          }
         }}
       >
         <div>
@@ -188,6 +235,8 @@ export function ConnectKey({ admin = false }: { admin?: boolean }) {
           name="gateway-key"
           type="password"
           required
+          pattern={'.*\\S.*'}
+          title="Enter a gateway API key."
           maxLength={512}
           autoComplete="off"
           spellCheck={false}

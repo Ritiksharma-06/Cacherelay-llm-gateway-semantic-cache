@@ -3,6 +3,23 @@ import { expect, test } from '@playwright/test'
 const admin = process.env.CACHERELAY_LAB_ADMIN_KEY
 const semantic = process.env.CACHERELAY_LAB_SEMANTIC_KEY
 
+test('the live gateway rejects anonymous reads and generation', async ({ request }) => {
+  test.skip(!admin, 'Requires the local test gateway.')
+  for (const path of ['/v1/models', '/v1/usage?limit=100']) {
+    expect((await request.get(path)).status()).toBe(401)
+  }
+  expect(
+    (
+      await request.post('/v1/chat/completions', {
+        data: {
+          model: 'fake-chat',
+          messages: [{ role: 'user', content: 'Anonymous smoke test' }],
+        },
+      })
+    ).status(),
+  ).toBe(401)
+})
+
 test('historical checkpoints and guided lab fit desktop and mobile', async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 980 })
   await page.goto('/benchmarks')
@@ -56,6 +73,7 @@ test('live bounded lab records cache outcomes, pricing and cancellation', async 
   page,
   request: api,
 }, info) => {
+  test.setTimeout(60_000)
   test.skip(
     !admin || process.env.VITE_ENABLE_LOCAL_DEMOS !== '1',
     'Enable the local-only lab and supply an isolated tenant admin key.',
@@ -96,6 +114,7 @@ test('live bounded lab records cache outcomes, pricing and cancellation', async 
   await page.getByRole('link', { name: 'Cache Analytics' }).click()
   await expect(page.getByText('Coalesced requests', { exact: true }).locator('..')).toContainText(
     '2',
+    { timeout: 15_000 },
   )
   await expect(page.getByText('Exact hits', { exact: true }).first().locator('..')).toContainText(
     '1',
@@ -165,6 +184,14 @@ test('live bounded lab records cache outcomes, pricing and cancellation', async 
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.screenshot({ path: info.outputPath('usage-mobile.png'), fullPage: true })
+  if (otherKey) {
+    await page.getByRole('button', { name: 'Disconnect key' }).click()
+    await expect(page.getByRole('table', { name: 'Attempt accounting' })).toHaveCount(0)
+    await page.getByLabel('Tenant admin API key').fill(otherKey)
+    await page.getByRole('button', { name: 'Connect', exact: true }).click()
+    await expect(page.getByText('No recorded chat requests for this selection.')).toBeVisible()
+    await expect(page.getByRole('table', { name: 'Attempt accounting' })).toHaveCount(0)
+  }
 })
 
 test('live lab observes approved FAQ similarity on a fresh tenant', async ({ page }) => {

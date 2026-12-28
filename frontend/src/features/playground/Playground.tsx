@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import {
@@ -18,7 +18,7 @@ import { RunDetails, Json } from './RunDetails'
 import { demoJobs, type LiveScenario } from '../demo/scenarios'
 
 export function Playground() {
-  const { session, disconnect } = useWorkspace()
+  const { session, disconnect, resetCount } = useWorkspace()
   return (
     <>
       <div className="page-title">
@@ -28,26 +28,41 @@ export function Playground() {
         </div>
         {session && <Button onClick={disconnect}>Disconnect key</Button>}
       </div>
-      {session ? <Composer key={session.id} session={session} /> : <ConnectKey />}
+      {!session && (
+        <>
+          <p className="mb-3">
+            Edit and copy the sample request locally. Connect a gateway key to send it.
+          </p>
+          <ConnectKey />
+          <Link className="button my-4" to="/docs">
+            Set up a local gateway and key
+          </Link>
+        </>
+      )}
+      <Composer key={resetCount} session={session} />
     </>
   )
 }
 
-function Composer({ session }: { session: Session }) {
+function Composer({ session }: { session: Session | null }) {
   const { busy, cancel, execute, runs } = useWorkspace()
-  const [alias, setAlias] = useState('')
-  const [messages, setMessages] = useState<Message[]>([{ role: 'user', content: '' }])
+  const [alias, setAlias] = useState(session ? '' : 'fake-chat')
+  const [messages, setMessages] = useState<Message[]>([
+    { role: 'user', content: session ? '' : 'How do I start a backup?' },
+  ])
   const [mode, setMode] = useState<Mode>('off')
   const [maxTokens, setMaxTokens] = useState('256')
   const [temperature, setTemperature] = useState('0')
   const [topP, setTopP] = useState('1')
   const [notice, setNotice] = useState('')
+  const [submitted, setSubmitted] = useState(false)
   const models = useQuery({
-    queryKey: ['models', session.id],
-    queryFn: ({ signal }) => getModels(session.token, signal),
+    enabled: !!session,
+    queryKey: ['models', session?.id],
+    queryFn: ({ signal }) => getModels(session!.token, signal),
     staleTime: Infinity,
   })
-  const aliases = models.isError ? [] : (models.data ?? [])
+  const aliases = !session ? ['fake-chat'] : models.isError ? [] : (models.data ?? [])
   const model = alias ? (aliases.includes(alias) ? alias : '') : (aliases[0] ?? '')
   const draft: Submission = {
     mode,
@@ -60,18 +75,18 @@ function Composer({ session }: { session: Session }) {
       top_p: Number(topP || NaN),
     },
   }
-  const validation = validate(draft, session.token)
-  const exported = validation ? null : commands(draft, window.location.origin, session.token)
+  const validation = validate(draft, session?.token ?? '')
   const latest = runs.at(-1)
+  const exportCommands = () => commands(draft, window.location.origin, session?.token ?? '')
 
   function updateMessage(index: number, patch: Partial<Message>) {
     setMessages(messages.map((message, i) => (i === index ? { ...message, ...patch } : message)))
   }
 
   async function copy() {
-    if (!exported) return
+    if (validation) return
     try {
-      await navigator.clipboard.writeText(exported.json)
+      await navigator.clipboard.writeText(exportCommands().json)
       setNotice('Request JSON copied.')
     } catch {
       setNotice('Clipboard unavailable. Select and copy the request JSON below.')
@@ -85,15 +100,19 @@ function Composer({ session }: { session: Session }) {
 
   return (
     <div className="console-stack">
-      {models.isPending && <p role="status">Loading configured models…</p>}
+      {session && models.isPending && <p role="status">Loading configured models…</p>}
       {models.isError && (
         <div role="alert">
           <p>
             {models.error instanceof GatewayError && models.error.status
               ? 'Model discovery returned HTTP ' +
                 models.error.status +
-                '. Check the key and gateway policy.'
-              : 'Configured models are unavailable.'}
+                (models.error.status === 401
+                  ? '. Disconnect and connect with a valid gateway key.'
+                  : models.error.status === 403
+                    ? '. Check permissions for this key or connect with an authorized key.'
+                    : '. Check gateway health and retry model discovery.')
+              : 'Configured models are unavailable. Check the local gateway and retry model discovery.'}
           </p>
         </div>
       )}
@@ -104,19 +123,25 @@ function Composer({ session }: { session: Session }) {
         <Card className="console-panel">
           <div className="console-actions">
             <h2>Request</h2>
-            <Button disabled={models.isFetching || busy} onClick={() => void models.refetch()}>
-              {models.isError ? 'Retry model discovery' : 'Refresh models'}
-            </Button>
+            {session && (
+              <Button disabled={models.isFetching || busy} onClick={() => void models.refetch()}>
+                {models.isError ? 'Retry model discovery' : 'Refresh models'}
+              </Button>
+            )}
           </div>
           <form
             className="console-stack"
+            aria-label="Chat request"
+            aria-describedby={submitted && validation ? 'chat-validation' : undefined}
             autoComplete="off"
             onSubmit={(event) => {
               event.preventDefault()
+              if (!session) return
               if (!validation) {
+                setSubmitted(false)
                 setNotice('')
                 execute([draft])
-              } else setNotice(validation)
+              } else setSubmitted(true)
             }}
           >
             <div className="console-fields">
@@ -228,11 +253,17 @@ function Composer({ session }: { session: Session }) {
                 />
               </label>
             </div>
+            {submitted && validation && (
+              <p id="chat-validation" role="alert" className="console-error">
+                {validation}
+              </p>
+            )}
             <div className="console-actions">
               <Button
                 className="console-primary"
                 type="submit"
-                disabled={busy || models.isFetching || !model}
+                aria-describedby={submitted && validation ? 'chat-validation' : undefined}
+                disabled={!session || busy || models.isFetching || !model}
               >
                 Send request
               </Button>
@@ -256,27 +287,35 @@ function Composer({ session }: { session: Session }) {
           {notice && <p role="status">{notice}</p>}
         </Card>
         <div className="console-stack">
-          <Card className="console-panel">
-            <h2>Latest result</h2>
-            {latest ? (
-              <RunDetails run={latest} />
-            ) : (
-              <p>Send a request to view its response and metadata.</p>
-            )}
-            <Link className="button self-start" to="/inspector">
-              Inspect and compare requests
-            </Link>
-          </Card>
+          {session && (
+            <Card className="console-panel">
+              <h2>Latest result</h2>
+              {latest ? (
+                <RunDetails run={latest} />
+              ) : (
+                <p>Send a request to view its response and metadata.</p>
+              )}
+              <Link className="button self-start" to="/inspector">
+                Inspect and compare requests
+              </Link>
+            </Card>
+          )}
           <Card className="console-panel">
             <h2>Request exports</h2>
-            {exported ? (
+            {!session && (
+              <>
+                <code>POST /v1/chat/completions</code>
+                <pre>{validation ?? JSON.stringify(draft.body, null, 2)}</pre>
+              </>
+            )}
+            {!validation ? (
               <>
                 <Button className="self-start" onClick={() => void copy()}>
                   Copy request JSON
                 </Button>
                 <Json title="Request JSON" value={draft.body} />
-                <Json title="cURL (Bash)" value={exported.curl} text />
-                <Json title="PowerShell" value={exported.powershell} text />
+                <Json title="cURL (Bash)" getValue={() => exportCommands().curl} text />
+                <Json title="PowerShell" getValue={() => exportCommands().powershell} text />
               </>
             ) : (
               <p>Complete a valid request to generate examples.</p>
@@ -284,42 +323,44 @@ function Composer({ session }: { session: Session }) {
           </Card>
         </div>
       </div>
-      <Card className="console-panel">
-        <h2>Local demonstrations</h2>
-        <p>
-          Runs use the deterministic <code>fake-chat</code> alias. Cache results reflect the current
-          tenant policy and cache state.
-        </p>
-        <div className="console-actions">
-          <Button
-            disabled={busy || models.isFetching || !aliases.includes('fake-chat')}
-            onClick={() => demo('exact')}
-          >
-            Exact miss and repeat
-          </Button>
-          <Button
-            disabled={busy || models.isFetching || !aliases.includes('fake-chat')}
-            onClick={() => demo('bypass')}
-          >
-            Cache off and exact repeat
-          </Button>
-          <Button
-            disabled={busy || models.isFetching || !aliases.includes('fake-chat')}
-            onClick={() => demo('concurrent')}
-          >
-            Three identical requests
-          </Button>
-          <Button
-            disabled={busy || models.isFetching || !aliases.includes('fake-chat')}
-            onClick={() => demo('semantic')}
-          >
-            Approved FAQ pair
-          </Button>
-        </div>
-        <Link className="text-accent underline" to="/docs">
-          Demo tenant setup
-        </Link>
-      </Card>
+      {session && (
+        <Card className="console-panel">
+          <h2>Local demonstrations</h2>
+          <p>
+            Runs use the deterministic <code>fake-chat</code> alias. Cache results reflect the
+            current tenant policy and cache state.
+          </p>
+          <div className="console-actions">
+            <Button
+              disabled={busy || models.isFetching || !aliases.includes('fake-chat')}
+              onClick={() => demo('exact')}
+            >
+              Exact miss and repeat
+            </Button>
+            <Button
+              disabled={busy || models.isFetching || !aliases.includes('fake-chat')}
+              onClick={() => demo('bypass')}
+            >
+              Cache off and exact repeat
+            </Button>
+            <Button
+              disabled={busy || models.isFetching || !aliases.includes('fake-chat')}
+              onClick={() => demo('concurrent')}
+            >
+              Three identical requests
+            </Button>
+            <Button
+              disabled={busy || models.isFetching || !aliases.includes('fake-chat')}
+              onClick={() => demo('semantic')}
+            >
+              Approved FAQ pair
+            </Button>
+          </div>
+          <Link className="text-accent underline" to="/docs">
+            Demo tenant setup
+          </Link>
+        </Card>
+      )}
     </div>
   )
 }

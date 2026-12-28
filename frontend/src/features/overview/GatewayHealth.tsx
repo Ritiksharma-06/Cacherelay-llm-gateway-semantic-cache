@@ -73,16 +73,18 @@ export function GatewayHealth() {
   const checked = Math.min(live.dataUpdatedAt, ready.dataUpdatedAt)
 
   return (
-    <Card className="health" aria-labelledby="health-title" aria-live="polite" aria-busy={busy}>
+    <Card className="health" aria-labelledby="health-title">
       <div className="health-summary">
         <h2 id="health-title" className="eyebrow flex items-center gap-2">
           <Activity size={18} aria-hidden="true" />
           Gateway health
         </h2>
-        <div className="indicator" data-state={state}>
-          {titles[state]}
+        <div role="status">
+          <div className="indicator" data-state={state}>
+            {titles[state]}
+          </div>
+          <p>{detail}</p>
         </div>
-        <p>{detail}</p>
         {checked > 0 && (
           <p className="dashboard-note">
             Last successful refresh {new Date(checked).toLocaleTimeString()}

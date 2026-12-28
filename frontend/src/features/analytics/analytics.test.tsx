@@ -130,6 +130,8 @@ it('retains stale readings during an outage and removes them on authorization de
   await user.type(screen.getByLabelText('Tenant admin API key'), 'demo-key')
   await user.click(screen.getByRole('button', { name: 'Connect' }))
   expect(await screen.findByText('50%')).toBeVisible()
+  const alias = screen.getByLabelText('Request alias')
+  await user.selectOptions(alias, 'fake-chat')
   const refresh = screen.getByRole('button', { name: 'Refresh accounting' })
   status = 503
   await user.click(refresh)
@@ -137,8 +139,12 @@ it('retains stale readings during an outage and removes them on authorization de
   expect(screen.getByText('50%')).toBeVisible()
   status = 403
   await user.click(refresh)
-  expect(await screen.findByText(/requires a valid tenant admin/)).toBeVisible()
+  expect(
+    await screen.findByText(/disconnect and connect with a key that has admin access/i),
+  ).toBeVisible()
   expect(screen.queryByText('50%')).toBeNull()
+  expect(alias).toHaveValue('')
+  expect(screen.queryByRole('option', { name: 'fake-chat' })).toBeNull()
   status = 503
   await user.click(refresh)
   expect(await screen.findByText(/accounting unavailable/)).toBeVisible()

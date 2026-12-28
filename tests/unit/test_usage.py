@@ -86,6 +86,40 @@ async def test_queue_full_shutdown_and_cancellation() -> None:
 
 
 @pytest.mark.asyncio
+async def test_full_queue_recovers_without_replaying_dropped_requests() -> None:
+    entered = asyncio.Event()
+    resume = asyncio.Event()
+    committed: list[Event] = []
+
+    async def persist(event: Event) -> None:
+        entered.set()
+        await resume.wait()
+        committed.append(event)
+
+    metrics = Metrics()
+    writer = Writer(persist, metrics, 1)
+    first, pending, dropped, later = (Event(uuid4(), "chat") for _ in range(4))
+    try:
+        async with asyncio.timeout(2):
+            writer.submit(first)
+            await entered.wait()
+            writer.submit(pending)
+            writer.submit(dropped)
+            resume.set()
+            await writer.queue.join()
+            writer.submit(later)
+            await writer.queue.join()
+            assert committed == [first, pending, later]
+            sample = metrics.registry.get_sample_value
+            assert sample("cacherelay_accounting_dropped_total", {"reason": "full"}) == 1
+            assert sample("cacherelay_accounting_persisted_total") == 3
+            assert sample("cacherelay_accounting_queue_depth") == 0
+    finally:
+        resume.set()
+        await writer.close()
+
+
+@pytest.mark.asyncio
 async def test_child_cancellation_does_not_kill_writer() -> None:
     metrics = Metrics()
     persist = AsyncMock(side_effect=[asyncio.CancelledError(), None, None])

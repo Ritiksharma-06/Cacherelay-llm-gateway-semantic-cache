@@ -1,16 +1,12 @@
 ﻿import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { GatewayError } from '../../api/client'
+import { accountingAccessMessage, authorizationStatus, GatewayError } from '../../api/client'
 import { getUsage, type Entry } from '../../api/usage'
 import { Button, Card } from '../../components/ui'
 import { DashboardCharts, display } from './DashboardCharts'
 import { ranges, windowData } from './dashboard'
 
 import { ConnectKey, useWorkspace, type Session } from '../../app/session'
-
-function denied(error: unknown) {
-  return error instanceof GatewayError && (error.status === 401 || error.status === 403)
-}
 
 export function DashboardUsage() {
   const { session, disconnect } = useWorkspace()
@@ -32,22 +28,31 @@ function UsageView({ session }: { session: Session }) {
   const [range, setRange] = useState<number>(ranges[0].seconds)
   const usage = useQuery({
     queryKey: ['dashboard', session.id],
-    queryFn: ({ signal }) => getUsage(session.token, signal),
-    refetchInterval: (query) => (denied(query.state.error) ? false : 30_000),
+    queryFn: async ({ signal }) => {
+      try {
+        return { page: await getUsage(session.token, signal), denied: null }
+      } catch (error) {
+        const denied = authorizationStatus(error)
+        if (denied === 403) return { denied }
+        throw error
+      }
+    },
+    refetchInterval: (query) => (query.state.data?.denied ? false : 30_000),
     staleTime: 60_000,
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
-  if (denied(usage.error))
+  if (usage.data?.denied)
     return (
       <Card className="dashboard-panel" role="alert">
-        {usage.error instanceof GatewayError && usage.error.status === 403
-          ? 'Usage requires a tenant admin key. Disconnect and connect with an authorized key.'
-          : 'The gateway rejected this key. Disconnect and connect with a valid admin key.'}
+        {accountingAccessMessage(usage.data.denied)}
+        {usage.isError && (
+          <p>Could not recheck access. Verify the gateway connection and refresh.</p>
+        )}
       </Card>
     )
-  const page = usage.data
+  const page = usage.data?.page
   const error = usage.error
   const view = page && windowData(page, range)
 
@@ -135,7 +140,7 @@ function MetricCards({
     ['Semantic cache hits', display(s.semantic)],
     ['Cache misses', display(s.misses)],
     ['Coalesced requests', display(s.coalesced)],
-    ['Upstream provider calls', display(s.calls)],
+    ['Recorded generation attempts', display(s.calls)],
     ['P50 latency', display(s.p50, ' ms')],
     ['P95 latency', display(s.p95, ' ms')],
     ['P99 latency', display(s.p99, ' ms')],
@@ -155,9 +160,9 @@ function MetricCards({
         ))}
       </dl>
       <p className="dashboard-note">
-        Cache hit rate uses successful exact hits, semantic hits and misses. Provider calls count
-        recorded generation attempts. Token totals include generation and embedding when reported
-        for every attempt. Savings require a measured baseline.
+        Cache hit rate uses successful exact hits, semantic hits and misses. Token totals include
+        generation and embedding when reported for every attempt. Savings require a measured
+        baseline.
       </p>
     </>
   )
@@ -170,46 +175,49 @@ function RecentActivity({ entries }: { entries: Entry[] }) {
       {entries.length === 0 ? (
         <p>No recorded chat activity to display.</p>
       ) : (
-        <div
-          className="dashboard-table"
-          role="region"
-          aria-labelledby="recent-activity"
-          tabIndex={0}
-        >
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Request ID</th>
-                <th scope="col">Time</th>
-                <th scope="col">Model / provider</th>
-                <th scope="col">Cache outcome</th>
-                <th scope="col">Latency</th>
-                <th scope="col">HTTP status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((entry) => (
-                <tr key={entry.id}>
-                  <td>
-                    <code>{entry.id}</code>
-                  </td>
-                  <td>
-                    <time dateTime={new Date(entry.time).toISOString()}>
-                      {new Date(entry.time).toLocaleString()}
-                    </time>
-                  </td>
-                  <td>
-                    {entry.model ?? entry.alias ?? 'Unavailable'} /{' '}
-                    {entry.provider ?? 'Unavailable'}
-                  </td>
-                  <td>{entry.cache}</td>
-                  <td>{display(entry.latency, ' ms')}</td>
-                  <td>{entry.status}</td>
+        <>
+          <p className="dashboard-note table-scroll-hint">Scroll the table to see more columns.</p>
+          <div
+            className="dashboard-table"
+            role="region"
+            aria-labelledby="recent-activity"
+            tabIndex={0}
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Request ID</th>
+                  <th scope="col">Time</th>
+                  <th scope="col">Model / provider</th>
+                  <th scope="col">Cache outcome</th>
+                  <th scope="col">Latency</th>
+                  <th scope="col">HTTP status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {entries.map((entry) => (
+                  <tr key={entry.id}>
+                    <td>
+                      <code>{entry.id}</code>
+                    </td>
+                    <td>
+                      <time dateTime={new Date(entry.time).toISOString()}>
+                        {new Date(entry.time).toLocaleString()}
+                      </time>
+                    </td>
+                    <td>
+                      {entry.model ?? entry.alias ?? 'Unavailable'} /{' '}
+                      {entry.provider ?? 'Unavailable'}
+                    </td>
+                    <td>{entry.cache}</td>
+                    <td>{display(entry.latency, ' ms')}</td>
+                    <td>{entry.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </Card>
   )

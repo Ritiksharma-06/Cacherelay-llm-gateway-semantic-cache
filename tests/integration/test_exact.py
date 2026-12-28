@@ -519,6 +519,117 @@ async def test_write_timeout_preserves_result(case: Case, monkeypatch: pytest.Mo
     assert not await case.cache.redis.exists(case.key.entry, case.key.lease)
 
 
+@pytest.mark.parametrize("operation", ["lookup", "acquire", "publish", "release"])
+async def test_ready_reply_past_command_deadline(
+    case: Case, monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    from types import SimpleNamespace
+
+    from app.core import deadline
+
+    cache, key = case.cache, case.key
+    redis = cache.redis
+    dispatch: Callable[..., Awaitable[object]] = redis.execute_command
+    result = await case.provider.complete(REQUEST)
+    if operation != "acquire":
+        assert await cache.acquire(key, "owner", case.deadline)
+    if operation in ("lookup", "release"):
+        assert await cache.publish(key, "owner", result, case.deadline)
+
+    offset = 0.0
+
+    async def late(*args: object) -> object:
+        nonlocal offset
+        reply = await dispatch(*args)
+        # The driver has a ready reply. Advance the budget clock without
+        # yielding to asyncio's cancellation callback.
+        offset = cache.timeout + 0.01
+        return reply
+
+    async with asyncio.timeout(2):
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                deadline, "time", SimpleNamespace(perf_counter=lambda: perf_counter() + offset)
+            )
+            patch.setattr(redis, "execute_command", late)
+            if operation in ("lookup", "acquire"):
+                with pytest.raises(CoordinationTimeout) as failure:
+                    if operation == "lookup":
+                        await cache.lookup(key, case.deadline)
+                    else:
+                        await cache.acquire(key, "owner", case.deadline)
+                assert failure.value.operation == operation
+            else:
+                with pytest.raises(CacheUnavailable):
+                    if operation == "publish":
+                        await cache.publish(key, "owner", result, case.deadline)
+                    else:
+                        await cache.release(key, "owner", case.deadline)
+        assert offset > cache.timeout
+        assert await redis.get(key.lease) == (None if operation == "release" else b"owner")
+        assert await redis.exists(key.entry) == int(operation != "acquire")
+        await cache.release(key, "owner", case.deadline)
+        assert (await case.run())[1] == ("MISS" if operation == "acquire" else "EXACT_HIT")
+        assert await cache.lookup(key, case.deadline) == (result, -2)
+        assert case.provider.calls == (2 if operation == "acquire" else 1)
+
+
+@pytest.mark.parametrize("publish_applied", [True, False])
+@pytest.mark.parametrize("release_applied", [True, False])
+async def test_both_write_replies_unavailable(
+    case: Case, monkeypatch: pytest.MonkeyPatch, publish_applied: bool, release_applied: bool
+) -> None:
+    from app.cache.exact import PUBLISH, RELEASE
+
+    redis, key = case.cache.redis, case.key
+    dispatch: Callable[..., Awaitable[object]] = redis.execute_command
+    writes: list[str] = []
+
+    async def lose(*args: object) -> object:
+        if args[:2] == ("EVAL", PUBLISH):
+            writes.append("publish")
+            if publish_applied:
+                assert await dispatch(*args) == b"stored"
+        elif args[:2] == ("EVAL", RELEASE):
+            writes.append("release")
+            if release_applied:
+                assert await dispatch(*args) == 1
+        else:
+            return await dispatch(*args)
+        raise TimeoutError
+
+    async with asyncio.timeout(3):
+        with monkeypatch.context() as patch:
+            patch.setattr(redis, "execute_command", lose)
+            answer, status = await case.run()
+        assert status == "MISS" and case.provider.calls == 1
+        assert writes == ["publish", "release"]
+        hit, ttl = await case.cache.lookup(key, case.deadline)
+        assert hit == (answer if publish_applied else None)
+        assert await redis.exists(key.entry) == int(publish_applied)
+        assert ttl == -2 if release_applied else 0 < ttl <= case.cache.lease_ms
+        if not release_applied:
+            owner = await redis.get(key.lease)
+            assert owner
+            if publish_applied:
+                assert await case.run() == (answer, "EXACT_HIT")
+            else:
+                case.deadline = perf_counter() + 0.25
+                with pytest.raises(TimeoutError):
+                    await case.run()
+                case.deadline = perf_counter() + 2
+            assert case.provider.calls == 1
+            assert await redis.get(key.lease) == owner
+            # Accelerate only the test lease's expiry after observing it intact.
+            assert await redis.pexpire(key.lease, 25)
+            await asyncio.sleep(0.05)
+            assert not await redis.exists(key.lease)
+        assert await case.run() == (answer, "EXACT_HIT" if publish_applied else "MISS")
+        assert await case.run() == (answer, "EXACT_HIT")
+        assert await case.cache.lookup(key, case.deadline) == (answer, -2)
+        assert case.provider.calls == (1 if publish_applied else 2)
+
+
 @pytest.mark.parametrize("fault", ["cancel", "timeout", "successor"])
 async def test_lost_acquisition_reply(
     case: Case, monkeypatch: pytest.MonkeyPatch, fault: str
@@ -712,8 +823,56 @@ async def test_follower_recovers_after_two_lost_replies(
             await case.run()
         assert exc.value.code == "coordination_busy"
     assert case.provider.calls == 0
-    assert reads == 4
+    # A real command failure can consume a restart before the injected losses.
+    assert reads == 4, [
+        line
+        for line in case.metrics().splitlines()
+        if line.startswith(("cacherelay_cache_errors_total", "cacherelay_singleflight_total"))
+    ]
     assert 'event="read_retry"} 1.0' in case.metrics()
+
+
+@pytest.mark.parametrize("published", [False, True])
+async def test_lost_follower_lookup_then_lost_restart_snapshot(
+    case: Case, monkeypatch: pytest.MonkeyPatch, published: bool
+) -> None:
+    cache, key = case.cache, case.key
+    assert await cache.acquire(key, "other", case.deadline)
+    answer = await FakeProvider().complete(REQUEST)
+    snapshot, lookup = cache.snapshot, cache.lookup
+    stages: list[str] = []
+
+    async def read(candidate: CacheKey, deadline: float) -> tuple[Generation | None, int]:
+        stages.append("lookup")
+        result = await lookup(candidate, deadline)
+        if stages.count("lookup") == 2:
+            assert result[0] is None and result[1] > 0
+            raise CoordinationTimeout("lookup")
+        return result
+
+    async def epochs(tenant: UUID, alias: str, deadline: float) -> tuple[str, str]:
+        stages.append("snapshot")
+        result = await snapshot(tenant, alias, deadline)
+        if stages.count("snapshot") == 2:
+            if published:
+                assert await cache.publish(key, "other", answer, deadline)
+            raise CoordinationTimeout("snapshot")
+        return result
+
+    monkeypatch.setattr(cache, "lookup", read)
+    monkeypatch.setattr(cache, "snapshot", epochs)
+    async with asyncio.timeout(2):
+        if published:
+            assert await case.run() == (answer, "COALESCED")
+        else:
+            with pytest.raises(GatewayError) as failed:
+                await case.run()
+            assert (failed.value.status, failed.value.code) == (503, "coordination_busy")
+    assert stages == ["snapshot", "lookup", "lookup", "snapshot", "snapshot", "lookup"]
+    assert case.provider.calls == 0
+    assert await cache.redis.get(key.lease) == b"other"
+    assert await cache.redis.pttl(key.lease) > 0
+    assert await cache.redis.exists(key.entry) == int(published)
 
 
 @pytest.mark.parametrize("state", ["published", "active", "invalidated", "offline"])

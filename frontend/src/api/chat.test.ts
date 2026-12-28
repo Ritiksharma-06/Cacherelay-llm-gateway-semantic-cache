@@ -138,6 +138,22 @@ it('discards an echoed credential header and fields outside the gateway error co
   })
 })
 
+it('rejects inconsistent completion usage before displaying token counts', async () => {
+  vi.stubGlobal('fetch', async () =>
+    Response.json({
+      id: 'chatcmpl-example',
+      object: 'chat.completion',
+      created: 123,
+      model: 'fake-v1',
+      choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 3 },
+    }),
+  )
+  const result = await sendChat(job, token, new AbortController().signal)
+  expect(result.error).toBe('Unexpected completion response.')
+  expect(result.tokens).toBeUndefined()
+})
+
 it('honors cancellation if decoding settles after the abort', async () => {
   const cancel = new AbortController()
   vi.stubGlobal('fetch', async () => ({

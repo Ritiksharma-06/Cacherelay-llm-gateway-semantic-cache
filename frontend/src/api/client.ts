@@ -12,6 +12,18 @@ export class GatewayError extends Error {
   }
 }
 
+export function authorizationStatus(error: unknown): 401 | 403 | null {
+  if (error instanceof GatewayError && (error.status === 401 || error.status === 403))
+    return error.status
+  return null
+}
+
+export function accountingAccessMessage(status: 401 | 403) {
+  return status === 403
+    ? 'Usage requires a tenant admin key. Disconnect and connect with a key that has admin access.'
+    : 'The gateway rejected this key. Disconnect and connect with a valid key.'
+}
+
 export async function get<T>(
   path: Endpoint,
   parse: (status: number, body: unknown) => T,

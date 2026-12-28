@@ -9,6 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test('desktop navigation, deep links, theme and fallback', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('link', { name: 'Connect to Gateway', exact: true }).click()
   await expect(page.getByText('Ready', { exact: true })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.getByRole('button', { name: 'Switch to light theme' }).click()
@@ -34,6 +35,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   test('layout and keyboard navigation at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 })
     await page.goto('/')
+    await page.getByRole('link', { name: 'Connect to Gateway', exact: true }).click()
     await expect(page.getByText('Ready', { exact: true })).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

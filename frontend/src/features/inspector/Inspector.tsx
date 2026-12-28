@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { GatewayError } from '../../api/client'
+import { getModels } from '../../api/chat'
 import { getUsage, outcomes, type Entry } from '../../api/usage'
 import { ConnectKey, useWorkspace, type Run, type Session } from '../../app/session'
 import { Button, Card } from '../../components/ui'
-import { metrics, ms, RunDetails } from '../playground/RunDetails'
+import { RunDetails } from '../playground/RunDetails'
+import { elapsedDelta, metrics } from '../playground/requestMetrics'
 
 type Row = { id: string; run?: Run; entry?: Entry }
 const normalize = (id: string) => id.replaceAll('-', '').toLowerCase()
@@ -17,13 +19,34 @@ export function Inspector() {
       <div className="page-title">
         <div>
           <h1>Request Inspector</h1>
-          <p>Compare browser requests and match them to tenant accounting by request ID.</p>
+          <p>
+            Compare cache outcomes, latency and model responses by request ID. Tenant admins can
+            match browser history to recorded provider attempts.
+          </p>
         </div>
         {session && <Button onClick={disconnect}>Disconnect key</Button>}
       </div>
-      {session ? <Inspection key={session.id} session={session} /> : <ConnectKey />}
+      {session ? <VerifiedInspection key={session.id} session={session} /> : <ConnectKey />}
     </>
   )
+}
+
+function VerifiedInspection({ session }: { session: Session }) {
+  const access = useQuery({
+    queryKey: ['models', session.id],
+    queryFn: ({ signal }) => getModels(session.token, signal),
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  })
+  if (access.isError)
+    return (
+      <Card className="console-panel">
+        <p role="alert">Could not verify access. Check the gateway and key.</p>
+        <Button onClick={() => void access.refetch()}>Retry verification</Button>
+      </Card>
+    )
+  if (access.isFetching || access.isPending) return <p role="status">Checking gateway access…</p>
+  return <Inspection session={session} />
 }
 
 function Inspection({ session }: { session: Session }) {
@@ -40,8 +63,7 @@ function Inspection({ session }: { session: Session }) {
         return await getUsage(session.token, signal)
       } catch (error) {
         // A denial replaces the cached snapshot so a later outage cannot reveal it again.
-        if (error instanceof GatewayError && (error.status === 401 || error.status === 403))
-          return null
+        if (error instanceof GatewayError && error.status === 403) return null
         throw error
       }
     },
@@ -230,12 +252,6 @@ function Selector({
       </select>
     </label>
   )
-}
-
-export function elapsedDelta(a?: number, b?: number) {
-  if (a === undefined || b === undefined) return 'Unavailable'
-  const delta = b - a
-  return (delta > 0 ? '+' : '') + ms(delta)
 }
 
 function Comparison({ a, b }: { a: Row; b: Row }) {

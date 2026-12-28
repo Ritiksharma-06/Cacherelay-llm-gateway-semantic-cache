@@ -167,7 +167,10 @@ export async function sendChat(run: Submission, token: string, signal: AbortSign
           (record(json.usage) &&
             [json.usage.prompt_tokens, json.usage.completion_tokens, json.usage.total_tokens].every(
               (value) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0,
-            ))
+            ) &&
+            Number(json.usage.completion_tokens) <= run.body.max_tokens &&
+            json.usage.total_tokens ===
+              Number(json.usage.prompt_tokens) + Number(json.usage.completion_tokens))
         )
       )
         return { ...result, error: 'Unexpected completion response.' }

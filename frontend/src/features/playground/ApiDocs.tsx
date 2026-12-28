@@ -12,30 +12,54 @@ export function ApiDocs() {
       </div>
       <div className="console-stack">
         <Card className="console-panel">
-          <h2>Local demo tenant</h2>
+          <h2>1. Start the gateway and provision a development key</h2>
           <p>
             From the repository root, start the gateway and provision a new tenant authorized only
             for the deterministic fake model.
           </p>
           <pre>
             {'docker compose up -d gateway\n' +
-              'docker compose exec -T gateway python -m app.db.provision --name phase-7a2-demo --admin --exact-ttl-seconds 600 --approve-faq'}
+              'docker compose exec -T gateway python -m app.db.provision --name console-demo --admin --exact-ttl-seconds 600 --approve-faq'}
           </pre>
           <p>
-            Copy the printed gateway key privately. In a separate terminal, start the console and
-            enter the key in the{' '}
+            Use a disposable tenant with the deterministic fake provider. Keep the printed key
+            private.
+          </p>
+        </Card>
+        <Card className="console-panel">
+          <h2>2. Connect and send your first request</h2>
+          <pre>{'cd frontend\nnpm ci\nnpm run dev'}</pre>
+          <p>
+            Run these commands in a second terminal and open the Vite URL. The console forwards
+            supported requests to the gateway on port 8000 by default. Enter the key in{' '}
             <Link className="text-accent underline" to="/playground">
               API Playground
             </Link>{' '}
-            or Overview. Disconnecting clears the in-memory session.
+            and select <strong>Connect</strong>. Choose <code>fake-chat</code>, enter a sample
+            prompt, and select <strong>Send request</strong>. Disconnecting clears the key and
+            request history.
           </p>
-          <pre>{'cd frontend\nnpm ci\nnpm run dev'}</pre>
+        </Card>
+        <Card className="console-panel">
+          <h2>3. Observe caching and single-flight</h2>
           <p>
-            Use the exact repeat demo to prime and read a fresh entry. The three-request demo may
-            return coalesced results or exact hits, depending on timing. The FAQ pair needs the
-            optional local embedding adapter for semantic hits. Follow the repository README section
-            on semantic reuse to configure the pinned adapter.
+            Run <strong>Exact miss and repeat</strong> to populate the cache and read the entry
+            back. Run <strong>Three identical requests</strong> to observe followers joining an
+            in-flight generation. A request that arrives after publication can return an exact hit
+            instead. The <strong>Approved FAQ pair</strong> needs the optional local embedding
+            adapter documented in the repository README.
           </p>
+          <div className="console-actions">
+            <Link className="button" to="/inspector">
+              Inspect live requests
+            </Link>
+            <Link className="button" to="/architecture">
+              Explore conceptual request paths
+            </Link>
+            <Link className="button" to="/benchmarks">
+              View historical benchmarks
+            </Link>
+          </div>
         </Card>
         <Card className="console-panel">
           <h2>Request and response contracts</h2>

@@ -37,6 +37,7 @@
     "@types/react": "19",
     "@types/react-dom": "19",
     "@vitejs/plugin-react": "6",
+    "axe-core": "4.14.1",
     "eslint": "10",
     "eslint-plugin-react-hooks": "7",
     "globals": "16",

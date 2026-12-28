@@ -1,8 +1,131 @@
 # Development Status
 
-Updated: 26 December 2026 | Design revision 3
+Updated: 28 December 2026 | Design revision 3
 
 ## Current phase
+
+**Phase 7A.6 completion assessment — NO-GO for Phase 8.** The loopback
+fake-provider demo is ready. See the [verification report](PHASE7A6_3_VERIFICATION.md)
+and [checkpoint](HARDENING_CHECKPOINT.md).
+
+| Acceptance item | Classification | Evidence |
+|---|---|---|
+| Intermittent 100-client burst failures | Passed with documented limitations | The original unforced Phase 7A.5 failure did not recur. All 42 direct burst assertions, 24 recovery pairs and three HTTPS bursts passed. Injected faults can produce bounded failures or duplicate generation. The original trigger remains unverified. |
+| Warm exact-hit p95 at 100 RPS across two replicas | Failed | Target ≤30 ms. Direct p95 was 68, 27 and 28 ms. Final HTTPS p95 was 61, 299 and 191 ms. |
+| Sustained request delivery | Failed | Target 100 RPS for five minutes with <1% unexpected errors. Two of three direct two-worker trials delivered all 30,000 requests. Final HTTPS delivered 99.534, 96.252 and 98.259 RPS with 1,788 total scheduling drops and one HTTP 503. The issued-request error threshold passed. |
+| Semantic caching correctness | Passed with documented limitations | Local MiniLM and Redis agreed on all 560 held-out decisions. All 43 accepted pairs were correct, with 22.40% recall and zero false accepts among 368 negatives, including 112 mandatory negatives. Approval covers the opt-in FAQ catalog. Broader correctness is not verified. |
+| Semantic caching performance | Passed with documented limitations | Local serial encoder p95 was 27.38 ms and functional replay p95 was 54.80 ms excluding HTTP and admission. Historical mixed-load p95 rose from 68.05 ms with exact caching and coalescing to 131.1 ms with semantic caching. Generation calls fell 38–39% against the no-cache baseline, below the illustrative 50% goal. Sustained semantic capacity and production savings are not verified. |
+| Optional encoder dependency security | Failed | The pinned Torch 2.10.0 and Transformers 4.57.6 have known advisories. Encoder distribution requires patched, compatible pins and a fresh advisory review and quality replay. The default image excludes these dependencies. |
+| Accounting recovery and durability | Passed with documented limitations | All 88,213 final HTTPS requests reconciled with zero lost bundles. PostgreSQL interruption and recovery, graceful drain and bounded queue overflow passed. The overflow test accounted for 12 deliberate drops. Abrupt worker loss can lose events before persistence. Accounting is best effort and carries no exactly-once billing guarantee. |
+| Local hosted-style deployment | Passed | Two Linux gateways behind loopback TLS passed authentication, isolation, private operator routes, OTLP collection and store recovery. Actual hosted staging and hosted CI are not verified. |
+| Public and authenticated frontend | Passed | Production HTTPS plus closed-target and development fixtures covered all 37 distinct Chrome cases, including anonymous access, authenticated workflows and tenant permissions. All 41 Vitest cases passed. |
+
+**Release blockers.** Repeatable exact-hit latency and five-minute delivery
+remain open. Hosted release also requires staging evidence and CI for the
+exact release revision. The encoder advisories block distribution of the
+optional encoder. Its broader correctness and sustained capacity remain
+unverified, so any hosted encoder scope requires separate qualification.
+
+**Accepted limitations for the local demo.** Single-flight is best effort
+under injected failures, accounting can lose uncommitted events, and
+semantic reuse is qualified for the offline FAQ catalog only. The original
+intermittent burst trigger remains unknown.
+
+Rechecked saved burst assertions, strict accounting for all six direct
+checkpoints and final HTTPS totals. Compared 154 relevant files against
+the clean verification copy and found no differences. Existing functional
+test evidence remains applicable.
+
+### Phase 7A.6.3 verification summary
+
+- Enforced the existing cache deadline on ready Redis results. All 42
+  final two-process trials across 14 conditions, 24 recovery pairs and
+  three additional HTTPS bursts passed. No unforced Phase 7A.5 recurrence.
+  Failed publication can still duplicate work across independent requests.
+- Final regression passed 434/434 with offline MiniLM and 95% coverage,
+  six exporter cases, Ruff, strict mypy and pip check. The production
+  HTTPS frontend passed 32 Chrome cases. Separate fixtures covered the
+  five remaining cases. All 41 Vitest cases passed.
+- Local TLS, two gateways, private telemetry, tenant isolation, dependency
+  interruption, queue saturation and graceful drain were verified. The
+  shorter proxy idle timeout eliminated observed upstream resets in the
+  repeat. Both disposable stacks stopped. No deployment.
+- Two of three direct two-worker runs reached 30,000 hits with ≤30 ms
+  p95. Final TLS runs reconciled 88,213 requests with one 503, zero
+  accounting loss and 1,788 scheduling drops. Hit p95 was 61/299/191 ms.
+  The capacity gate remains blocked along with actual staging, hosted CI
+  and optional encoder release. Local fake-only demo approved.
+
+### Phase 7A.6.2
+
+**Phase 7A.6.2 — Distributed coordination tail verification complete.**
+[Report and all outcomes](PHASE7A6_2_RELIABILITY_REPORT.md) and
+[per-trial measurements](PHASE7A6_2_BURSTS.jsonl).
+
+- Two independent Uvicorn processes and a separate HTTP generator ran
+  33 bursts. All 3,300 requests and 36 fake calls reconciled with PostgreSQL.
+  Startup and warm pools served 600/600 with one call per burst. The
+  Phase 7A.5 failure did not recur without injection.
+- Reconnect, saturation and recovery served 900/900. Holding 15 sockets
+  per worker caused 19 recoverable cache errors. Blocking publication
+  alone caused a second generation per burst. Blocking both writes before
+  dispatch caused all 297 deadlines. Losing both replies after execution
+  served 300/300 with three calls.
+- Kept the 7A.6.1 production code. Added mixed lost-reply regressions.
+  125 selected integration and 261 unit tests passed, plus nine repeated
+  fault cases. Ruff and strict mypy passed. Hosted readiness remains on
+  hold pending dedicated-resource and deployment verification.
+
+### Phase 7A.6.1
+
+**Phase 7A.6.1 — Distributed coordination reliability complete.**
+[Investigation, verification and all trial outcomes](PHASE7A6_1_RELIABILITY_REPORT.md)
+and [45 measured bursts](PHASE7A6_1_BURSTS.jsonl).
+
+- Gateway startup now warms at most 16 Redis connections under the
+  existing health deadline. Readiness keeps one PING. No change to the
+  100 ms cache budget, quota, ownership or invalidation checks.
+- Six matched default-pool covered host bursts per version succeeded
+  600/600. Cache command failures fell from 34 to zero. Median run
+  checkout p95 fell from 113.798 to 0.145 ms. HTTP p95 did not improve.
+- All 39 bursts without injected write stalls completed 100/100,
+  including six Docker smokes and six constrained-pool runs. Each of
+  six forced publication and release stalls returned one success and
+  99 deadlines. Every burst recorded one actual fake generation.
+- Final offline model run passed 424/424 in 143.62 s with 95% coverage.
+  An earlier run passed 423 and failed one follower read-count assertion.
+  An extra lost snapshot reproduced that sequence. Three unmodified
+  12-case repeats passed. Ruff, strict mypy and pip check passed.
+- The Phase 7A.5 trigger remains uncertain. Limited pools still timed
+  out, and a real Redis or host stall can exhaust bounded recovery.
+  Keep hosted release on hold.
+
+### Phase 7A.5 review
+
+**Phase 7A.5 review complete.** [Findings, verification history and
+completion matrix](PHASE7A5_REVIEW.md). Conditional go for a public
+source release and local portfolio demo. Hold hosted service release.
+No deployment, runtime architecture change or new load campaign.
+
+- Final model-enabled run passed 418/418 in 178.33 s with 95% combined
+  coverage. 256 unit, 118 integration and 44 end-to-end cases. Added
+  deterministic coverage of queue saturation followed by recovery.
+- Strict mypy now resolves the exporter consistently. Ruff lint, formatting,
+  pip check, isolated development install, Alembic and Docker smokes passed.
+  Both two-process bursts recorded one generation and 100 requests.
+  The Redis crash, pressure, pause and snapshot recovery probes passed.
+- Repeated host runs exposed intermittent burst and coordination timeouts.
+  No timeout, retry limit or existing assertion was relaxed. Investigate
+  host and Redis tail latency before claiming reliable delivery.
+- [Console](FRONTEND_STATUS.md#phase-7a5-release-review) passed 41 Vitest,
+  5 exporter and 37 distinct Chrome cases, static checks and production
+  build. Fixed a retained alias on denial, sparse-rate display, completion
+  token validation and unsafe benchmark field values.
+- All 96 hardened runs reconciled and archived reports regenerated in
+  temporary copies. The 30 ms and repeatable 100 RPS goals remain open.
+  Optional encoder pins have advisories. Requalify before expanding use.
+
+### Earlier milestones
 
 **READY WITH DOCUMENTED LIMITATIONS** for a local V1 portfolio release.
 Phase 6 hardening and the new measurement campaign are complete.
@@ -52,7 +175,28 @@ are available in the browser. Strict type checking, lint, formatting,
 the production build, 38 frontend tests, 16 Chrome checks across two
 configurations, 48 unit checks and 4 selected gateway integration checks
 passed. See [frontend status](FRONTEND_STATUS.md#phase-7a3-advanced-analytics-and-demonstrations)
-for coverage limits, commands and screenshots. Phase 7A.4 is next.
+for coverage limits, commands and screenshots.
+
+**Phase 7A.4 console refinement complete.** All ten console routes passed
+the six-width, two-theme responsive matrix. Chrome passed 32 distinct
+browser tests across the matrix and fake-provider, local FAQ and closed-port
+configurations. Axe reported zero violations across 40 scans. Strict
+TypeScript, ESLint, Prettier, production build and 39 frontend tests passed.
+The production Overview entry shrank from 422,389 to 329,114 uncompressed
+JavaScript bytes. See [frontend status](FRONTEND_STATUS.md#phase-7a4-ui-refinement-and-accessibility)
+for timings, screenshots and remaining verification limits.
+
+**Phase 7A.4 public explorer extension verified.** The signed-out Overview
+now offers a six-step introduction and direct access to the Architecture
+Explorer. Its 19 nodes, eight simulated paths, seven timelines, six engineering
+sections and the 96-checkpoint historical explorer work without a gateway.
+Live data remains tenant-authorized. Strict TypeScript, lint, formatting,
+production build, 39 Vitest cases, two exporter tests and 36 distinct Chrome
+tests passed across configurations and targeted reruns. Axe found zero
+violations across 64 final scans. Verified direct anonymous rejection,
+member restrictions, local FAQ reuse and switching disposable tenants.
+See [access, evidence and limitations](FRONTEND_STATUS.md#public-explorer-and-live-console).
+That extension made no backend changes or new benchmark runs.
 
 ### Historical Phase 6 review checkpoints
 

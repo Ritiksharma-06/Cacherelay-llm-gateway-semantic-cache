@@ -44,7 +44,7 @@ export function BenchmarkExplorer() {
       <div className="page-title">
         <div>
           <h1>Benchmark Explorer</h1>
-          <p>Historical Phase 6 measurements from the final hardening campaign.</p>
+          <p>Historical Benchmark Results · Phase 6 hardening campaign</p>
         </div>
       </div>
       <Card className="console-panel">
@@ -82,80 +82,113 @@ export function BenchmarkExplorer() {
           workers, and Redis and PostgreSQL in Docker. Host contention and scheduled drops affect
           results. Timed metrics exclude warmups and generation prices are simulated.
         </p>
+        <p>
+          Each checkpoint is one k6 run. Compare matching workloads, worker counts, preparation and
+          offered load. Client percentiles cover completed requests. Quota rejections are counted
+          separately.
+        </p>
+        <div className="console-actions">
+          {['burst', 'quota'].map((value) => (
+            <button
+              key={value}
+              type="button"
+              className="button"
+              onClick={() => {
+                setSearch({ workload: value })
+                setWorkers('all')
+                setWarmth('all')
+                setSource('')
+              }}
+            >
+              {value === 'burst' ? 'Single-flight bursts' : 'Quota rejection'}
+            </button>
+          ))}
+        </div>
       </Card>
       <Card className="console-panel">
         <h2>Compare runs</h2>
         {runs.length > 0 ? (
-          <div
-            className="dashboard-table"
-            tabIndex={0}
-            role="region"
-            aria-label="Benchmark comparison"
-          >
-            <table aria-label="Benchmark comparison">
-              <thead>
-                <tr>
-                  {[
-                    'Run',
-                    'Requests',
-                    'Req/s',
-                    'Client P50 / P95 / P99 (ms)',
-                    'Hit rate',
-                    'Generation calls',
-                    'Unexpected errors',
-                    'Drops',
-                    'Estimated generation',
-                    'Estimated savings vs A',
-                  ].map((column) => (
-                    <th scope="col" key={column}>
-                      {column}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((run) => (
-                  <tr key={run.source}>
-                    <th scope="row">
-                      <button
-                        type="button"
-                        className="text-accent underline text-left"
-                        aria-pressed={selected?.source === run.source}
-                        onClick={() => setSource(run.source)}
-                      >
-                        {run.variant} · {run.warm ? 'Warm' : 'Cold'} · {run.replicas}w · {run.vus}{' '}
-                        VUs · rep {run.rep}
-                      </button>
-                    </th>
-                    <td>{run.n}</td>
-                    <td>{display(run.rps)}</td>
-                    <td>
-                      {[run.client_p50, run.client_p95, run.client_p99]
-                        .map((value) => display(value))
-                        .join(' / ')}
-                    </td>
-                    <td>{display(run.hit_pct, '%')}</td>
-                    <td>{run.calls}</td>
-                    <td>
-                      {run.errors} ({display(run.n ? (100 * run.errors) / run.n : null, '%')})
-                    </td>
-                    <td>{run.dropped_iterations}</td>
-                    <td>{money(run.gen_usd)}</td>
-                    <td>{money(run.saved_usd)}</td>
+          <>
+            <p className="dashboard-note" id="benchmark-table-help">
+              Scroll to see more runs and columns. Select a run to update the checkpoint below.
+            </p>
+            <div
+              className="dashboard-table benchmark-table"
+              tabIndex={0}
+              role="region"
+              aria-label="Benchmark comparison"
+              aria-describedby="benchmark-table-help"
+            >
+              <table aria-label="Benchmark comparison">
+                <thead>
+                  <tr>
+                    {[
+                      'Run',
+                      'Requests',
+                      'Delivered req/s',
+                      'Client P50 / P95 / P99 (ms)',
+                      'Hit rate',
+                      'Generation calls',
+                      'Coalesced',
+                      'Call reduction vs A',
+                      'Unexpected errors',
+                      'Drops',
+                      'Estimated generation',
+                      'Estimated savings vs A',
+                    ].map((column) => (
+                      <th scope="col" key={column}>
+                        {column}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {runs.map((run) => (
+                    <tr key={run.source}>
+                      <th scope="row">
+                        <button
+                          type="button"
+                          className="benchmark-selector text-accent underline text-left"
+                          aria-pressed={selected?.source === run.source}
+                          aria-controls="selected-checkpoint"
+                          onClick={() => setSource(run.source)}
+                        >
+                          {run.variant} · {run.warm ? 'Warm' : 'Cold'} · {run.replicas}w · {run.vus}{' '}
+                          VUs · rep {run.rep}
+                        </button>
+                      </th>
+                      <td>{run.n}</td>
+                      <td>{display(run.rps)}</td>
+                      <td>
+                        {[run.client_p50, run.client_p95, run.client_p99]
+                          .map((value) => display(value))
+                          .join(' / ')}
+                      </td>
+                      <td>{display(run.hit_pct, '%')}</td>
+                      <td>{run.calls}</td>
+                      <td>{run.coalesced}</td>
+                      <td>{display(run.reduction_pct, '%')}</td>
+                      <td>
+                        {run.errors} ({display(run.n ? (100 * run.errors) / run.n : null, '%')})
+                      </td>
+                      <td>{run.dropped_iterations}</td>
+                      <td>{money(run.gen_usd)}</td>
+                      <td>{money(run.saved_usd)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : (
           <p>No checkpoints match the selected filters.</p>
         )}
         <p>
-          A caches off, B runs exact caching without coordination in the benchmark harness, C adds
-          single-flight and D enables approved FAQ reuse. Hit rate divides exact and semantic hits
-          by admitted cache-opted requests, including any degraded bypasses and coalesced followers.
-          Quota rejections are tracked separately from unexpected errors. The reporter supplies
-          savings only for matched, reconciled, fully delivered trials.
+          Variant A disables caching. B runs exact caching without coordination in the benchmark
+          harness. C adds single-flight and D enables approved FAQ reuse. Hit rate divides exact and
+          semantic hits by admitted cache-opted requests, including any degraded bypasses and
+          coalesced followers. Quota rejections are tracked separately from unexpected errors. The
+          reporter supplies savings only for matched, reconciled, fully delivered trials.
         </p>
       </Card>
       {selected && <RunDetails run={selected} />}
@@ -165,9 +198,9 @@ export function BenchmarkExplorer() {
 
 function RunDetails({ run }: { run: Run }) {
   return (
-    <Card className="console-panel">
+    <Card className="console-panel" id="selected-checkpoint">
       <h2>Selected checkpoint</h2>
-      <p>
+      <p aria-live="polite">
         {variants[run.variant as keyof typeof variants]} ·{' '}
         <time dateTime={run.started}>{new Date(run.started).toLocaleString()}</time>
       </p>

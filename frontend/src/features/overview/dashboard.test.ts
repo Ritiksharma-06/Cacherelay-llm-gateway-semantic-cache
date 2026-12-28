@@ -1,6 +1,14 @@
 ﻿import { expect, it } from 'vitest'
 import { parseUsage, type Entry } from '../../api/usage'
 import { summarize, windowData } from './dashboard'
+import { display } from './DashboardCharts'
+
+it('distinguishes sparse daily traffic from zero and incomplete windows', () => {
+  const daily = windowData({ start, end, entries: [entry()], capped: false }, 86400)
+  expect(display(daily.rps, ' req/s')).toBe('<0.001 req/s')
+  expect(display(0, ' req/s')).toBe('0 req/s')
+  expect(display(null, ' req/s')).toBe('Unavailable')
+})
 
 const end = Date.parse('2026-01-01T12:00:00Z')
 const start = end - 86_400_000

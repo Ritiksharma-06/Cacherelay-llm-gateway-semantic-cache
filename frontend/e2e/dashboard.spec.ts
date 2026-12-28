@@ -1,7 +1,6 @@
 ﻿import { expect, test, type Page } from '@playwright/test'
 
 const adminKey = process.env.CACHERELAY_SMOKE_ADMIN_KEY
-const liveGateway = 'http://127.0.0.1:' + (process.env.GATEWAY_PORT ?? '8000')
 const usagePath = '**/v1/usage?limit=100'
 
 function metric(page: Page, label: string) {
@@ -48,6 +47,7 @@ test('populated dashboard is responsive and exposes chart data from the keyboard
   )
   await page.route(usagePath, (route) => route.fulfill({ json: fixture() }))
   await page.goto('/')
+  await page.getByRole('link', { name: 'Connect to Gateway', exact: true }).click()
   await page.getByLabel('Tenant admin API key').fill('browser-fixture')
   await page.getByRole('button', { name: 'Connect', exact: true }).click()
   await expect(metric(page, 'Total requests')).toHaveText('1')
@@ -65,13 +65,14 @@ test('populated dashboard is responsive and exposes chart data from the keyboard
   await expect(metric(page, 'P95 latency')).toHaveText('12 ms')
 })
 
-test('live fake-provider traffic updates overview through Vite and recovers from a failed read', async ({
+test('live fake-provider traffic updates overview and recovers from a failed read', async ({
   page,
   request,
 }, info) => {
   test.skip(!adminKey, 'Provide a disposable tenant admin key for live verification.')
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto('/')
+  await page.getByRole('link', { name: 'Connect to Gateway', exact: true }).click()
   await expect(page.getByText('Ready', { exact: true })).toBeVisible()
   await page.getByLabel('Tenant admin API key').fill(adminKey!)
   await page.getByRole('button', { name: 'Connect', exact: true }).click()
@@ -83,7 +84,7 @@ test('live fake-provider traffic updates overview through Vite and recovers from
     temperature: 0,
   }
   for (const outcome of ['MISS', 'EXACT_HIT']) {
-    const response = await request.post(liveGateway + '/v1/chat/completions', {
+    const response = await request.post('/v1/chat/completions', {
       headers: { Authorization: 'Bearer ' + adminKey, 'X-Cache-Mode': 'exact' },
       data,
     })
@@ -99,7 +100,7 @@ test('live fake-provider traffic updates overview through Vite and recovers from
     ['Cache hit rate', '50%'],
     ['Exact cache hits', '1'],
     ['Cache misses', '1'],
-    ['Upstream provider calls', '1'],
+    ['Recorded generation attempts', '1'],
     ['Estimated cost savings', 'Unavailable'],
   ])
     await expect(metric(page, label!)).toHaveText(value!)
@@ -127,6 +128,7 @@ test('console remains navigable with a closed gateway target', async ({ page }, 
     'Run against a closed loopback GATEWAY_PORT.',
   )
   await page.goto('/')
+  await page.getByRole('link', { name: 'Connect to Gateway', exact: true }).click()
   await expect(page.getByText('Health unavailable', { exact: true })).toBeVisible()
   await expect(page.getByText('Unknown', { exact: true })).toHaveCount(3)
   await page.getByLabel('Tenant admin API key').fill('offline-smoke')

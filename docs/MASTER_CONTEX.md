@@ -1,6 +1,6 @@
 # LLM Gateway & Semantic Caching Platform — Master Context
 
-Updated: 25 December 2026 | Design revision 3
+Updated: 27 December 2026 | Design revision 3
 
 ## 1. Mission and positioning
 
@@ -18,6 +18,23 @@ Build an independent, production-oriented LLM gateway that reduces redundant mod
 - Record changes, trade-offs, remaining issues, validation commands/results and benchmark environment after each milestone. Targets here are not achievements.
 
 ## 3. Current state
+
+### Phase 7A.5 release review
+
+- [Independent review and completion matrix](PHASE7A5_REVIEW.md). Conditional
+  go for publishing the reviewed source and demonstrating it on loopback.
+  Hold hosted service release. No architecture or gateway runtime change.
+- The full offline-model run passed 418 tests including 44 end-to-end.
+  Two Docker smokes each committed 100 burst requests and one generation.
+  Repeated host tests also exposed intermittent coordination failures at
+  the existing deadlines. Keep the bounded recovery and ownership checks.
+- The optional [console](FRONTEND_STATUS.md#phase-7a5-release-review)
+  runs separately from the V1 backend. Public architecture simulations and
+  historical evidence work with the gateway offline. Live tenant actions
+  require gateway authorization. The browser has no operator trace feed.
+- All 96 Phase 6 hardened checkpoints reconciled. Performance targets remain
+  open. Keep the optional FAQ environment isolated pending dependency review
+  and requalification. No new benchmark campaign or paid calls.
 
 ### Final V1 hardening
 

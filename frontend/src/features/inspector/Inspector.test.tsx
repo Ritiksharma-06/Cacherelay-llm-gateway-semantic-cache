@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import { createQueryClient } from '../../app/query'
 import { SessionProvider } from '../../app/session'
-import { elapsedDelta, Inspector } from './Inspector'
+import { elapsedDelta } from '../playground/requestMetrics'
+import { Inspector } from './Inspector'
 
 it('computes signed elapsed differences and preserves unavailable measurements', () => {
   expect(elapsedDelta(12.25, 4)).toBe('-8.3 ms')
@@ -37,6 +38,9 @@ it('discards accounting after authorization fails and restores it only after a s
     })
   const fetch = vi
     .fn()
+    .mockImplementationOnce(async () =>
+      Response.json({ object: 'list', data: [{ object: 'model', id: 'fake-chat' }] }),
+    )
     .mockImplementationOnce(async () => snapshot())
     .mockImplementationOnce(async () => Response.json({}, { status: 403 }))
     .mockRejectedValueOnce(new TypeError('Network failure'))
@@ -53,6 +57,7 @@ it('discards accounting after authorization fails and restores it only after a s
   )
   fireEvent.change(screen.getByLabelText('Gateway API key'), { target: { value: 'test-key' } })
   fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+  await screen.findByRole('heading', { name: 'Request records' })
   const refresh = () =>
     fireEvent.click(screen.getByRole('button', { name: 'Refresh server accounting' }))
   const row = 'fake-chat · 200 · MISS'

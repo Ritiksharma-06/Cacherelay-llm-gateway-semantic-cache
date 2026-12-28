@@ -26,7 +26,7 @@ it('checks only public health endpoints and displays real dependency failures', 
         ),
   )
   vi.stubGlobal('fetch', fetch)
-  mount()
+  mount('/?live=1')
   expect(screen.getByText('Checking gateway')).toBeVisible()
   expect(await screen.findByText('Not ready')).toBeVisible()
   expect(screen.getByText('Redis').parentElement).toHaveTextContent('down')
@@ -52,7 +52,7 @@ it('removes stale successes on refresh failure and allows recovery', async () =>
     )
   })
   const user = userEvent.setup()
-  mount()
+  mount('/?live=1')
   expect(await screen.findByText('Ready')).toBeVisible()
   const refresh = screen.getByRole('button', { name: 'Refresh' })
   unavailable = true
@@ -69,7 +69,7 @@ it('keeps accounting disconnected by default and supports theme changes', async 
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)
   mount('/cache')
-  expect(screen.getByRole('heading', { name: 'Cache Analytics' })).toBeVisible()
+  expect(await screen.findByRole('heading', { name: 'Cache Analytics' })).toBeVisible()
   expect(screen.getByLabelText('Tenant admin API key')).toBeVisible()
   await userEvent.click(screen.getByRole('button', { name: 'Switch to light theme' }))
   expect(localStorage.getItem('cacherelay.theme')).toBe('light')

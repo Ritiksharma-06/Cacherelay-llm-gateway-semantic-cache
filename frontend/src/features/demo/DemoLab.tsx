@@ -6,6 +6,8 @@ import { getModels } from '../../api/chat'
 import { Button, Card } from '../../components/ui'
 import { display } from '../overview/DashboardCharts'
 import { demoJobs, matchesScenario, type LiveScenario } from './scenarios'
+import { Stories } from '../architecture/Stories'
+import '../architecture/explorer.css'
 
 const scenarios = {
   exact: {
@@ -58,6 +60,7 @@ export function DemoLab() {
         </div>
         {session && enabled && <Button onClick={disconnect}>Disconnect key</Button>}
       </div>
+      <Stories />
       {enabled ? (
         session ? (
           <Experiments key={session.id} session={session} />

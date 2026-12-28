@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Route, Routes, matchPath, useLocation } from 'react-router-dom'
 import { ChevronRight, Menu, PanelLeft, X, ArrowLeft, Monitor, Clock3 } from 'lucide-react'
 import { groups, pages } from './navigation'
@@ -6,13 +6,6 @@ import { Button, Card } from '../components/ui'
 import { Overview } from '../features/overview/Overview'
 import { ThemeSwitch } from './ThemeSwitch'
 import { SessionProvider } from './session'
-import { ApiDocs } from '../features/playground/ApiDocs'
-import { Playground } from '../features/playground/Playground'
-import { Inspector } from '../features/inspector/Inspector'
-import { Architecture } from '../features/architecture/Architecture'
-import { CacheAnalytics, ProviderHealth, UsageCost } from '../features/analytics/Analytics'
-import { BenchmarkExplorer } from '../features/benchmarks/BenchmarkExplorer'
-import { DemoLab } from '../features/demo/DemoLab'
 
 function Sidebar({ close }: { close?: () => void }) {
   return (
@@ -29,7 +22,7 @@ function Sidebar({ close }: { close?: () => void }) {
       <nav aria-label="Main">
         {groups.map(({ label, pages }) => (
           <div className="nav-group" key={label}>
-            <h2 className="eyebrow">{label}</h2>
+            <p className="eyebrow">{label}</p>
             {pages.map(({ title, icon: Icon, path }) => (
               <NavLink key={path} to={path} end title={title} aria-label={title} onClick={close}>
                 <Icon size={18} aria-hidden="true" />
@@ -60,15 +53,54 @@ function NotFound() {
 }
 
 const activeRoutes = {
-  '/playground': Playground,
-  '/inspector': Inspector,
-  '/architecture': Architecture,
-  '/docs': ApiDocs,
-  '/cache': CacheAnalytics,
-  '/providers': ProviderHealth,
-  '/usage': UsageCost,
-  '/benchmarks': BenchmarkExplorer,
-  '/demo': DemoLab,
+  '/playground': lazy(() =>
+    import('../features/playground/Playground').then((m) => ({ default: m.Playground })),
+  ),
+  '/inspector': lazy(() =>
+    import('../features/inspector/Inspector').then((m) => ({ default: m.Inspector })),
+  ),
+  '/architecture': lazy(() =>
+    import('../features/architecture/Architecture').then((m) => ({ default: m.Architecture })),
+  ),
+  '/docs': lazy(() =>
+    import('../features/playground/ApiDocs').then((m) => ({ default: m.ApiDocs })),
+  ),
+  '/cache': lazy(() =>
+    import('../features/analytics/Analytics').then((m) => ({ default: m.CacheAnalytics })),
+  ),
+  '/providers': lazy(() =>
+    import('../features/analytics/Analytics').then((m) => ({ default: m.ProviderHealth })),
+  ),
+  '/usage': lazy(() =>
+    import('../features/analytics/Analytics').then((m) => ({ default: m.UsageCost })),
+  ),
+  '/benchmarks': lazy(() =>
+    import('../features/benchmarks/BenchmarkExplorer').then((m) => ({
+      default: m.BenchmarkExplorer,
+    })),
+  ),
+  '/demo': lazy(() => import('../features/demo/DemoLab').then((m) => ({ default: m.DemoLab }))),
+}
+
+class RouteBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <Card className="console-panel">
+        <h1>Page unavailable</h1>
+        <p role="alert">Check your connection and reload. Reloading clears the console session.</p>
+        <Button className="self-start" onClick={() => window.location.reload()}>
+          Reload page
+        </Button>
+      </Card>
+    )
+  }
 }
 
 export function App() {
@@ -80,11 +112,13 @@ export function App() {
 }
 
 function ConsoleShell() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const destination = pathname + (pathname === '/' ? search : '')
   const current = pages.find((page) => matchPath(page.path, pathname))
   const title = current?.title ?? 'Page not found'
   const dialog = useRef<HTMLDialogElement>(null)
   const main = useRef<HTMLElement>(null)
+  const previousPath = useRef(destination)
   const [collapsed, setCollapsed] = useState(false)
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
   const close = () => dialog.current?.close()
@@ -92,9 +126,12 @@ function ConsoleShell() {
   useEffect(() => {
     document.title = title + ' · CacheRelay'
     if (dialog.current?.open) dialog.current.close()
-    main.current?.focus({ preventScroll: true })
-    window.scrollTo(0, 0)
-  }, [pathname, title])
+    if (previousPath.current !== destination) {
+      previousPath.current = destination
+      main.current?.focus({ preventScroll: true })
+      window.scrollTo(0, 0)
+    }
+  }, [destination, title])
 
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 1024px)')
@@ -112,6 +149,7 @@ function ConsoleShell() {
       </aside>
       <dialog
         ref={dialog}
+        id="mobile-navigation"
         aria-label="Navigation"
         onClick={(e) => {
           if (e.target === e.currentTarget) close()
@@ -133,6 +171,7 @@ function ConsoleShell() {
           className="icon-button mobile-toggle"
           aria-label="Open navigation"
           aria-haspopup="dialog"
+          aria-controls="mobile-navigation"
           onClick={() => dialog.current?.showModal()}
         >
           <Menu />
@@ -156,14 +195,24 @@ function ConsoleShell() {
           <ThemeSwitch />
         </div>
       </header>
-      <main id="content" ref={main} tabIndex={-1}>
-        <Routes>
-          <Route path="/" element={<Overview />} />
-          {Object.entries(activeRoutes).map(([path, View]) => (
-            <Route key={path} path={path} element={<View />} />
-          ))}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+      <main id="content" ref={main} tabIndex={-1} aria-label={title}>
+        <RouteBoundary key={pathname}>
+          <Suspense
+            fallback={
+              <p className="card console-panel" role="status">
+                Loading {title.toLowerCase()}…
+              </p>
+            }
+          >
+            <Routes>
+              <Route path="/" element={<Overview />} />
+              {Object.entries(activeRoutes).map(([path, View]) => (
+                <Route key={path} path={path} element={<View />} />
+              ))}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </RouteBoundary>
       </main>
     </div>
   )

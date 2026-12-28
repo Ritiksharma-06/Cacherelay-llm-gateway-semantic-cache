@@ -1,5 +1,46 @@
 # Frontend status
 
+## Phase 7A.5 release review
+
+27 December 2026 · [Findings and full matrix](PHASE7A5_REVIEW.md).
+The optional console passed local functional and layout verification.
+Use the [access matrix](#public-explorer-and-live-console) for the current
+routes. Earlier milestone descriptions below are historical.
+
+| Check | Observed result |
+| --- | --- |
+| Install and build | Isolated `npm.cmd ci` installed 248 packages. npm audit reported zero vulnerabilities. Strict TypeScript, ESLint, Prettier and production build passed. Main JS 336.95 kB before gzip. |
+| Regression tests | 41 Vitest cases in 11 files and 5 Python exporter tests passed. Analytics clears its alias filter on 403. Sparse positive daily rates stay distinct from zero. Chat rejects inconsistent token totals. The exporter rejects invalid k6 values before publication. |
+| Browser | Installed Chrome, one worker. 36 tests passed with an isolated live target and 5 with a closed target. Four public cases overlap, giving 37 distinct passes. All six live test tenants were disabled afterward. |
+| Public and responsive | The public journey guarded 12 views against gateway calls. Ten console routes at six widths in both themes passed. Axe reported no violations in 24 public and 40 console scans per complete matrix. Keyboard navigation, fit, zoom, reduced motion and credential rejection passed. |
+| Production preview | With a closed gateway target, 12 public deep links loaded with no fetch, XHR or WebSocket requests. Playback worked. JSON requests for metrics, invalidation, a different usage limit and an extra models query returned 404 without a cross-origin grant. |
+| Historical evidence | Strict verification reconciled 96 checkpoints. The projection check matched. Marker scans found no matching credentials, private key headers, connection URLs or sensitive JSON keys in the projection or production assets. |
+
+To reproduce, use the [host gateway setup](#run-a-local-demonstration)
+against disposable stores with the pinned FAQ model, fake delay 800 ms and
+an empty model route override. For the pricing assertion set the fake-v1
+generation price to USD 1 input and USD 2 output per million tokens with
+version `demo`. Use six separate fresh fake-only tenants, each with a
+600-second exact TTL. Supply keys privately in the test process environment.
+
+- Set `CACHERELAY_SMOKE_ADMIN_KEY`, `CACHERELAY_LAB_ADMIN_KEY` and
+  `CACHERELAY_PLAYGROUND_ADMIN_KEY` to distinct admin credentials.
+- Use an ordinary member for `CACHERELAY_PLAYGROUND_MEMBER_KEY` and separate
+  FAQ-approved admins for `CACHERELAY_PLAYGROUND_SEMANTIC_KEY` and
+  `CACHERELAY_LAB_SEMANTIC_KEY`.
+- In `frontend/` set `PLAYWRIGHT_CHANNEL=chrome`, the matching `GATEWAY_PORT`,
+  `VITE_ENABLE_LOCAL_DEMOS=1` and `CACHERELAY_LAB_CHECK_PRICING=1`.
+  Run `npm run test:e2e -- --workers=1 --grep-invert "closed gateway target"`.
+  A single worker keeps the smoke tenant empty until the lab's isolation
+  check finishes. Never put keys in Vite variables.
+- In a separate shell without keys or the lab flag, set `GATEWAY_PORT` to
+  a closed port, `CACHERELAY_SMOKE_OFFLINE=1` and the Chrome channel.
+  Run `npm run test:e2e -- --workers=1 --grep "closed gateway target|public.spec.ts"`.
+
+Chrome and automated accessibility checks leave other engines, real
+devices and screen-reader behavior unverified. Static hosting requires
+SPA fallback. Keep the development gateway and operator endpoints private.
+
 ## Phase 7A.0 foundation
 
 26 December 2026 · See the [integration matrix and roadmap](FRONTEND_PLAN.md),
@@ -197,7 +238,263 @@ The shared batch now distinguishes expiration of the total run budget from user 
 - The final full Chrome run passed 15 checks, with one failure and one configuration-specific skip. The live FAQ test received two gateway `MISS` outcomes, which the lab reported accurately. The same test on a fresh tenant passed separately with `MISS` followed by `SEMANTIC_HIT`. The reviewed browser data did not identify the reason for the failed semantic reuse. The skipped closed-port check passed separately. Evidence is in `frontend/test-results/phase-7a3-review-final/`, `phase-7a3-review-faq/` and `phase-7a3-review-offline/`.
 - One initial 100-request gateway burst returned two `coordination_busy` responses with Redis lookup and snapshot timeouts. The recorded behavior matches the documented [Phase 6 recovery boundary](PHASE6_REVIEW.md#single-flight-recovery-checks). All nine selected backend integration cases, including three 100-request bursts, passed when rerun with the browser suite idle. This review left backend code and timing budgets unchanged.
 
-## Pending
+## Phase 7A.4 UI refinement and accessibility
 
-- 7A.4 — Responsive refinement, accessibility and UX review
-- 7A.5 — Security, integration tests, documentation and release review
+### Browser audit and changes
+
+- The baseline rendered all ten routes and the unknown-route fallback at
+  360, 390, 768, 1024, 1440 and 1920 CSS pixels in both themes. Chrome
+  reported zero viewport overflows across those 132 checks. At 390 px, the
+  full request ID occupied almost the entire visible activity table. IDs
+  now wrap and the labeled table region supports horizontal scrolling.
+  The benchmark table also used most of the page height and wrapped each
+  run identifier across several lines. Its comparison region now scrolls
+  within the card and keeps the column headers visible.
+- The wrapped architecture path was hard to follow on narrow screens, and
+  the full component button grid pushed component details down. The mobile
+  diagram now reads from top to bottom. A component selector provides access
+  to the full catalogue alongside the details.
+- Missing token readings looked like low values because the chart drew an
+  axis and gap marks even for an entirely unavailable series. The plot is
+  omitted in that state and the data disclosure identifies unavailable
+  intervals. Each chart now offers one keyboard disclosure for its data,
+  with interval previews for pointer users. The Overview label specifies
+  recorded generation attempts, and benchmarks label delivered throughput.
+- The shell now lets Tab reach the skip link on initial load and moves focus
+  into the destination on route changes. The native navigation dialog
+  returns focus on Escape. Control outlines are stronger in both themes,
+  touch targets are larger on coarse pointers, and health announcements
+  focus on the current status and explanation.
+- Overview and API Documentation guide users through local provisioning,
+  the first request, exact reuse and single-flight. Links distinguish live
+  inspection, conceptual architecture and historical benchmark evidence.
+  The Playground places validation beside the request controls and gives
+  next steps for model lookup, key rejection and failed requests.
+- Overview now replaces its last accepted accounting snapshot on a
+  401 or 403. A failed manual recheck cannot reveal the old snapshot.
+  Manual refresh can recover access, while automatic polling pauses on denial.
+  Routine transient failures still identify last-good readings as stale.
+
+### Performance and privacy
+
+- Vite now builds separate route chunks behind the shared console shell.
+  Architecture data and the benchmark projection load on their routes.
+  Request Inspector and Playground format JSON and commands when opened.
+  The primary Overview remains available in the entry bundle.
+- Production code uses the existing same-origin allowlist and credential
+  redaction. The browser fixture checks storage after connecting, and
+  the live session checks exercise member denial and tenant-scoped
+  accounting. Request and provider response data are rendered as text.
+  Bash and PowerShell exports use a bearer placeholder with shell-specific
+  quoting. The only application setting stored across sessions is the theme.
+- Query options retain the existing 15-second health and 30-second tenant
+  accounting polling intervals. Analytics reuses its window computation when
+  no alias filter is active. Explicit refresh continues to revalidate the
+  enabled reads, and lab dispatch continues to verify the model alias afresh.
+- The production bundle scan found zero strings matching gateway key,
+  provider key and async PostgreSQL connection URL signatures. This check
+  covered the emitted JavaScript for both builds. Axe is a pinned test-only
+  dependency.
+
+### Before and after measurements
+
+Windows, Node 24.22.3, Vite 8.4.6 and Chrome 159.0.8154.113. Nine alternating
+first visits per production build at 1440 × 950, using fresh browser
+contexts, local Vite preview, mocked health and a one-record accounting
+fixture. Paint and DOMContentLoaded timings are local observations.
+The baseline FCP ranged from 228 to 864 ms and the final FCP from 212
+to 344 ms. The final median FCP and DOMContentLoaded times were a few
+milliseconds higher on this local run.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Initial JS, uncompressed | 422,389 B | 329,114 B |
+| Initial JS, HTTP encoded payload | 121,969 B | 104,062 B |
+| Total emitted JS, uncompressed | 422,389 B | 430,540 B |
+| Median first contentful paint | 260 ms | 264 ms |
+| Median DOMContentLoaded | 111.4 ms | 114.5 ms |
+| Connected Overview DOM elements | 699 | 622 |
+| Explicit main-content tab stops in that fixture | 31 | 1 |
+| API reads through the first connected render | 3 | 3 |
+
+Overview requests one JS resource in both builds. In the final build,
+the first Architecture visit adds 3,395 encoded bytes and the first
+Benchmark visit adds 8,198. Both were included in the original entry.
+Cold font transfer was 48,368 bytes in both builds. The read sequence
+was liveness, readiness and one tenant usage request. Raw timing and
+asset observations are in the local
+[performance artifact](../frontend/test-results/phase-7a4/performance.json).
+
+### Verification and acceptance
+
+| Gate | Verified result |
+| --- | --- |
+| Browser audit and visual refinement | Reviewed layout and data presentation across every console route, with desktop and mobile comparisons in both themes. |
+| Responsive layouts | 120 route and viewport checks passed at 360, 390, 768, 1024, 1440 and 1920 CSS pixels in both themes. The shell suite also passed at 320 px and covered the unknown-route fallback. Twelve production preview checks covered representative routes with a 390 px touch viewport and an effective 720 CSS px at 2× scale. |
+| Accessibility | Axe 4.14.1 reported zero WCAG A/AA violations in 40 scanned route and theme combinations at 390 and 1440 px. Chrome keyboard checks covered skip navigation, destination focus, drawer dismissal and focus return, chart disclosures, table scrolling, diagram selection, benchmark selection and form feedback. Calculated control border contrast ranged from 3.45:1 to 3.74:1 against the relevant theme surfaces. |
+| Getting started and core workflows | The browser walked through connection, authentication, Overview, Playground, Inspector, Architecture, Cache Analytics, Provider Health, Usage & Cost, Benchmark Explorer and Demo Lab. Live fake-provider checks observed bypass, exact reuse, two coalesced followers, cancellation and tenant-admin accounting. The optional local model exercised approved FAQ reuse in both entry points. |
+| Performance | Production entry JS decreased by 22.1% uncompressed and 14.7% over local HTTP. First visits made the same number of API reads. |
+| Connection and privacy | Verified closed-port navigation, stale data, refresh recovery, revocation followed by an outage, rejected model discovery, member denial, separate tenant usage, credential placeholders and session clearing. |
+| Project checks | ESLint and Prettier passed. Strict TypeScript and production build passed. Vitest passed 39 tests across 11 files. Chrome passed 15 refinement tests, 14 live and fixture smoke tests, 2 FAQ tests and 1 closed-port test in separate configurations. The four 390/1440 visual and accessibility cases passed again after the final benchmark header adjustment. |
+
+The first optional FAQ run passed the Playground case. The Lab case
+reported two gateway misses and failed its expected-sequence assertion.
+Both tests passed on fresh tenants in the isolated rerun. The browser
+evidence did not establish the cause of the first pair of misses.
+
+### Local evidence and remaining limits
+
+- Desktop [dark Overview](../frontend/test-results/phase-7a4/desktop-dark.png)
+  and [light Architecture](../frontend/test-results/phase-7a4/desktop-light.png).
+- Mobile [dark Playground](../frontend/test-results/phase-7a4/mobile-dark.png)
+  and [light Benchmark Explorer](../frontend/test-results/phase-7a4/mobile-light.png).
+- Route screenshots, live fake-provider screenshots and the offline
+  screenshot are under `frontend/test-results/phase-7a4-visual-final/`,
+  `phase-7a4-live-final/` and `phase-7a4-offline/`. These are local test artifacts.
+- Browser coverage is Chrome. Hands-on screen-reader testing and coverage
+  on other browser engines remain open. Accounting views still reflect
+  the latest 100 best-effort records, provider availability and breaker
+  state still require an operator data source, and historical benchmarks
+  describe their recorded local configuration.
+
+### File inventory
+
+| Area | Files |
+| --- | --- |
+| Console shell, styles and access feedback | `frontend/src/app/App.tsx`, `app/session.tsx`, `api/client.ts`, `styles.css` |
+| Overview and tenant analytics | `frontend/src/features/overview/Overview.tsx`, `DashboardUsage.tsx`, `DashboardCharts.tsx`, `GatewayHealth.tsx`, and `features/analytics/Analytics.tsx` |
+| Playground and documentation | `frontend/src/features/playground/Playground.tsx`, `RunDetails.tsx`, `ApiDocs.tsx` |
+| Architecture and benchmarks | `frontend/src/features/architecture/Architecture.tsx`, `frontend/src/features/benchmarks/BenchmarkExplorer.tsx` |
+| Verification | New `frontend/e2e/refinement.spec.ts`. Updated `frontend/e2e/dashboard.spec.ts`, `frontend/src/app/App.test.tsx`, `frontend/src/features/analytics/analytics.test.tsx`, `frontend/playwright.config.ts`, `frontend/package.json` and `frontend/package-lock.json`. |
+| Status | `docs/FRONTEND_STATUS.md` and `docs/DEVELOPMENT_STATUS.md` |
+
+Phase 7A.4 is complete for the local console. Phase 7A.5 is the next
+separately assigned release verification.
+
+## Public explorer and live console
+
+Phase 7A.4 extension · 26 December 2026. Start the frontend alone using
+the [README](../README.MD#engineering-console-phase-7a-foundation). The
+following matrix supersedes earlier descriptions of signed-out behavior.
+
+| Route | Without a key | With gateway authorization |
+| --- | --- | --- |
+| `/`, `/?view=project` | Introduction, illustrated comparison, six getting-started steps and five use cases | Root shows the live dashboard. The project link retains access to the introduction. |
+| `/?live=1` | Explicit health checks and connection form | Tenant admin usage and refresh |
+| `/architecture` | Conceptual Simulation, component inspection, `?view=systems` and `?view=engineering` | Same content plus links to live tools |
+| `/benchmarks`, `/docs` | Historical Benchmark Results, setup and API examples | Same public content |
+| `/playground` | Editable example and copyable commands with a placeholder key | Authorized model discovery, explicit chat submission and sample runs |
+| `/demo` | Seven timelines and historical quota evidence | Live lab requires a development build, `VITE_ENABLE_LOCAL_DEMOS=1`, a disposable key and an isolated fake-only gateway |
+| `/inspector` | Metadata explanation and connection form | Verified session history. Only tenant admins can match server records. |
+| `/cache`, `/usage` | Purpose and connection form | Tenant admin cache outcomes, attempt tokens and estimated costs |
+| `/providers` | Purpose and connection form | Authorized aliases for members. Tenant admins also see recorded attempts. |
+
+### Architecture and evidence
+
+The 19 interactive nodes combine the compatible HTTP endpoint with FastAPI
+and tenant isolation with identity resolution. Select a node for its
+responsibility, technology, inputs and outputs, source paths, failure modes
+and scaling constraints. The lazy-loaded map uses the existing React,
+Lucide and SVG stack. It supports zoom, pan, fit, reset and a fullscreen
+dialog. Playback supports pause, stepping, restart, four speeds and
+reduced motion. Eight paths cover exact hits and misses, semantic hits and
+rejection, bypass, a coalesced follower, quota rejection and failover.
+
+- Checked validation and admission order against `app/api/gateway.py` and
+  `app/gateway/service.py`. The registry chooses eligible routes before
+  admission. Even bypass requests consume quota.
+- Checked key scope and generation fencing against `app/cache/identity.py`
+  and `app/cache/exact.py`. The model shows exact lookup, eligible FAQ
+  checks, leader recheck, bounded follower wait and conditional publication
+  from `app/coordination/singleflight.py`. A lost lease can allow duplicate
+  execution. The router applies per-worker circuits and bounded attempts.
+- Accounting and telemetry appear as side effects. The simulation presents
+  selected paths through the code. It cannot measure stage latency or replay
+  a request. Six engineering sections cover implementation choices, evidence
+  and limits. All 35 distinct referenced repository paths resolved.
+- The seven local timelines cover stampedes, semantic eligibility, failover,
+  tenant boundaries, invalidation, replication and accounting. The two-worker
+  benchmark used direct harness traffic. Production balancing and redundant
+  stores are future deployment options. Failure injection stays outside the UI.
+
+### Security and benchmark publication
+
+FastAPI enforces key validity, allowed models, cache policy and tenant roles.
+The browser retains the token in memory and scopes query keys by a random
+session ID. Disconnect or a detected 401 aborts outstanding work and clears
+private queries, drafts and runs. A 403 removes a denied accounting snapshot
+while preserving member capabilities. Reload clears the session. Connecting
+keeps the requested page and public Playground draft without sending chat.
+Only the theme persists. No operator metrics or trace endpoint was added.
+
+The public campaign comes from `benchmarks/results/hardened/`. The existing
+`frontend/scripts/export_benchmarks.py` verifies the protocol and each run,
+compares matched trials and exports approved fields to
+`frontend/src/features/benchmarks/hardened.json`. The exporter check matched
+all 96 reconciled checkpoints across seven workloads. Inspected the fields
+and scanned for prompts, hostnames, tenant identifiers and credentials.
+The production bundle scan found no matching gateway or provider keys,
+private key headers or database connection strings. No campaign was rerun.
+The coordinated 100-client bursts recorded one generation in this local
+fake-provider campaign. Estimates and observed latencies depend on that
+configuration. See [methodology and limitations](BENCHMARKS.md).
+
+### Verification and local evidence
+
+| Phase 7A.4 acceptance area | Verified result |
+| --- | --- |
+| Static checks and production | Strict TypeScript, ESLint, Prettier and Vite build passed. Main JS 336.78 kB, lazy architecture JS 35.30 kB and benchmark JS 60.60 kB before gzip. |
+| Automated tests | 39 Vitest tests in 11 files and 2 Python exporter tests passed. No backend implementation changed. |
+| Chrome | 36 distinct tests passed across configurations after targeted reruns. 17 shell, workflow and live gateway tests, 1 closed-port test, 3 public experience tests and 15 refinement tests. |
+| Public access | 12 views at six widths with a closed gateway target and a request guard. Zero health, API or metrics calls. The production preview exercised all nodes, the timeline, benchmarks and public gates with zero fetch, XHR or WebSocket requests. |
+| Layout and accessibility | Console fixtures covered ten routes × six widths × two themes. Public layouts covered 360, 390, 768, 1024, 1440 and 1920 px. Axe reported zero violations in 24 public and 40 console scans after correcting label mismatches. Keyboard, focus restoration and reduced motion passed. |
+| Authentication and isolation | Direct anonymous models, usage and chat requests returned 401. Local admin, member, approved FAQ and same-browser tenant switch passed. Fixtures covered invalid and later rejected credentials, 403 followed by outage, no automatic chat and storage cleanup. Disposable test tenants were disabled. |
+
+Inspected Chrome screenshots and changed the phone layout from five to
+three columns, brought step text closer to playback and highlighted the
+current connector. A live accounting assertion initially timed out. A
+targeted retry after allowing for the read and correcting the tenant admin
+field locator verified two coalesced responses and no first-tenant history
+after switching. Local PNGs are in `frontend/test-results/explorer-evidence/`.
+They include the public project, desktop and phone maps, animated miss,
+semantic inspection, timeline, engineering sections, historical results
+and an authenticated disposable tenant's aggregate cache view.
+
+The map now measures its width before the first paint and uses layout zoom
+for HTML nodes and SVG connectors. Reviewed regular and fullscreen Chrome
+screenshots at 1.25 device pixel ratio. All three public browser tests passed
+again, including zoom, fullscreen, playback and the responsive layout checks.
+
+Follow-up Chrome testing with classic scrollbars reproduced two alternating
+map sizes on first load. Initial rendering and Fit to view now use the same
+width and height constraints. The map reserves scrollbar space during zoom.
+The regression test checks that the initial map fits and holds one size
+across 30 consecutive frames.
+
+Verified that Vite serves `explorer.css` and applies it on Architecture and
+Demo Lab. Moved the Inspector and Playground request metrics helpers into
+`requestMetrics.ts` so their React modules can Fast Refresh. In Chrome an
+Inspector hot update preserved the connection form input and the current
+document with no Fast Refresh invalidation. All 39 frontend tests, lint,
+formatting and the production build passed.
+
+**Remaining limits.** The frontend still needs a static server with SPA
+fallback for direct links. Gateway independence assumes the browser can
+load those assets. Revocation is detected on the next protected response.
+Chrome automation does not establish screen-reader or other engine coverage.
+The latest 100 best-effort accounting records can lag. Live tests used
+deterministic generation and local embeddings. No paid providers were called.
+
+### Extension file inventory
+
+- Added `features/overview/Introduction.tsx`, `features/architecture/{SystemMap.tsx,map.ts,Engineering.tsx,Stories.tsx,explorer.css}`
+  under `frontend/src/` and `frontend/e2e/public.spec.ts`.
+- Updated the shell and session, Overview and DashboardUsage, Architecture
+  and its component definitions, Playground, DemoLab, Inspector, Analytics,
+  BenchmarkExplorer and shared styles. Updated App, architecture and
+  Inspector tests and the shell, dashboard, playground, analytics and
+  refinement browser suites.
+- Updated README, frontend plan, design, frontend status and development
+  status. The extension required no new dependencies or backend changes.
+
+Phase 7A.5 results are recorded [above](#phase-7a5-release-review).

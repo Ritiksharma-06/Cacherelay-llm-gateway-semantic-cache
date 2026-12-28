@@ -2,14 +2,14 @@ export const components = {
   client: [
     'Client',
     'React or HTTP client',
-    'Bearer key, chat body and cache preference → HTTP request; completion, error or disconnect ← gateway.',
+    'Bearer key, chat body and cache preference → HTTP request. The gateway returns a completion or an error unless the client disconnects.',
     'frontend/src/api/chat.ts',
     'Timeout or cancellation can occur before the response arrives.',
   ],
   gateway: [
     'FastAPI gateway',
     'FastAPI / asyncio',
-    'HTTP request → bounded handler; completion or sanitized error → HTTP response and safe headers.',
+    'OpenAI-compatible POST /v1/chat/completions → bounded handler → completion or sanitized error with safe headers.',
     'app/api/gateway.py',
     'Body and concurrency caps shed load. One request deadline bounds handling.',
   ],
@@ -23,7 +23,7 @@ export const components = {
   auth: [
     'Authentication',
     'PostgreSQL / SQLAlchemy',
-    'Bearer token → tenant, key role and model/cache policy.',
+    'Bearer token → tenant, key role and model/cache policy. The server derives the isolation boundary from this identity.',
     'app/db/identity.py',
     'Invalid or revoked keys fail closed. Policy is sourced from the database.',
   ],
@@ -58,16 +58,30 @@ export const components = {
   exact: [
     'Exact cache',
     'Redis',
-    'Fingerprint and epochs → validated completion or miss; eligible primary results can be published with TTL.',
+    'Fingerprint and epochs → validated completion or miss. Eligible primary results can be published with TTL.',
     'app/cache/exact.py · app/coordination/singleflight.py',
     'Expiry and invalidation reduce reuse. Coordination degradation can bypass cache or fail within the request budget.',
   ],
   semantic: [
-    'Semantic cache and embeddings',
-    'Redis vector search / optional local CPU embeddings',
-    'Approved FAQ text and scope → embedding and validated candidate or miss.',
+    'Semantic cache',
+    'Approved FAQ catalog',
+    'Single-turn request and versioned scope → eligible FAQ text for the optional semantic path.',
     'app/cache/faq.py · app/cache/semantic.py · app/embeddings/__init__.py',
     'Unavailable embeddings or rejected candidates fall through. The approved catalog and signature checks limit false reuse and coverage.',
+  ],
+  embedding: [
+    'Embedding generation',
+    'MiniLM · local CPU',
+    'Approved FAQ text → normalized 384-dimensional vector.',
+    'app/embeddings/__init__.py · app/cache/semantic.py',
+    'A bounded worker protects the event loop. Timeout or saturation sacrifices a potential hit.',
+  ],
+  search: [
+    'Similarity search',
+    'Redis Search · FLAT cosine',
+    'Query vector and scope → nearest candidate, then a revalidated exact response or a miss.',
+    'app/cache/semantic.py · app/cache/faq.py',
+    'A 0.94 cosine threshold and signature checks reject risky matches. Search failure falls through to coordination.',
   ],
   flight: [
     'Single-flight coordination',
@@ -82,6 +96,13 @@ export const components = {
     'Candidate and attempt outcome → admission, skip or half-open probe.',
     'app/routing/breaker.py · app/routing/router.py',
     'Open circuits skip attempts. Per-process state protects local capacity and can differ between replicas.',
+  ],
+  lease: [
+    'Distributed lease',
+    'Redis · token ownership',
+    'Fingerprint and unique token → temporary lease. The owner rechecks the cache before dispatch.',
+    'app/cache/exact.py · app/coordination/singleflight.py',
+    'Expiry lets another worker take over. Only the matching owner can release its lease. Duplicate generation remains possible.',
   ],
   retry: [
     'Retry and failover',
@@ -124,48 +145,69 @@ const admitted = [
   'limiter',
 ] as const
 const cache = [...admitted, 'fingerprint', 'exact'] as const
+const semantic = [...cache, 'semantic', 'embedding', 'search'] as const
+const leader = ['flight', 'lease', 'exact', 'breaker', 'providers', 'exact'] as const
 
-export const scenarios: { name: string; path: readonly Component[]; detail: string }[] = [
+export const scenarios: {
+  name: string
+  path: readonly Component[]
+  detail: string
+  outcome: string
+}[] = [
   {
     name: 'Exact cache hit',
+    outcome: 'EXACT_HIT',
     path: cache,
     detail:
       'An eligible request returns a validated exact entry before semantic lookup or generation.',
   },
   {
     name: 'Semantic cache hit',
-    path: [...cache, 'semantic'],
+    outcome: 'SEMANTIC_HIT',
+    path: semantic,
     detail:
       'An exact miss checks the approved FAQ workload. A validated semantic match avoids generation and can still incur an embedding attempt.',
   },
   {
-    name: 'Cache miss',
-    path: [...cache, 'flight', 'breaker', 'providers', 'exact'],
+    name: 'Exact cache miss',
+    outcome: 'MISS',
+    path: [...cache, ...leader],
     detail:
       'The exact-mode leader generates and publishes an eligible primary result. Semantic mode may also check vector candidates first.',
   },
   {
+    name: 'Semantic cache rejection',
+    outcome: 'MISS',
+    path: [...semantic, ...leader],
+    detail:
+      'A candidate fails the similarity or signature check. The leader generates a fresh answer to avoid unsafe reuse.',
+  },
+  {
     name: 'Cache bypass',
+    outcome: 'BYPASS',
     path: [...admitted, 'breaker', 'providers'],
     detail:
       'With cache mode off, an admitted request proceeds to provider routing without fingerprinting or lookup.',
   },
   {
-    name: 'Request coalescing',
-    path: [...cache, 'flight', 'exact'],
+    name: 'Single-flight request coalescing',
+    outcome: 'COALESCED',
+    path: [...cache, 'flight', 'lease', 'exact'],
     detail:
       'A follower waits on a matching lease, then reads the result published by the leader. Arrival time can yield an ordinary exact hit instead.',
   },
   {
-    name: 'Rate limiting',
+    name: 'Rate-limit rejection',
+    outcome: 'HTTP 429',
     path: admitted,
     detail:
       'Redis admission rejects an over-quota request with HTTP 429 before cache or provider work.',
   },
   {
     name: 'Provider failover',
+    outcome: 'BYPASS',
     path: [...admitted, 'breaker', 'providers', 'retry', 'breaker', 'providers'],
     detail:
-      'This bypass example shows a retryable primary failure. An open circuit or saturated provider can also cause a skip before dispatch. The next authorized destination has its own circuit and shares the request budget.',
+      'An authorized fallback returns the completion within the original deadline. Cache mode is off. If every route fails, the gateway returns an error.',
   },
 ]

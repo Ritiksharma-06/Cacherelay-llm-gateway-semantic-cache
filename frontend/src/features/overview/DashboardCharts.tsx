@@ -13,7 +13,9 @@ const chartTime = new Intl.DateTimeFormat(undefined, {
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
 
 export function display(value: number | null, unit = '') {
-  return value === null ? 'Unavailable' : number.format(value) + unit
+  if (value === null) return 'Unavailable'
+  if (value > 0 && value < 0.001) return '<' + number.format(0.001) + unit
+  return number.format(value) + unit
 }
 
 const definitions: { title: string; unit: string; series: Series[] }[] = [
@@ -41,9 +43,9 @@ const definitions: { title: string; unit: string; series: Series[] }[] = [
     ],
   },
   {
-    title: 'Upstream provider calls',
+    title: 'Recorded generation attempts',
     unit: 'generation attempts',
-    series: [{ key: 'calls', label: 'Calls', color: blue }],
+    series: [{ key: 'calls', label: 'Attempts', color: blue }],
   },
   {
     title: 'Token usage',
@@ -73,10 +75,10 @@ export function DashboardCharts({ bins, cacheOnly }: { bins: Bin[]; cacheOnly?: 
           to,
           values: series.map(({ key }) => summary?.[key] ?? null),
         }))
-        const maximum = Math.max(
-          1,
-          ...rows.flatMap(({ values }) => values.map((value) => value ?? 0)),
+        const available = rows.flatMap(({ values }) =>
+          values.filter((value): value is number => value !== null),
         )
+        const maximum = Math.max(1, ...available)
         return (
           <Card key={title} className="dashboard-panel">
             <h3>{title}</h3>
@@ -89,49 +91,41 @@ export function DashboardCharts({ bins, cacheOnly }: { bins: Bin[]; cacheOnly?: 
                 </li>
               ))}
             </ul>
-            <div className="chart-axis" aria-hidden="true">
-              <span>
-                {display(maximum)} {unit}
-              </span>
-            </div>
-            <div className="chart-plot">
-              {rows.map(({ from, to, values }) => {
-                const detail = series
-                  .map(({ label }, i) => label + ' ' + display(values[i] ?? null))
-                  .join(', ')
-                const interval = chartTime.formatRange(from, to)
-                return (
-                  <div
-                    className="chart-bin"
-                    role="group"
-                    key={from}
-                    tabIndex={0}
-                    aria-label={interval + '. ' + detail}
-                  >
-                    <div className="chart-tooltip" aria-hidden="true">
-                      {interval}
-                      <br />
-                      {detail}
-                    </div>
-                    {values.map((value, i) => (
-                      <span
-                        key={series[i]!.key}
-                        aria-hidden="true"
-                        className={value === null ? 'chart-gap' : value === 0 ? 'chart-zero' : ''}
-                        style={{
-                          height: value === null ? undefined : (value / maximum) * 100 + '%',
-                          background: series[i]!.color,
-                        }}
-                      />
-                    ))}
-                  </div>
-                )
-              })}
-            </div>
-            <div className="chart-axis" aria-hidden="true">
-              <span>0</span>
-              <span>{chartTime.formatRange(bins[0]!.from, bins[bins.length - 1]!.to)}</span>
-            </div>
+            {available.length === 0 ? (
+              <p className="dashboard-note">No measured values in this time range.</p>
+            ) : (
+              <div aria-hidden="true">
+                <div className="chart-axis">
+                  <span>{display(maximum)}</span>
+                </div>
+                <div className="chart-plot">
+                  {rows.map(({ from, to, values }) => {
+                    const detail = series
+                      .map(({ label }, i) => label + ' ' + display(values[i] ?? null))
+                      .join(', ')
+                    const interval = chartTime.formatRange(from, to)
+                    return (
+                      <div className="chart-bin" key={from} title={interval + ' · ' + detail}>
+                        {values.map((value, i) => (
+                          <span
+                            key={series[i]!.key}
+                            className={value === 0 ? 'chart-zero' : ''}
+                            style={{
+                              height: value === null ? undefined : (value / maximum) * 100 + '%',
+                              background: series[i]!.color,
+                            }}
+                          />
+                        ))}
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="chart-axis">
+                  <span>0</span>
+                  <span>{chartTime.formatRange(bins[0]!.from, bins[bins.length - 1]!.to)}</span>
+                </div>
+              </div>
+            )}
             <details className="chart-data">
               <summary>View {title.toLowerCase()} data</summary>
               <dl>
