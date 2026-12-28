@@ -98,7 +98,7 @@ SPA fallback. Keep the development gateway and operator endpoints private.
 ## Phase 7A.0 foundation
 
 26 December 2026 · See the [integration matrix and roadmap](FRONTEND_PLAN.md),
-[design](FRONTEND_DESIGN.md) and [local startup guide](../README.MD#engineering-console-phase-7a-foundation).
+[design](FRONTEND_DESIGN.md) and [local startup guide](LOCAL_DEVELOPMENT.md#engineering-console).
 
 ### Implemented
 
@@ -187,7 +187,7 @@ npm.cmd run dev
 
 Open the Vite URL, paste the value of `$demoKey` privately into API Playground, and choose **Exact miss and repeat**. Open **Inspect and compare requests**, refresh server accounting, then visit Overview with the same console session. To compare cache bypass against a warm hit, run **Cache off and exact repeat** and choose **Cache off** and **Exact repeat** in the Inspector.
 
-The default Compose image omits local inference. For a semantic hit, install the optional lock and pinned local model using the [semantic setup](../README.MD#optional-static-faq-reuse). Keep the local Redis and PostgreSQL services running and launch the alternate gateway from the repository root:
+The default Compose image omits local inference. For a semantic hit, install the optional lock and pinned local model using the [semantic setup](LOCAL_DEVELOPMENT.md#optional-static-faq-reuse). Keep the local Redis and PostgreSQL services running and launch the alternate gateway from the repository root:
 
 ```powershell
 $env:DATABASE_URL = 'postgresql+asyncpg://cacherelay:local-only@127.0.0.1:15432/cacherelay'
@@ -376,8 +376,8 @@ the first Architecture visit adds 3,395 encoded bytes and the first
 Benchmark visit adds 8,198. Both were included in the original entry.
 Cold font transfer was 48,368 bytes in both builds. The read sequence
 was liveness, readiness and one tenant usage request. Raw timing and
-asset observations are in the local
-[performance artifact](../frontend/test-results/phase-7a4/performance.json).
+asset observations were saved locally as
+`frontend/test-results/phase-7a4/performance.json`.
 
 ### Verification and acceptance
 
@@ -398,10 +398,9 @@ evidence did not establish the cause of the first pair of misses.
 
 ### Local evidence and remaining limits
 
-- Desktop [dark Overview](../frontend/test-results/phase-7a4/desktop-dark.png)
-  and [light Architecture](../frontend/test-results/phase-7a4/desktop-light.png).
-- Mobile [dark Playground](../frontend/test-results/phase-7a4/mobile-dark.png)
-  and [light Benchmark Explorer](../frontend/test-results/phase-7a4/mobile-light.png).
+- Desktop Overview and Architecture, and mobile Playground and Benchmark
+  Explorer, were captured under `frontend/test-results/phase-7a4/`. See the
+  [current captures](GITHUB_PRESENTATION.md#media) for the portfolio.
 - Route screenshots, live fake-provider screenshots and the offline
   screenshot are under `frontend/test-results/phase-7a4-visual-final/`,
   `phase-7a4-live-final/` and `phase-7a4-offline/`. These are local test artifacts.
@@ -428,7 +427,7 @@ separately assigned release verification.
 ## Public explorer and live console
 
 Phase 7A.4 extension · 26 December 2026. Start the frontend alone using
-the [README](../README.MD#engineering-console-phase-7a-foundation). The
+the [README](LOCAL_DEVELOPMENT.md#engineering-console). The
 following matrix supersedes earlier descriptions of signed-out behavior.
 
 | Route | Without a key | With gateway authorization |

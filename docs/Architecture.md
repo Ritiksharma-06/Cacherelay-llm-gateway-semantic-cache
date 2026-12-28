@@ -6,6 +6,8 @@ verification. The [master context](MASTER_CONTEX.md) owns scope and decisions,
 [requirements](Requirements.md) own acceptance targets and
 [development status](DEVELOPMENT_STATUS.md) owns evidence and release gates.
 
+For an illustrated source tour, see the [architecture guide](ARCHITECTURE_GUIDE.md).
+
 ## 1. High-level architecture
 
 ```text
@@ -57,7 +59,7 @@ provider stopped processing or billing.
 ## 3. API contracts
 
 - `POST /v1/chat/completions` accepts a gateway bearer key and ordered
-  text messages. See the [contract](../README.MD#request-contract-and-limits)
+  text messages. See the [contract](LOCAL_DEVELOPMENT.md#request-contract-and-limits)
   for model aliases, generation parameters and bounds. Omitted
   `X-Cache-Mode` always means off. Both explicit caller opt-in and
   tenant approval are required. Responses include request ID, cache
@@ -299,8 +301,9 @@ capacity and pressure on the shared Redis and PostgreSQL instances.
 React Router owns views, the central fetch client validates contract data,
 and TanStack Query scopes cancellable reads by session. Signed-out education,
 architecture, Engineering Deep Dive, concept timelines, API examples and
-historical benchmarks work with the gateway offline. Visitors explicitly
-request live health. A gateway key grants model discovery and chat within
+historical benchmarks work with the gateway offline. The static public build
+disables credential entry and gateway requests. In the connected build,
+visitors explicitly request live health. A gateway key grants model discovery and chat within
 policy. Tenant-admin history drives sampled analytics and server-side
 request correlation. Members can inspect their own session responses and
 see authorized aliases. Provider Health shows observations from recorded

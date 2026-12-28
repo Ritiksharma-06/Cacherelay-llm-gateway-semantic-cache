@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 350" role="img" aria-labelledby="title description">
+  <title id="title">CacheRelay</title>
+  <desc id="description">An LLM gateway for tenant-scoped reuse, distributed request coalescing and bounded provider routing.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#101b33"/>
+      <stop offset="1" stop-color="#090f20"/>
+    </linearGradient>
+    <pattern id="grid" width="38" height="38" patternUnits="userSpaceOnUse">
+      <path d="M38 0H0v38" fill="none" stroke="#233657" stroke-opacity=".55"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="350" rx="22" fill="url(#background)"/>
+  <rect x="1" y="1" width="1278" height="348" rx="21" fill="none" stroke="#304565" stroke-width="2"/>
+  <rect x="720" y="24" width="536" height="302" rx="16" fill="url(#grid)"/>
+  <g transform="translate(64 57) scale(1.38)">
+    <path fill="#3679ff" d="M2 22l16 8 16-8v5l-16 8-16-8z"/>
+    <path fill="#559cff" d="M2 14l16 8 16-8v5l-16 8-16-8z"/>
+    <path fill="#86caff" d="M2 9l16-8 16 8-16 8z"/>
+  </g>
+  <g font-family="Inter, Segoe UI, Arial, sans-serif">
+    <text x="64" y="178" fill="#f2f7ff" font-size="78" font-weight="700" letter-spacing="-3">CacheRelay</text>
+    <text x="67" y="226" fill="#b9cce7" font-size="28">LLM gateway and semantic response cache</text>
+    <text x="67" y="278" fill="#91bdf8" font-size="18" letter-spacing=".35">Tenant-scoped reuse · Distributed single-flight · Bounded routing</text>
+    <g fill="none" stroke-width="3">
+      <path d="M767 89h69l60 86h39m-168 0h168m-168 86h69l60-86" stroke="#578ee3"/>
+      <path d="M1016 175h68l64-69h68" stroke="#80c5ff"/>
+      <path d="M1016 175h68l64 69h68" stroke="#538be0" stroke-dasharray="6 6"/>
+    </g>
+    <g fill="#101b33" stroke="#85bdff" stroke-width="2">
+      <circle cx="767" cy="89" r="6"/><circle cx="767" cy="175" r="6"/><circle cx="767" cy="261" r="6"/>
+      <circle cx="1216" cy="106" r="6"/><circle cx="1216" cy="244" r="6"/>
+      <rect x="935" y="147" width="81" height="56" rx="9" fill="#17294a"/>
+    </g>
+    <path d="m954 171 21-10 22 10-22 10z m0 8 21 10 22-10" fill="none" stroke="#86caff" stroke-width="2.5"/>
+    <g fill="#c8ddfa" font-size="16" font-weight="600" text-anchor="end">
+      <text x="1215" y="87">Reuse</text><text x="1215" y="225">Generate</text>
+    </g>
+  </g>
+</svg>
